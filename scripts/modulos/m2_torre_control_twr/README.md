@@ -2,10 +2,11 @@
 
 - **Rama Git:** `mod/m2-torre-control-twr`
 - **Guía completa:** [`../../../04_Trabajo en equipo/M2_Torre_Control_TWR_Interior/INSTRUCCIONES_M2.md`](../../../04_Trabajo%20en%20equipo/M2_Torre_Control_TWR_Interior/INSTRUCCIONES_M2.md)
-- **Script principal esperado:** `construir_twr_m2.py` (y `qa_render_m2.py` opcional)
-- **Salida `.blend`:** `escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend`
+- **Scripts:**
+  - `extraer_base_twr_m2.py` *(incluido)*: clona los 41 objetos reales `Piso3_*` / `TWR_*` desde `escenas/escena_fachada_360.blend` (sin `Tmp_TWR_*`) hacia `escenas/trabajo/M2_torre_control_twr/base_clonada_twr_piso3.blend` y audita medidas vs. `Planos_IUAC_Piso3.pdf`.
+  - `construir_twr_m2.py` *(por crear)*: construye el interior realista sobre el clon y guarda `escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend`.
 - **Renders QA:** `renders/trabajo/M2_qa/`
-- **Colecciones permitidas:** `M2_TWR_Interior_Realista`, `M2_TWR_Iluminacion_y_Camaras`
+- **Colecciones permitidas:** `M2_Base_Clonada_Fachada360_Piso3_TWR`, `M2_TWR_Interior_Realista`, `M2_TWR_Iluminacion_y_Camaras`
 
 ```python
 import sys

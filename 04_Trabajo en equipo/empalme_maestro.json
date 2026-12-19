@@ -175,13 +175,39 @@
       "carpeta_scripts": "scripts/modulos/m2_torre_control_twr",
       "carpeta_guia": "04_Trabajo en equipo/M2_Torre_Control_TWR_Interior",
       "salida_blend": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
+      "base_clonada_blend": "escenas/trabajo/M2_torre_control_twr/base_clonada_twr_piso3.blend",
+      "script_extraccion_base": "scripts/modulos/m2_torre_control_twr/extraer_base_twr_m2.py",
       "carpeta_renders_qa": "renders/trabajo/M2_qa",
       "carpeta_textures": "escenas/assets/textures/m2_twr",
       "carpeta_models": "escenas/assets/models/m2_twr",
       "colecciones_propias": [
+        "M2_Base_Clonada_Fachada360_Piso3_TWR",
         "M2_TWR_Interior_Realista",
         "M2_TWR_Iluminacion_y_Camaras"
       ],
+      "auditoria_piso3_fachada_vs_plano": {
+        "pasarela_m": [6.40, 7.30],
+        "cabina_exterior_m": [4.40, 4.35],
+        "area_cabina_m2": 19.14,
+        "margenes_pasarela_m": {
+          "oeste": 0.95,
+          "este": 1.05,
+          "sur": 2.15,
+          "norte": 0.80
+        },
+        "terraza_sur_m": [6.40, 2.60],
+        "altura_libre_interior_m": 2.70,
+        "antepecho_z_m": [13.10, 14.15],
+        "vidrio_z_m": [14.15, 16.00],
+        "cornisa_z_m": [16.00, 16.55],
+        "barandal_h_m": 0.96,
+        "barandal_z_m": [13.10, 14.06],
+        "diferencias_a_verificar_por_m2": [
+          "Vano de puerta Oeste mide 0.80 m (Y[28.39, 29.19]) en escena_fachada_360.blend vs 0.90 m en Planos_IUAC_Piso3.pdf.",
+          "Escalera Terraza->Pasarela está desplazada a la derecha X[-1.65, -0.60] (6 peldaños, fiel a 71 fotos reales) vs centrada esquemática en el plano 2D.",
+          "Validar visualmente altura total de cabina, antepecho y barandal contra las 38 fotos de 02_Interior_Cabina_y_Pasarela_TWR_Antigua/."
+        ]
+      },
       "volumen_cabina_exacto_m": {
         "exterior_x": [-5.25, -0.85],
         "exterior_y": [28.15, 32.50],

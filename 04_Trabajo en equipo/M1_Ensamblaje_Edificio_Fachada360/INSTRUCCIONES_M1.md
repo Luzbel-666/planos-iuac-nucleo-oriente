@@ -44,6 +44,7 @@ Ensamblar y reconciliar de manera fiel **Planta Baja Ala Este**, **Planta Alta**
 ## 4. Frontera Estricta con `M2` (Torre de Control TWR)
 - **NO** modeles ni decores el interior de la Cabina TWR (`Z >= 13.10`, caja `X[-5.25, -0.85]`, `Y[28.15, 32.50]`).
 - **SÍ** oculta o elimina en tu copia de trabajo `escena_edificio_completo_m1.blend` los objetos `Tmp_TWR_*` de `07_Respaldo_Interior_Temporal` (nota: `Tmp_TWR_Consola_Principal` incluso sobresale del muro norte en `Y=32.00..33.00`), dejando el interior limpio para encajar `M2` en `(0, 0, 0)`.
+- **Nota de integración del cascarón Piso 3:** `M2` trabaja sobre un clon exacto de los 41 objetos `Piso3_*` / `TWR_*` (`escenas/trabajo/M2_torre_control_twr/base_clonada_twr_piso3.blend`). Si `M2` publica correcciones estructurales en `reporte_cascaron_m2.md` dentro de `M2_Base_Clonada_Fachada360_Piso3_TWR`, en la integración final esos objetos sustituyen a los `Piso3_*` / `TWR_*` actuales de `02_Ext_Torre_Vidrio_y_TWR`.
 
 ---
 
