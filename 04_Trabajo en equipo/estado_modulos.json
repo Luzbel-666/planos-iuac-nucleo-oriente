@@ -3,9 +3,9 @@
   "modulos": {
     "M1": {
       "nombre": "Ensamblaje Integral Edificio IUAC dentro de Fachada 360",
-      "responsable": "Por asignar",
+      "responsable": "seal beal",
       "rama_git": "mod/m1-ensamblaje-edificio",
-      "estado": "pendiente",
+      "estado": "en_progreso",
       "ultimo_commit": "",
       "blend_entregable": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
       "qa_aprobado": false,
@@ -13,9 +13,9 @@
     },
     "M2": {
       "nombre": "Interior Realista de la Torre de Control (Cabina TWR - Piso 3)",
-      "responsable": "Por asignar",
+      "responsable": "Carmen Siles",
       "rama_git": "mod/m2-torre-control-twr",
-      "estado": "pendiente",
+      "estado": "en_progreso",
       "ultimo_commit": "",
       "blend_entregable": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
       "qa_aprobado": false,
@@ -23,9 +23,9 @@
     },
     "M3": {
       "nombre": "Análisis Satelital y Macro-Zona Deportiva + Comedor + Estacionamiento + Pista/Óvalo",
-      "responsable": "Por asignar",
+      "responsable": "Marisol Linares",
       "rama_git": "mod/m3-macro-zona-deportiva",
-      "estado": "pendiente",
+      "estado": "en_progreso",
       "ultimo_commit": "",
       "blend_entregable": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
       "qa_aprobado": false,
@@ -33,9 +33,9 @@
     },
     "M4": {
       "nombre": "Ecosistema y Mapa Maestro Aeropuerto SVBC",
-      "responsable": "Por asignar",
+      "responsable": "Carmen Siles",
       "rama_git": "mod/m4-ecosistema-svbc",
-      "estado": "pendiente",
+      "estado": "en_progreso",
       "ultimo_commit": "",
       "blend_entregable": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
       "qa_aprobado": false,
