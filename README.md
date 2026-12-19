@@ -18,13 +18,13 @@ GitHub impone un límite estricto de **100 MB por archivo** (con advertencias de
 | `01_Entregables y Finales/` | 2.3 MB | **GitHub** | 7 láminas PDF finales listas para impresión y presentación. |
 | `03_Recursos y Scripts/` | 23.7 MB | **GitHub** | Membretes vectoriales, leyendas, láminas de investigación de fachada y 15 scripts Python 2D/3D. |
 | `scripts/` | 1.9 MB | **GitHub** | 26 scripts Python de construcción 3D, texturas, señalización, QA y video. |
-| `colab/` | <0.1 MB | **GitHub** | 3 notebooks `.ipynb` y 2 scripts auxiliares para Cycles GPU en Colab. |
+| `colab/` | <0.1 MB | **GitHub** | 4 notebooks `.ipynb` (incl. `render_por_modulo.ipynb`) y 2 scripts auxiliares para Cycles GPU en Colab. |
 | `Banco de Fotos/` | ~3,587.8 MB | **Google Drive** | Levantamiento de campo, originales `.DNG`/`.HEIC`, 11 videos `.mp4`, 14 audios y dossier `.pptx` (>100 MB). |
 | `escenas/` | ~3,455.3 MB | **Google Drive** | 7 escenas `.blend` maestras (90–828.5 MB) y librería `assets/` (HDRIs, materiales PBR, modelos y 254 texturas). |
 | `assets/` | ~264.7 MB | **Google Drive** | Aeropuerto SVBC convertido (28 modelos `.glb` y 350 texturas `.png`). |
 | `renders/` | ~123.5 MB | **Google Drive** | 124 imágenes `.png` de QA, previews y vistas de estudio. |
 | `02_Editables y CAD/` | 0 MB | **Google Drive** | Carpeta vacía; reservada para editables pesados (`.af`, `.dwg`, `.dxf`). |
-| `04_Trabajo en equipo/` | 0 MB | **Google Drive** | Carpeta vacía; reservada para intercambio colaborativo pesado. |
+| `04_Trabajo en equipo/` | 0 MB | **GitHub (`.md`/`.json`) + Drive (binarios)** | Control de módulos y configuración (`.md`/`.json`) versionados en Git; archivos pesados en Drive. |
 
 - **Total aproximado en GitHub:** `~31 MB`
 - **Total aproximado en Google Drive:** `~7.26 GB`
@@ -33,6 +33,7 @@ GitHub impone un límite estricto de **100 MB por archivo** (con advertencias de
 
 1. En **Google Drive**, coloca las carpetas pesadas dentro de una carpeta raíz llamada exactamente **`Planos IUAC`** en `Mi unidad` (`/content/drive/MyDrive/Planos IUAC`).
    - Los notebooks de `colab/` usan por defecto `DRIVE_PROJECT_REL_PATH = "Planos IUAC"`.
+   - **Para colaboradores con la carpeta compartida:** en Google Drive haz clic derecho sobre la carpeta compartida → **Organizar** → **Añadir acceso directo a Drive** → **Mi unidad** y asegúrate de que el acceso directo se llame exactamente **`Planos IUAC`**.
 2. Clona el repositorio de **GitHub** (o sincroniza los scripts) dentro de esa misma estructura de carpetas para que las rutas relativas (`escenas/`, `renders/`, `assets/`, `colab/`, `scripts/`) coincidan tanto en local como en Google Colab.
 3. Si sincronizas todo en una PC con Google Drive para escritorio, también puedes mantener el `.git` únicamente sobre los archivos ligeros usando el `.gitignore` sugerido.
 
@@ -52,7 +53,12 @@ assets/
 renders/
 video/
 02_Editables y CAD/
-04_Trabajo en equipo/
+
+# 04_Trabajo en equipo: versionar solo control/configuración (.md, .json); binarios en Drive
+04_Trabajo en equipo/**
+!04_Trabajo en equipo/**/
+!04_Trabajo en equipo/**/*.md
+!04_Trabajo en equipo/**/*.json
 
 # Archivos pesados y temporales de Blender / CAD / multimedia
 *.blend
@@ -120,6 +126,8 @@ Este proyecto usa **dos intérpretes Python distintos**:
 | `PyMuPDF` | `fitz` | `1.27.1` | Ensamblaje del dossier multipágina en `generar_todos_los_planos.py`. |
 | `reportlab` | `reportlab` | `4.5.1` | Generación del membrete institucional PDF/SVG en `build_header.py`. |
 | `python-docx` | `docx` | `1.2.0` | *Opcional.* Lectura/automatización de documentos `.docx`. |
+
+> **Entorno automatizado en Antigravity:** el repositorio incluye [`.agents/environment.json`](.agents/environment.json), que instala automáticamente `requirements.txt`, `ffmpeg`, las librerías headless y **Blender 3.6.23 LTS** al preparar una VM o entorno remoto de Antigravity.
 
 ### Instalación en Windows (PowerShell)
 
@@ -239,6 +247,7 @@ Planos IUAC/
 │   ├── render_ala_este_planta_baja_colab.ipynb
 │   ├── render_coordinacion_8vistas_colab.ipynb
 │   ├── render_orbital_fachada_colab.ipynb
+│   ├── render_por_modulo.ipynb     # Parametrizado para los 7 .blend
 │   └── render_sesion_coordinacion_colab.py
 │
 ├── escenas/                        # Escenas maestras Blender 3.6 LTS y librería 3D (~3.46 GB — Drive)
@@ -311,9 +320,11 @@ $BLENDER = "C:\Program Files\Blender Foundation\Blender 3.6\blender.exe"
 ### D. Render GPU en Google Colab
 
 1. Abre cualquiera de los notebooks de `colab/` en Google Colab:
+   - `colab/render_por_modulo.ipynb` *(selector parametrizado para cualquiera de los 7 `.blend`: `planta_alta_colab`, `escena_comedor`, `escena_area_deportiva_colab`, `escena_aeropuerto_svbc`, `escena_ala_este_planta_baja`, `escena_fachada_360_orbital_colab`, `escena_fachada_360`).*
    - `colab/render_orbital_fachada_colab.ipynb` (animación orbital dron 360°, 360 frames @ 24 fps).
    - `colab/render_ala_este_planta_baja_colab.ipynb` (secuencia PNG reanudable `PREVIEW` / `FINAL`).
    - `colab/render_coordinacion_8vistas_colab.ipynb` (sesión de 8 vistas Full HD de Coordinación Académica).
+   > Si eres colaborador con la carpeta compartida, crea primero el acceso directo en **`Mi unidad/Planos IUAC`** (clic derecho → *Organizar → Añadir acceso directo a Drive*).
 2. Selecciona **Entorno de ejecución → Cambiar tipo de entorno de ejecución → GPU (`T4`, `L4` o `A100`)**.
 3. Ejecuta las celdas en orden: verifica la GPU, monta Drive (`MyDrive/Planos IUAC`), instala Blender `3.6.23 LTS` Linux x64 y renderiza.
 4. Al terminar y verificar las salidas en Google Drive, ve a **Entorno de ejecución → Desconectar y eliminar el entorno de ejecución** para detener el consumo de unidades de cómputo.

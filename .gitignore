@@ -11,7 +11,12 @@ assets/
 renders/
 video/
 02_Editables y CAD/
-04_Trabajo en equipo/
+
+# 04_Trabajo en equipo: versionar solo control/configuración (.md, .json); binarios en Drive
+04_Trabajo en equipo/**
+!04_Trabajo en equipo/**/
+!04_Trabajo en equipo/**/*.md
+!04_Trabajo en equipo/**/*.json
 
 # Archivos pesados y temporales de Blender / CAD / multimedia
 *.blend
