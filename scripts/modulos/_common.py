@@ -97,6 +97,89 @@ def make_col(name: str, parent: Any = None, link_to_scene: bool = True) -> Any:
     return col
 
 
+def configure_cycles_auto(
+    scene: Any = None,
+    *,
+    samples: int | None = None,
+    noise_threshold: float = 0.03,
+    res_x: int = 0,
+    res_y: int = 0,
+    res_percent: int | None = None,
+    use_persistent_data: bool = True,
+) -> tuple[str, list[str]]:
+    """
+    Configura Cycles GPU automáticamente (OPTIX -> CUDA, CPU desactivada si hay GPU).
+    Activa OPENIMAGEDENOISE (`RGB_ALBEDO_NORMAL`) y `use_persistent_data`.
+    Si no existe GPU NVIDIA disponible, hace fallback a CPU emitiendo un aviso claro.
+    """
+    import bpy  # type: ignore
+
+    prefs = bpy.context.preferences
+    cycles_addon = prefs.addons.get("cycles")
+    if cycles_addon is None:
+        raise RuntimeError("El addon 'cycles' no está disponible en esta instalación de Blender.")
+
+    cycles_prefs = cycles_addon.preferences
+    selected_backend: str | None = None
+    active_gpus: list[str] = []
+
+    for backend in ("OPTIX", "CUDA"):
+        try:
+            cycles_prefs.compute_device_type = backend
+            cycles_prefs.get_devices()
+        except Exception:
+            continue
+
+        gpu_devices = [d for d in cycles_prefs.devices if d.type != "CPU"]
+        if not gpu_devices:
+            continue
+
+        for device in cycles_prefs.devices:
+            if device.type == "CPU":
+                device.use = False
+            else:
+                device.use = True
+                active_gpus.append(f"{device.name} ({device.type})")
+
+        selected_backend = backend
+        break
+
+    target_scene = scene if scene is not None else bpy.context.scene
+    target_scene.render.engine = "CYCLES"
+
+    if selected_backend and active_gpus:
+        target_scene.cycles.device = "GPU"
+        print(f"[_common] Cycles GPU activo -> {selected_backend}: {', '.join(active_gpus)}")
+    else:
+        cycles_prefs.compute_device_type = "NONE"
+        cycles_prefs.get_devices()
+        for device in cycles_prefs.devices:
+            device.use = device.type == "CPU"
+        target_scene.cycles.device = "CPU"
+        print(
+            "[AVISO] Sin GPU OPTIX/CUDA detectada; usando CPU. "
+            "No renderices escenas pesadas en CPU dentro de la VM: usa Google Colab (GPU A100).",
+            file=sys.stderr,
+        )
+        selected_backend = "CPU"
+
+    if res_x and res_x > 0 and res_y and res_y > 0:
+        target_scene.render.resolution_x = int(res_x)
+        target_scene.render.resolution_y = int(res_y)
+    if res_percent is not None and res_percent > 0:
+        target_scene.render.resolution_percentage = max(1, min(100, int(res_percent)))
+    if samples is not None and samples > 0:
+        target_scene.cycles.samples = max(1, int(samples))
+
+    target_scene.cycles.use_adaptive_sampling = True
+    target_scene.cycles.adaptive_threshold = max(0.0001, float(noise_threshold))
+    target_scene.cycles.use_denoising = True
+    target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    target_scene.render.use_persistent_data = bool(use_persistent_data)
+    return selected_backend, active_gpus
+
+
 def pack_and_save(filepath: Path | str, purge_orphans: bool = True, compress: bool = True) -> Path:
     """Empaqueta imágenes externas, purga bloques huérfanos y guarda el `.blend`."""
     import bpy  # type: ignore
