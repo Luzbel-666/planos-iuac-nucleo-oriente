@@ -180,6 +180,57 @@ def configure_cycles_auto(
     return selected_backend, active_gpus
 
 
+def build_colab_qa_request(
+    module_id: str,
+    request_id: str,
+    *,
+    qa_modo: str | None = None,
+    blend_rel: str = "",
+    script_rel: str = "",
+    camera_filter: str = "",
+    res_preset: str = "Escena nativa (0x0)",
+    res_percent: int = 100,
+    samples: int = 64,
+    noise_threshold: float = 0.03,
+    skip_existing: bool = False,
+    actualizar_script_github: bool = False,
+    min_blend_size_bytes: int = 0,
+) -> dict[str, Any]:
+    """
+    Construye un payload `render_request.json` compatible con la Celda 6
+    (Cola Automática / Granja A100) de `colab/render_por_modulo.ipynb`.
+    """
+    mod_key = module_id.strip().upper()
+    if mod_key not in ("M1", "M2", "M3", "M4"):
+        raise ValueError(f"Módulo inválido '{module_id}'. Usa 'M1', 'M2', 'M3' o 'M4'.")
+    req_id = str(request_id).strip()
+    if not req_id:
+        raise ValueError("`request_id` no puede estar vacío (ej: 'm2_iter_01').")
+
+    payload: dict[str, Any] = {
+        "request_id": req_id,
+        "modulo": mod_key,
+        "camera_filter": str(camera_filter).strip(),
+        "res_preset": str(res_preset).strip() or "Escena nativa (0x0)",
+        "res_percent": max(1, min(100, int(res_percent))),
+        "samples": max(1, int(samples)),
+        "noise_threshold": max(0.0001, float(noise_threshold)),
+        "skip_existing": bool(skip_existing),
+        "actualizar_script_github": bool(actualizar_script_github),
+        "min_blend_size_bytes": max(0, int(min_blend_size_bytes)),
+    }
+    if qa_modo is not None and str(qa_modo).strip():
+        modo = str(qa_modo).strip().upper()
+        if modo not in ("AUTO_CAMARAS", "SCRIPT_MODULO"):
+            raise ValueError(f"`qa_modo` inválido '{qa_modo}'. Usa 'AUTO_CAMARAS' o 'SCRIPT_MODULO'.")
+        payload["qa_modo"] = modo
+    if blend_rel.strip():
+        payload["blend_rel"] = blend_rel.strip().lstrip("/\\")
+    if script_rel.strip():
+        payload["script_rel"] = script_rel.strip().lstrip("/\\")
+    return payload
+
+
 def pack_and_save(filepath: Path | str, purge_orphans: bool = True, compress: bool = True) -> Path:
     """Empaqueta imágenes externas, purga bloques huérfanos y guarda el `.blend`."""
     import bpy  # type: ignore
