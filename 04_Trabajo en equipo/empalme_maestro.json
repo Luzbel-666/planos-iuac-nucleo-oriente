@@ -202,10 +202,10 @@
         "cornisa_z_m": [16.00, 16.55],
         "barandal_h_m": 0.96,
         "barandal_z_m": [13.10, 14.06],
+        "puerta_oeste_estado": "validada_ok_0.80m_sin_cambios",
+        "escalera_terraza_pasarela_estado": "alineada_1a1_plano_y_3d_lado_este_6_peldanos_1.05x1.10m",
         "diferencias_a_verificar_por_m2": [
-          "Vano de puerta Oeste mide 0.80 m (Y[28.39, 29.19]) en escena_fachada_360.blend vs 0.90 m en Planos_IUAC_Piso3.pdf.",
-          "Escalera Terraza->Pasarela está desplazada a la derecha X[-1.65, -0.60] (6 peldaños, fiel a 71 fotos reales) vs centrada esquemática en el plano 2D.",
-          "Validar visualmente altura total de cabina, antepecho y barandal contra las 38 fotos de 02_Interior_Cabina_y_Pasarela_TWR_Antigua/."
+          "Validar visualmente proporciones, acabados interiores y alturas (cabina, antepecho y barandal) contra las 38 fotos de 02_Interior_Cabina_y_Pasarela_TWR_Antigua/."
         ]
       },
       "volumen_cabina_exacto_m": {

@@ -7,7 +7,7 @@ ORIENTACIÓN ROTADA 90° (Eje longitudinal vertical alineado con Piso 2):
 - Acceso desde escaleras y Terraza Superior en la parte INFERIOR (-Y, sur / terminal)
 - Ancho total de la planta: 6.40m (Eje X)
 - Largo total de la planta: 10.90m (Eje Y)
-- Gradas (1.05m de ancho x 0.90m de largo) centradas en el muro divisorio (X=3.20m, Y in [2.70, 3.60])
+- Gradas metálicas (1.05m de ancho x 1.10m de largo, 6 peldaños) ubicadas en el lado Este (X in [4.55, 5.60], Y in [2.50, 3.60]), alineadas 1:1 con las fotos reales y escena_fachada_360.blend
 - Mobiliario técnico ATC ultra-profesional orientado al Norte: pantallas radar, teclados, bahía strip y sillas 24h
 - Textos y cotas perfectamente orientados en horizontal para máxima legibilidad arquitectónica
 - Escala oficial ampliada 1:75, acotado en metros
@@ -291,54 +291,56 @@ def render_official_sheet():
     # =============================================================
     # B. MURO DIVISORIO Y GRADAS DE ACCESO (ZONA 3)
     # Muro divisorio en Y = 3.60
-    # Gradas centradas en X = 3.20 (X in [2.675, 3.725], ancho 1.05m)
-    # Longitud de gradas: 0.90m (Y in [2.70, 3.60]), terminan en el muro Y = 3.60
+    # Gradas metálicas lado Este (X in [4.55, 5.60], ancho 1.05m)
+    # Longitud de gradas: 1.10m (Y in [2.50, 3.60], 6 peldaños), fiel a fotos reales y escena_fachada_360.blend
     # =============================================================
-    gx1, gx2 = 2.675, 3.725
-    gy1, gy2 = 2.70, 3.60
+    gx1, gx2 = 4.55, 5.60
+    gy1, gy2 = 2.50, 3.60
+    g_mid_x = (gx1 + gx2) / 2.0
 
     # Muro divisorio en Y = 3.60
     draw_wall(0.00, 3.60 - W/2, gx1, 3.60 + W/2)
-    draw_railing(0.00, 3.60, gx1, 3.60, n_ticks=8)
+    draw_railing(0.00, 3.60, gx1, 3.60, n_ticks=14)
 
     draw_wall(gx2, 3.60 - W/2, 6.40, 3.60 + W/2)
-    draw_railing(gx2, 3.60, 6.40, 3.60, n_ticks=8)
+    draw_railing(gx2, 3.60, 6.40, 3.60, n_ticks=3)
 
-    # Escalera de 3 peldaños integrada
-    ax_plan.add_patch(patches.Rectangle((gx1, gy1), 1.05, 0.90, facecolor=c_unroofed, edgecolor='none', zorder=2))
+    # Escalera metálica de 6 peldaños integrada (lado Este)
+    ax_plan.add_patch(patches.Rectangle((gx1, gy1), gx2 - gx1, gy2 - gy1, facecolor=c_unroofed, edgecolor='none', zorder=2))
     ax_plan.plot([gx1, gx2], [gy1, gy1], color='#333333', linewidth=1.2, zorder=4)
-    ax_plan.plot([gx1, gx2], [3.00, 3.00], color='#555555', linewidth=0.9, zorder=4)
-    ax_plan.plot([gx1, gx2], [3.30, 3.30], color='#555555', linewidth=0.9, zorder=4)
+    for k in range(1, 6):
+        yk = gy1 + k * ((gy2 - gy1) / 6.0)
+        ax_plan.plot([gx1, gx2], [yk, yk], color='#555555', linewidth=0.9, zorder=4)
 
     # Flecha de subida hacia la pasarela (+Y)
-    ax_plan.annotate('', xy=(3.20, 3.50), xytext=(3.20, 2.80),
+    ax_plan.annotate('', xy=(g_mid_x, 3.48), xytext=(g_mid_x, 2.64),
                      arrowprops=dict(arrowstyle="-|>", color='#111111', lw=1.5, mutation_scale=10), zorder=5)
-    ax_plan.plot(3.20, 2.80, marker='o', markersize=3.0, color='#111111', zorder=5)
+    ax_plan.plot(g_mid_x, 2.64, marker='o', markersize=3.0, color='#111111', zorder=5)
 
     # Pasamanos laterales
     ax_plan.plot([gx1, gx1], [gy1, gy2], color='#333333', linewidth=1.4, zorder=6)
     ax_plan.plot([gx2, gx2], [gy1, gy2], color='#333333', linewidth=1.4, zorder=6)
 
-    # Cotas de las gradas (ancho 1.05m y largo 0.90m)
-    # Cota vertical (0,90m) a la derecha de las gradas
-    s_x = 4.05
+    # Cotas de las gradas (ancho 1.05m y largo 1.10m)
+    # Cota vertical (1,10 m) a la izquierda de las gradas (sin solapar borde Este X=6.40)
+    s_x = 4.22
     ax_plan.plot([s_x, s_x], [gy1, gy2], color=c_dim, linewidth=1.1, zorder=4)
     ts = 0.12
     ax_plan.plot([s_x - ts, s_x + ts], [gy1 - ts, gy1 + ts], color=c_dim, linewidth=1.4, zorder=4)
     ax_plan.plot([s_x - ts, s_x + ts], [gy2 - ts, gy2 + ts], color=c_dim, linewidth=1.4, zorder=4)
-    ax_plan.plot([gx2, s_x], [gy1, gy1], color='#BDC3C7', linestyle=':', linewidth=0.8, zorder=2)
-    ax_plan.plot([gx2, s_x], [gy2, gy2], color='#BDC3C7', linestyle=':', linewidth=0.8, zorder=2)
-    ax_plan.text(s_x + 0.12, (gy1 + gy2)/2, "0,90 m", ha='left', va='center',
+    ax_plan.plot([s_x, gx1], [gy1, gy1], color='#BDC3C7', linestyle=':', linewidth=0.8, zorder=2)
+    ax_plan.plot([s_x, gx1], [gy2, gy2], color='#BDC3C7', linestyle=':', linewidth=0.8, zorder=2)
+    ax_plan.text(s_x - 0.12, (gy1 + gy2)/2, "1,10 m", ha='right', va='center',
                  fontsize=8.5, fontweight='bold', color=c_dim)
 
-    # Cota horizontal (1,05m) debajo de las gradas
-    s_y = 2.40
+    # Cota horizontal (1,05 m) debajo de las gradas
+    s_y = 2.18
     ax_plan.plot([gx1, gx2], [s_y, s_y], color=c_dim, linewidth=1.1, zorder=4)
     ax_plan.plot([gx1 - ts, gx1 + ts], [s_y - ts, s_y + ts], color=c_dim, linewidth=1.4, zorder=4)
     ax_plan.plot([gx2 - ts, gx2 + ts], [s_y - ts, s_y + ts], color=c_dim, linewidth=1.4, zorder=4)
     ax_plan.plot([gx1, gx1], [s_y, gy1], color='#BDC3C7', linestyle=':', linewidth=0.8, zorder=2)
     ax_plan.plot([gx2, gx2], [s_y, gy1], color='#BDC3C7', linestyle=':', linewidth=0.8, zorder=2)
-    ax_plan.text((gx1 + gx2)/2, s_y - 0.12, "1,05 m", ha='center', va='top',
+    ax_plan.text(g_mid_x, s_y - 0.12, "1,05 m", ha='center', va='top',
                  fontsize=8.5, fontweight='bold', color=c_dim)
 
     # =============================================================
