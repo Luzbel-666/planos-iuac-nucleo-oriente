@@ -24,7 +24,7 @@ GitHub impone un límite estricto de **100 MB por archivo** (con advertencias de
 | `assets/` | ~264.7 MB | **Google Drive** | Aeropuerto SVBC convertido (28 modelos `.glb` y 350 texturas `.png`). |
 | `renders/` | ~123.5 MB | **Google Drive** | 124 imágenes `.png` de QA, previews y vistas de estudio. |
 | `02_Editables y CAD/` | 0 MB | **Google Drive** | Carpeta vacía; reservada para editables pesados (`.af`, `.dwg`, `.dxf`). |
-| `04_Trabajo en equipo/` | 0 MB | **GitHub (`.md`/`.json`) + Drive (binarios)** | Control de módulos y configuración (`.md`/`.json`) versionados en Git; archivos pesados en Drive. |
+| `04_Trabajo en equipo/` | <0.1 MB | **GitHub (`.md`/`.json`) + Drive (binarios)** | Manual del equipo, `empalme_maestro.json`, `estado_modulos.json` y guías `M1`..`M4`. |
 
 - **Total aproximado en GitHub:** `~31 MB`
 - **Total aproximado en Google Drive:** `~7.26 GB`
@@ -230,7 +230,14 @@ Planos IUAC/
 │   ├── Recursos/                   # header_iuac.pdf/.svg, leyenda_zonas.svg, previews e Investigacion_Fachada/
 │   └── Scripts/                    # 15 scripts Python (exportar_lamina_*.py, generar_todos_los_planos.py, build_header.py, etc.)
 │
-├── 04_Trabajo en equipo/           # Vacía (reservada para colaboración pesada)
+├── 04_Trabajo en equipo/           # Manual del equipo, contratos JSON y guías M1..M4
+│   ├── README_EQUIPO.md            # Reglas anti-colisión y matriz de propiedad exclusiva
+│   ├── empalme_maestro.json        # Coordenadas, cotas Z y fronteras entre módulos
+│   ├── estado_modulos.json         # Tablero de avance por módulo
+│   ├── M1_Ensamblaje_Edificio_Fachada360/INSTRUCCIONES_M1.md
+│   ├── M2_Torre_Control_TWR_Interior/INSTRUCCIONES_M2.md
+│   ├── M3_Macro_Zona_Deportiva_Comedor/INSTRUCCIONES_M3.md
+│   └── M4_Ecosistema_Mapa_SVBC/INSTRUCCIONES_M4.md
 │
 ├── assets/                         # Aeropuerto SVBC convertido desde FSX (264.7 MB — Drive)
 │   └── aeropuerto_svbc_fsx/converted/  # models/ (28 .glb), textures/ (350 .png), JSONs de referencia
@@ -264,8 +271,22 @@ Planos IUAC/
 │   └── aeropuerto_svbc_qa/, area_deportiva_qa/, comedor_qa/, coordinacion_academica/,
 │       coordinacion_academica_colab/, fachada_360/, final/, logos/, orbital_dron_preview/, planta_alta_qa/
 │
-└── scripts/                        # 26 scripts Python para Blender, texturas, señalización, QA y FFmpeg (1.9 MB)
+└── scripts/                        # 26 scripts Python base (solo lectura) + scripts/modulos/ (trabajo en equipo)
+    └── modulos/                    # _common.py + m1_ensamblaje_edificio/, m2_torre_control_twr/, m3_macro_zona_deportiva/, m4_ecosistema_svbc/
 ```
+
+---
+
+## 5B. Trabajo en Equipo — División en 4 Módulos (`M1`..`M4`)
+
+El trabajo paralelo del equipo se organiza sin mover ni romper los 7 `.blend` raíz ni los scripts legacy. Consulta [`04_Trabajo en equipo/README_EQUIPO.md`](04_Trabajo%20en%20equipo/README_EQUIPO.md) y [`04_Trabajo en equipo/empalme_maestro.json`](04_Trabajo%20en%20equipo/empalme_maestro.json).
+
+| Módulo | Objetivo | Rama Git | Carpeta Scripts | `.blend` salida (Drive) | Guía |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`M1`** | Ensamblaje fiel de PB Ala Este, Planta Alta y Piso 2 APP dentro de Fachada 360 | `mod/m1-ensamblaje-edificio` | `scripts/modulos/m1_ensamblaje_edificio/` | `escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend` | [`INSTRUCCIONES_M1.md`](04_Trabajo%20en%20equipo/M1_Ensamblaje_Edificio_Fachada360/INSTRUCCIONES_M1.md) |
+| **`M2`** | Interior realista de la Torre de Control (Cabina TWR, Piso 3) | `mod/m2-torre-control-twr` | `scripts/modulos/m2_torre_control_twr/` | `escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend` | [`INSTRUCCIONES_M2.md`](04_Trabajo%20en%20equipo/M2_Torre_Control_TWR_Interior/INSTRUCCIONES_M2.md) |
+| **`M3`** | Análisis satelital y macro-zona deportiva + comedor + estacionamiento + pista/óvalo | `mod/m3-macro-zona-deportiva` | `scripts/modulos/m3_macro_zona_deportiva/` | `escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend` | [`INSTRUCCIONES_M3.md`](04_Trabajo%20en%20equipo/M3_Macro_Zona_Deportiva_Comedor/INSTRUCCIONES_M3.md) |
+| **`M4`** | Ecosistema y mapa maestro SVBC (pistas, terreno y vegetación prioritaria lado IUAC) | `mod/m4-ecosistema-svbc` | `scripts/modulos/m4_ecosistema_svbc/` | `escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend` | [`INSTRUCCIONES_M4.md`](04_Trabajo%20en%20equipo/M4_Ecosistema_Mapa_SVBC/INSTRUCCIONES_M4.md) |
 
 ---
 

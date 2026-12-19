@@ -1,0 +1,55 @@
+{
+  "ultima_actualizacion": "2026-12-19",
+  "modulos": {
+    "M1": {
+      "nombre": "Ensamblaje Integral Edificio IUAC dentro de Fachada 360",
+      "responsable": "Por asignar",
+      "rama_git": "mod/m1-ensamblaje-edificio",
+      "estado": "pendiente",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
+      "qa_aprobado": false,
+      "notas": "Integrar PB Ala Este, Planta Alta y Piso 2 APP dentro de escena_fachada_360.blend dejando libre el interior TWR para M2."
+    },
+    "M2": {
+      "nombre": "Interior Realista de la Torre de Control (Cabina TWR - Piso 3)",
+      "responsable": "Por asignar",
+      "rama_git": "mod/m2-torre-control-twr",
+      "estado": "pendiente",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
+      "qa_aprobado": false,
+      "notas": "Modelar interior realista en coordenadas exactas de Fachada 360 dentro de X[-5.03,-1.07], Y[28.37,32.28], Z[13.18,15.88]."
+    },
+    "M3": {
+      "nombre": "Análisis Satelital y Macro-Zona Deportiva + Comedor + Estacionamiento + Pista/Óvalo",
+      "responsable": "Por asignar",
+      "rama_git": "mod/m3-macro-zona-deportiva",
+      "estado": "pendiente",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
+      "qa_aprobado": false,
+      "notas": "Fase 1: análisis satelital y analisis_espacial_m3.json. Fase 2: integrar escena_area_deportiva_colab.blend y escena_comedor.blend."
+    },
+    "M4": {
+      "nombre": "Ecosistema y Mapa Maestro Aeropuerto SVBC",
+      "responsable": "Por asignar",
+      "rama_git": "mod/m4-ecosistema-svbc",
+      "estado": "pendiente",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
+      "qa_aprobado": false,
+      "notas": "Mejorar texturas PBR de pistas, terreno y vegetación priorizando el lado IUAC/Terminal_2 de escena_aeropuerto_svbc.blend."
+    },
+    "INT_FINAL": {
+      "nombre": "Integración Final en Mapa Maestro SVBC",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "bloqueado_por_modulos",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_completa.blend",
+      "qa_aprobado": false,
+      "notas": "Depende de M1, M2, M3 y M4 aprobados: M2 -> M1 (Edificio completo), luego M1+M2 y M3 -> M4 (Mapa maestro)."
+    }
+  }
+}

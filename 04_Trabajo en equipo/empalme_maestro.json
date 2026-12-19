@@ -1,0 +1,283 @@
+{
+  "proyecto": "Planos IUAC — Núcleo Oriente (SVBC / BLA)",
+  "blender_version_estricta": "3.6.23",
+  "python_min": "3.10",
+  "drive_folder_name": "Planos IUAC",
+  "repo_url": "https://github.com/Luzbel-666/planos-iuac-nucleo-oriente",
+  "ultima_actualizacion": "2026-12-19",
+  "bases_inmutables_solo_lectura": [
+    "escenas/escena_aeropuerto_svbc.blend",
+    "escenas/escena_ala_este_planta_baja.blend",
+    "escenas/escena_area_deportiva_colab.blend",
+    "escenas/escena_comedor.blend",
+    "escenas/escena_fachada_360.blend",
+    "escenas/escena_fachada_360_orbital_colab.blend",
+    "escenas/planta_alta_colab.blend"
+  ],
+  "sistema_coordenadas_mapa_svbc": {
+    "archivo_base": "escenas/escena_aeropuerto_svbc.blend",
+    "origen": {
+      "nombre": "Terminal_2 (IUAC / RAO / Torre)",
+      "lat": 10.107926,
+      "lon": -64.685611,
+      "elev_m": 7.62
+    },
+    "ortho_bounds": {
+      "north_lat": 10.131116841540681,
+      "south_lat": 10.082445532162478,
+      "west_lon": -64.7149658203125,
+      "east_lon": -64.66552734375,
+      "zoom": 16,
+      "px": [2304, 2304]
+    },
+    "pistas": [
+      {
+        "identificador": "15/33",
+        "rnum_base": 15,
+        "lat": 10.111224241554737,
+        "lon": -64.69227522611618,
+        "length_m": 3012.0,
+        "width_m": 40.0,
+        "hdg_deg": 142.6
+      },
+      {
+        "identificador": "02/20",
+        "rnum_base": 2,
+        "lat": 10.105957053601742,
+        "lon": -64.68949064612389,
+        "length_m": 3114.0,
+        "width_m": 40.0,
+        "hdg_deg": 12.47
+      }
+    ],
+    "apron_count": 21,
+    "taxiway_segments": 130,
+    "edificios_clave_bounds_m": {
+      "Terminal_2": {
+        "prioridad": "critica_reemplazo_por_M1_M2",
+        "min": [-104.04, -104.9, 0.0],
+        "max": [102.67, 72.71, 21.1],
+        "center": [-0.69, -16.1, 10.55]
+      },
+      "HANAGARES_1": {
+        "prioridad": "alta",
+        "min": [-14.48, 56.51, 0.0],
+        "max": [246.99, 432.3, 9.82],
+        "center": [116.26, 244.41, 4.91]
+      },
+      "HANAGARES_2": {
+        "prioridad": "alta",
+        "min": [-1.99, -391.76, 0.0],
+        "max": [215.78, -144.76, 15.34],
+        "center": [106.89, -268.26, 7.67]
+      },
+      "aduanaseniat": {
+        "prioridad": "alta",
+        "min": [174.47, -253.04, -0.55],
+        "max": [221.46, -206.18, 10.39],
+        "center": [197.97, -229.61, 4.92]
+      },
+      "SVBC_Terminal": {
+        "prioridad": "media",
+        "min": [257.02, -527.66, -0.17],
+        "max": [413.68, -342.12, 17.1],
+        "center": [335.35, -434.89, 8.46]
+      },
+      "B_Aerea1": {
+        "prioridad": "baja_lado_militar_oeste",
+        "min": [-877.55, -327.84, 0.0],
+        "max": [-611.34, 116.44, 17.51],
+        "center": [-744.44, -105.7, 8.76]
+      },
+      "B_Aerea2": {
+        "prioridad": "baja_lado_militar_oeste",
+        "min": [-1134.9, -456.83, -0.1],
+        "max": [-712.51, 14.69, 10.57],
+        "center": [-923.71, -221.07, 5.24]
+      }
+    },
+    "nota_critica_raw": "assets/aeropuerto_svbc_fsx/raw/ NO está en el repo; M4 debe operar de forma no destructiva abriendo escenas/escena_aeropuerto_svbc.blend y leyendo assets/aeropuerto_svbc_fsx/converted/ sin re-ejecutar construir_aeropuerto_svbc_blender.py desde cero.",
+    "texturas_faltantes_conocidas": [
+      "ANT_1_TEXTURE0.DDS",
+      "AS332 PP-MUM NO PX_$MPANEL.DDS",
+      "AS332 PP-MUM NO PX_$MPANEL2.DDS",
+      "AS332 PP-MUM NO PX_BODENAN.DDS",
+      "MI8_EVU_BMP.DDS",
+      "MI8_EVU_PLYWOOD.DDS",
+      "SHADOW.DDS"
+    ]
+  },
+  "transformacion_edificio_a_svbc": {
+    "rotacion_z_deg": -100.217,
+    "traslacion_svbc_m": [47.14, -16.39, -0.16],
+    "fuente": "03_Recursos y Scripts/Recursos/Investigacion_Fachada/especificacion_fachada_completa_iuac.json"
+  },
+  "sistema_coordenadas_edificio_fachada360": {
+    "archivo_base": "escenas/escena_fachada_360.blend",
+    "origen": "X=0, Y=0 en la unión Torre Semicilíndrica Acristalada (-X) y Ala Derecha IUAC (+X); Z=0.00 acera exterior",
+    "orientacion": {
+      "Y_neg": "Frente Landside (estacionamiento y Av. Aeropuerto, azimut 79.77°)",
+      "Y_pos": "Posterior Airside (plataforma de aeronaves y pista, azimut 259.77°)",
+      "X_pos": "Ala Derecha IUAC (azimut 349.77°)",
+      "X_neg": "Cuerpo Central BAER y Ala Izquierda Guardia (azimut 169.77°)"
+    },
+    "niveles_z_m": {
+      "vialidad": -0.14,
+      "plataforma_airside": -0.10,
+      "planta_baja": 0.00,
+      "techo_pb": 4.45,
+      "planta_alta_piso": 4.61,
+      "piso_2_app_terraza": 8.00,
+      "piso_2_app_piso_int": 8.06,
+      "piso_3_terraza": 11.80,
+      "piso_3_pasarela": 13.10,
+      "twr_piso_int": 13.18,
+      "twr_antepecho_top": 14.15,
+      "twr_vidrio_top": 16.00,
+      "twr_techo_int": 15.88,
+      "twr_cornisa_top": 16.55,
+      "twr_antenas_top": 21.00
+    }
+  },
+  "modulos": {
+    "M1": {
+      "nombre": "Ensamblaje Integral Edificio IUAC dentro de Fachada 360",
+      "rama_git": "mod/m1-ensamblaje-edificio",
+      "carpeta_scripts": "scripts/modulos/m1_ensamblaje_edificio",
+      "carpeta_guia": "04_Trabajo en equipo/M1_Ensamblaje_Edificio_Fachada360",
+      "salida_blend": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
+      "carpeta_renders_qa": "renders/trabajo/M1_qa",
+      "carpeta_textures": "escenas/assets/textures/m1_ensamblaje",
+      "carpeta_models": "escenas/assets/models/m1_ensamblaje",
+      "colecciones_propias": [
+        "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada",
+        "M1_Piso2_APP_Integrado",
+        "M1_Empalmes_y_Huecos"
+      ],
+      "fuentes_entrada": [
+        "escenas/escena_fachada_360.blend",
+        "escenas/escena_ala_este_planta_baja.blend",
+        "escenas/planta_alta_colab.blend",
+        "01_Entregables y Finales/Planos_IUAC_Piso2.pdf",
+        "03_Recursos y Scripts/Scripts/exportar_lamina_piso2.py"
+      ],
+      "alineaciones_conocidas": {
+        "pb_ala_este": "Ya alineada 1:1 con Fachada 360: X[-3.00, 30.00], Y[0.00, 37.00], Z[-0.15, 4.30], delta=[0.0, 0.0, 0.0]",
+        "planta_alta_local": "Sistema local X[-20.00, 9.40], Y[-8.00, 23.0933], Z=0.00 (PB_Z=-4.48). Transformación aproximada a verificar métricamente: delta_X~=-6.0 m, delta_Y~=+4.6 m, delta_Z=+4.61 m, reconciliando con 07b_Int_Recorrido_Aeropuerto y envolvente de 36 vértices.",
+        "piso_2_app": "INT-7 actual en X[-5.80, -0.18], Y[27.25, 33.10], Z[8.06, 11.40] + Mirador semicircular Y[33.30, 38.00]; completar contra Planos_IUAC_Piso2.pdf y exportar_lamina_piso2.py."
+      },
+      "frontera_con_m2": "NO modelar el mobiliario interior de la Cabina TWR (Z>=13.10). Ocultar o desactivar los objetos Tmp_TWR_* de 07_Respaldo_Interior_Temporal para dejar el hueco limpio al módulo M2."
+    },
+    "M2": {
+      "nombre": "Interior Realista de la Torre de Control (Cabina TWR - Piso 3)",
+      "rama_git": "mod/m2-torre-control-twr",
+      "carpeta_scripts": "scripts/modulos/m2_torre_control_twr",
+      "carpeta_guia": "04_Trabajo en equipo/M2_Torre_Control_TWR_Interior",
+      "salida_blend": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
+      "carpeta_renders_qa": "renders/trabajo/M2_qa",
+      "carpeta_textures": "escenas/assets/textures/m2_twr",
+      "carpeta_models": "escenas/assets/models/m2_twr",
+      "colecciones_propias": [
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras"
+      ],
+      "volumen_cabina_exacto_m": {
+        "exterior_x": [-5.25, -0.85],
+        "exterior_y": [28.15, 32.50],
+        "espesor_muro_base": 0.22,
+        "interior_libre_x": [-5.03, -1.07],
+        "interior_libre_y": [28.37, 32.28],
+        "z_pasarela": 13.10,
+        "z_piso_interior": 13.18,
+        "z_antepecho_top": 14.15,
+        "z_techo_interior": 15.88,
+        "z_vidrio_top": 16.00,
+        "flare_vidrio_m": 0.46,
+        "puerta_acceso_oeste": {
+          "x": -5.25,
+          "y": [28.39, 29.19],
+          "z": [13.10, 15.20]
+        }
+      },
+      "nota_bug_placeholder": "En construir_fachada_360.py (07_Respaldo_Interior_Temporal), Tmp_TWR_Consola_Principal está en Y=32.00..33.00 sobresaliendo fuera del muro Norte (Y=32.50). M2 debe diseñar todo dentro de Y=[28.37, 32.28] (con el flare superior permitido sobre Z=14.15) en coordenadas EXACTAS de Fachada 360 para encaje directo en (0,0,0).",
+      "referencias": [
+        "01_Entregables y Finales/Planos_IUAC_Piso3.pdf",
+        "03_Recursos y Scripts/Scripts/exportar_lamina_piso3.py",
+        "Banco de Fotos/Zona Torre De control/Nuevas Tomas - Torre de Control Antigua/02_Interior_Cabina_y_Pasarela_TWR_Antigua/",
+        "Banco de Fotos/Zona Torre De control/Nuevas Tomas - Torre de Control Antigua/01_Exterior_y_Escalera_Metalica_Roja/",
+        "Banco de Fotos/Videos por Zona/VID02_Planta_Alta_Pasillo_Escalera_Ojo_de_Buey_y_Torre_Antigua_Cabina_TWR.mp4"
+      ]
+    },
+    "M3": {
+      "nombre": "Análisis Satelital y Macro-Zona Deportiva + Comedor + Estacionamiento + Pista/Óvalo",
+      "rama_git": "mod/m3-macro-zona-deportiva",
+      "carpeta_scripts": "scripts/modulos/m3_macro_zona_deportiva",
+      "carpeta_guia": "04_Trabajo en equipo/M3_Macro_Zona_Deportiva_Comedor",
+      "salida_analisis_json": "04_Trabajo en equipo/M3_Macro_Zona_Deportiva_Comedor/analisis_espacial_m3.json",
+      "salida_blend": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
+      "carpeta_renders_qa": "renders/trabajo/M3_qa",
+      "carpeta_textures": "escenas/assets/textures/m3_macro_deportiva",
+      "carpeta_models": "escenas/assets/models/m3_macro_deportiva",
+      "colecciones_propias": [
+        "M3_Macro_Terreno_y_Vialidad",
+        "M3_Estacionamiento_y_Pista_Ovalo",
+        "M3_Area_Deportiva_Integrada",
+        "M3_Comedor_Integrado",
+        "M3_Camaras_QA"
+      ],
+      "modulos_a_encajar": [
+        {
+          "archivo": "escenas/escena_area_deportiva_colab.blend",
+          "dimensiones_m": [80.00, 40.00],
+          "area_m2": 3200.0,
+          "origen_local": "(0,0) esquina SO de la parcela"
+        },
+        {
+          "archivo": "escenas/escena_comedor.blend",
+          "dimensiones_m": [15.45, 9.95],
+          "area_m2": 153.72,
+          "origen_local": "(0,0) esquina SO interior"
+        }
+      ],
+      "anclaje_svbc_pendiente_fase1": {
+        "estado": "pendiente_analisis_satelital",
+        "lat_centro": null,
+        "lon_centro": null,
+        "svbc_x_m": null,
+        "svbc_y_m": null,
+        "svbc_z_m": 0.0,
+        "rot_z_deg": null,
+        "area_deportiva_pose_local": null,
+        "comedor_pose_local": null
+      }
+    },
+    "M4": {
+      "nombre": "Ecosistema y Mapa Maestro Aeropuerto SVBC (Pistas, Vegetación y Entorno 3D)",
+      "rama_git": "mod/m4-ecosistema-svbc",
+      "carpeta_scripts": "scripts/modulos/m4_ecosistema_svbc",
+      "carpeta_guia": "04_Trabajo en equipo/M4_Ecosistema_Mapa_SVBC",
+      "salida_blend": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
+      "carpeta_renders_qa": "renders/trabajo/M4_qa",
+      "carpeta_textures": "escenas/assets/textures/m4_svbc",
+      "carpeta_models": "escenas/assets/models/m4_svbc",
+      "colecciones_propias": [
+        "M4_SVBC_Terreno_AltaRes",
+        "M4_SVBC_Pistas_PBR",
+        "M4_SVBC_Vegetacion_Entorno_IUAC",
+        "M4_SVBC_Detalles_Prioritarios",
+        "M4_SVBC_Camaras_QA"
+      ],
+      "zona_prioritaria": "Lado del aeropuerto alrededor de Terminal_2 (IUAC), plataforma de aviación general, HANAGARES_1, HANAGARES_2, aduanaseniat, accesos viales/estacionamiento, franja de la Macro-Zona Deportiva (M3) y cabeceras/pistas 02/20 y 15/33 visibles desde el terminal. Baja prioridad: Base Aérea militar (B_Aerea1/2) y extremos lejanos.",
+      "slots_integracion_final": {
+        "terminal_iuac_m1_m2": {
+          "objeto_fsx_a_ocultar_en_empalme": "Terminal_2",
+          "coleccion_destino": "00_Slot_Edificio_IUAC_M1_M2"
+        },
+        "macro_deportiva_m3": {
+          "coleccion_destino": "00_Slot_Macro_Zona_Deportiva_M3"
+        }
+      }
+    }
+  }
+}
