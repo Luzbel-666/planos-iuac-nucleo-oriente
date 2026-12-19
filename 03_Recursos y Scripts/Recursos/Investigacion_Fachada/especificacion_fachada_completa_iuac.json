@@ -1,0 +1,1027 @@
+{
+  "meta": {
+    "edificio": "Terminal de Aviación General (Antiguo Terminal Nacional) — Aeropuerto Internacional G/D José Antonio Anzoátegui",
+    "iata": "BLA",
+    "oaci": "SVBC",
+    "ubicacion": "Barcelona, Estado Anzoátegui, Venezuela",
+    "administrador": "Bolivariana de Aeropuertos (BAER S.A.) / INAC / IUAC Núcleo Oriente",
+    "coordenadas_centro_gps": {
+      "lat": 10.108024,
+      "lon": -64.686158
+    },
+    "version_especificacion": "3.0 (Hiper-Auditoría Cotas Z 12-15 fps)",
+    "fuentes_verificadas": [
+      "OpenStreetMap Way 118845960 (36 vértices) + Way 803704533 (Marquesina cubierta) + Way 118845944 (Plataforma)",
+      "Banco de Fotos 2026: 502 imágenes (33 tomas P01..P33 + 469 frames VID01..VID10 3fps) auditadas en bucle profundo",
+      "ArcGIS World Imagery / Google Satellite z=20 rectificada métricamente en (X_ext, Y_ext)",
+      "45 fotografías originales .DNG con EXIF GPS (IMG_5707..IMG_5756)",
+      "Planos arquitectónicos oficiales IUAC (Planta Baja RAO, Planta Alta, Piso 2 APP, Piso 3 TWR)",
+      "Dossier de Fotos y registros fotográficos multi-época del repositorio",
+      "Levantamiento 3D histórico MDLX Terminal_2_IUAC.glb (SVBC - Barcelona) con texturas fotográficas Airside reales (TERMINAL2, TERMINAL2_0, TERMINAL2_1, PARED_T2, TECHO_H)",
+      "Integración georreferenciada del complejo aeroportuario SVBC (pistas 15/33 y 02/20, plataformas, HANAGARES_1, HANAGARES_2, aduanaseniat, SVBC_Terminal)"
+    ],
+    "dimensiones_envolvente_total_m": {
+      "ancho_frente_total_x": 100.56,
+      "profundidad_total_con_marquesina_y": 70.75,
+      "profundidad_cuerpo_edificado_y": 50.48,
+      "altura_maxima_cabina_twr_z": 16.55,
+      "altura_maxima_antenas_z": 21.0
+    }
+  },
+  "sistema_coordenadas": {
+    "descripcion": "Sistema métrico unificado alineado con escenas/escena_ala_este_planta_baja.blend (Ala Este — Planta Baja RAO)",
+    "origen_x0": "Unión entre la Torre Cilíndrica Acristalada (-X) y el Ala Derecha IUAC (+X)",
+    "origen_y0": "Plano de fachada frontal del Ala Derecha IUAC (Recepción Principal)",
+    "orientacion_geografica_real": {
+      "normal_frente_landside_y_neg": "Azimut 79.77° (Este-Noreste, hacia estacionamiento y Av. Aeropuerto)",
+      "normal_posterior_airside_y_pos": "Azimut 259.77° (Oeste-Suroeste, hacia plataforma de aeronaves y pista)",
+      "eje_x_pos_ala_derecha_iuac": "Azimut 349.77° (Norte-Noroeste)",
+      "eje_x_neg_ala_izquierda_guardia": "Azimut 169.77° (Sur-Sureste)"
+    },
+    "transformacion_osm_a_ext": "x_ext = 45.16 - U; y_ext = 45.60 - V"
+  },
+  "niveles_verticales_z_m": {
+    "vialidad": -0.14,
+    "plataforma_airside": -0.1,
+    "acera_exterior": 0.0,
+    "antepecho_ventanales_pb": 0.45,
+    "dintel_puerta_doble_pb": 2.18,
+    "cielo_raso_loggia_pb": 2.85,
+    "alero_pb_central_izq": [
+      2.75,
+      3.45
+    ],
+    "losa_azotea_pb_salientes_este": 3.45,
+    "alero_gris_esquina_der_pb": [
+      3.45,
+      3.9
+    ],
+    "plafon_marquesina_baer": 3.6,
+    "volado_ala_izq_soffit": 3.6,
+    "entrecalle_friso_pb": 3.65,
+    "patio_tecnico_ac_hundido": 3.75,
+    "pretil_bano_norte": 3.85,
+    "losa_azotea_pb_baja": 3.9,
+    "losa_azotea_pb_airside_sw": 4.05,
+    "losa_azotea_pb_canal_ne": 4.2,
+    "pretil_azotea_pb": 4.45,
+    "tope_faldon_marquesina_baer": 5.0,
+    "tope_barandal_azotea_pb": 5.4,
+    "muro_divisorio_airside_norte": 5.8,
+    "ventanales_pa_central": [
+      5.95,
+      7.35
+    ],
+    "volado_ala_izq_tope": 7.2,
+    "volado_ala_izq_barandal": 8.15,
+    "tope_descanso1_pa": 7.6,
+    "pretil_planta_alta_lateral": 7.95,
+    "losa_piso_2_terraza_roja": 8.0,
+    "tope_bloque_curvo_oeste_pa": 8.0,
+    "tope_aula_charlie_pa": 8.4,
+    "tope_bloque_retranqueado_oeste_pa": 8.45,
+    "losa_nave_central": 8.7,
+    "tope_nave_central_nervada_vigas_t": 9.25,
+    "remate_rotonda_airside_y_mirador": 8.85,
+    "pretil_planta_alta_central": 9.05,
+    "remate_torre_cilindrica": 9.2,
+    "barandal_torre_cilindrica": 10.15,
+    "losa_piso_3_terraza_superior": 11.8,
+    "losa_piso_3_pasarela_twr": 13.1,
+    "tope_antepecho_azul_twr": 14.15,
+    "tope_vidrio_inclinado_twr": 16.0,
+    "tope_cornisa_roja_twr": 16.55,
+    "punta_antenas_twr": 21.0
+  },
+  "poligono_exterior_36_vertices": [
+    {
+      "index": 0,
+      "lat": 10.108337,
+      "lon": -64.6860889,
+      "u_m": 15.62,
+      "v_m": 45.6,
+      "x_ext_m": 29.54,
+      "y_ext_m": -0.0
+    },
+    {
+      "index": 1,
+      "lat": 10.108312,
+      "lon": -64.6862308,
+      "u_m": 15.58,
+      "v_m": 29.81,
+      "x_ext_m": 29.58,
+      "y_ext_m": 15.79
+    },
+    {
+      "index": 2,
+      "lat": 10.1083379,
+      "lon": -64.6862356,
+      "u_m": 12.67,
+      "v_m": 29.8,
+      "x_ext_m": 32.49,
+      "y_ext_m": 15.8
+    },
+    {
+      "index": 3,
+      "lat": 10.1083315,
+      "lon": -64.6862722,
+      "u_m": 12.66,
+      "v_m": 25.72,
+      "x_ext_m": 32.5,
+      "y_ext_m": 19.88
+    },
+    {
+      "index": 4,
+      "lat": 10.10838,
+      "lon": -64.686281,
+      "u_m": 7.21,
+      "v_m": 25.73,
+      "x_ext_m": 37.95,
+      "y_ext_m": 19.87
+    },
+    {
+      "index": 5,
+      "lat": 10.1083695,
+      "lon": -64.6863403,
+      "u_m": 7.19,
+      "v_m": 19.13,
+      "x_ext_m": 37.97,
+      "y_ext_m": 26.47
+    },
+    {
+      "index": 6,
+      "lat": 10.1084334,
+      "lon": -64.6863519,
+      "u_m": 0.01,
+      "v_m": 19.13,
+      "x_ext_m": 45.15,
+      "y_ext_m": 26.47
+    },
+    {
+      "index": 7,
+      "lat": 10.1084192,
+      "lon": -64.686432,
+      "u_m": 0.0,
+      "v_m": 10.21,
+      "x_ext_m": 45.16,
+      "y_ext_m": 35.39
+    },
+    {
+      "index": 8,
+      "lat": 10.1083154,
+      "lon": -64.6864131,
+      "u_m": 11.67,
+      "v_m": 10.21,
+      "x_ext_m": 33.49,
+      "y_ext_m": 35.39
+    },
+    {
+      "index": 9,
+      "lat": 10.1083273,
+      "lon": -64.6863459,
+      "u_m": 11.68,
+      "v_m": 17.69,
+      "x_ext_m": 33.48,
+      "y_ext_m": 27.91
+    },
+    {
+      "index": 10,
+      "lat": 10.1082891,
+      "lon": -64.686339,
+      "u_m": 15.97,
+      "v_m": 17.69,
+      "x_ext_m": 29.19,
+      "y_ext_m": 27.91
+    },
+    {
+      "index": 11,
+      "lat": 10.1082807,
+      "lon": -64.6863869,
+      "u_m": 15.95,
+      "v_m": 12.36,
+      "x_ext_m": 29.21,
+      "y_ext_m": 33.24
+    },
+    {
+      "index": 12,
+      "lat": 10.1082611,
+      "lon": -64.6864979,
+      "u_m": 15.93,
+      "v_m": 0.0,
+      "x_ext_m": 29.23,
+      "y_ext_m": 45.6
+    },
+    {
+      "index": 13,
+      "lat": 10.107757,
+      "lon": -64.6864061,
+      "u_m": 72.58,
+      "v_m": 0.0,
+      "x_ext_m": -27.42,
+      "y_ext_m": 45.6
+    },
+    {
+      "index": 14,
+      "lat": 10.1077742,
+      "lon": -64.6863087,
+      "u_m": 72.61,
+      "v_m": 10.84,
+      "x_ext_m": -27.45,
+      "y_ext_m": 34.76
+    },
+    {
+      "index": 15,
+      "lat": 10.1076543,
+      "lon": -64.6862868,
+      "u_m": 86.08,
+      "v_m": 10.85,
+      "x_ext_m": -40.92,
+      "y_ext_m": 34.75
+    },
+    {
+      "index": 16,
+      "lat": 10.1076583,
+      "lon": -64.6862642,
+      "u_m": 86.09,
+      "v_m": 13.37,
+      "x_ext_m": -40.93,
+      "y_ext_m": 32.23
+    },
+    {
+      "index": 17,
+      "lat": 10.1075569,
+      "lon": -64.6862457,
+      "u_m": 97.49,
+      "v_m": 13.37,
+      "x_ext_m": -52.33,
+      "y_ext_m": 32.23
+    },
+    {
+      "index": 18,
+      "lat": 10.1075678,
+      "lon": -64.6861839,
+      "u_m": 97.5,
+      "v_m": 20.25,
+      "x_ext_m": -52.34,
+      "y_ext_m": 25.35
+    },
+    {
+      "index": 19,
+      "lat": 10.1075409,
+      "lon": -64.686179,
+      "u_m": 100.52,
+      "v_m": 20.25,
+      "x_ext_m": -55.36,
+      "y_ext_m": 25.35
+    },
+    {
+      "index": 20,
+      "lat": 10.1075637,
+      "lon": -64.6860498,
+      "u_m": 100.56,
+      "v_m": 34.63,
+      "x_ext_m": -55.4,
+      "y_ext_m": 10.97
+    },
+    {
+      "index": 21,
+      "lat": 10.1076245,
+      "lon": -64.6860608,
+      "u_m": 93.73,
+      "v_m": 34.64,
+      "x_ext_m": -48.57,
+      "y_ext_m": 10.96
+    },
+    {
+      "index": 22,
+      "lat": 10.107699,
+      "lon": -64.6860744,
+      "u_m": 85.35,
+      "v_m": 34.63,
+      "x_ext_m": -40.19,
+      "y_ext_m": 10.97
+    },
+    {
+      "index": 23,
+      "lat": 10.1077158,
+      "lon": -64.6859789,
+      "u_m": 85.38,
+      "v_m": 45.26,
+      "x_ext_m": -40.22,
+      "y_ext_m": 0.34
+    },
+    {
+      "index": 24,
+      "lat": 10.1078212,
+      "lon": -64.6859981,
+      "u_m": 73.54,
+      "v_m": 45.26,
+      "x_ext_m": -28.38,
+      "y_ext_m": 0.34
+    },
+    {
+      "index": 25,
+      "lat": 10.1078282,
+      "lon": -64.6859583,
+      "u_m": 73.55,
+      "v_m": 49.69,
+      "x_ext_m": -28.39,
+      "y_ext_m": -4.09
+    },
+    {
+      "index": 26,
+      "lat": 10.1079379,
+      "lon": -64.6859783,
+      "u_m": 61.22,
+      "v_m": 49.69,
+      "x_ext_m": -16.06,
+      "y_ext_m": -4.09
+    },
+    {
+      "index": 27,
+      "lat": 10.1079595,
+      "lon": -64.6858561,
+      "u_m": 61.24,
+      "v_m": 63.29,
+      "x_ext_m": -16.08,
+      "y_ext_m": -17.69
+    },
+    {
+      "index": 28,
+      "lat": 10.1079713,
+      "lon": -64.6857891,
+      "u_m": 61.26,
+      "v_m": 70.75,
+      "x_ext_m": -16.1,
+      "y_ext_m": -25.15
+    },
+    {
+      "index": 29,
+      "lat": 10.1080592,
+      "lon": -64.6858051,
+      "u_m": 51.39,
+      "v_m": 70.75,
+      "x_ext_m": -6.23,
+      "y_ext_m": -25.15
+    },
+    {
+      "index": 30,
+      "lat": 10.1080469,
+      "lon": -64.6858747,
+      "u_m": 51.37,
+      "v_m": 63.01,
+      "x_ext_m": -6.21,
+      "y_ext_m": -17.41
+    },
+    {
+      "index": 31,
+      "lat": 10.1080271,
+      "lon": -64.6859872,
+      "u_m": 51.34,
+      "v_m": 50.48,
+      "x_ext_m": -6.18,
+      "y_ext_m": -4.88
+    },
+    {
+      "index": 32,
+      "lat": 10.108082,
+      "lon": -64.6859972,
+      "u_m": 45.16,
+      "v_m": 50.48,
+      "x_ext_m": -0.0,
+      "y_ext_m": -4.88
+    },
+    {
+      "index": 33,
+      "lat": 10.1080742,
+      "lon": -64.6860411,
+      "u_m": 45.16,
+      "v_m": 45.6,
+      "x_ext_m": 0.0,
+      "y_ext_m": 0.0
+    },
+    {
+      "index": 34,
+      "lat": 10.1081986,
+      "lon": -64.6860637,
+      "u_m": 31.18,
+      "v_m": 45.6,
+      "x_ext_m": 13.98,
+      "y_ext_m": -0.0
+    },
+    {
+      "index": 35,
+      "lat": 10.108337,
+      "lon": -64.6860889,
+      "u_m": 15.62,
+      "v_m": 45.6,
+      "x_ext_m": 29.54,
+      "y_ext_m": -0.0
+    }
+  ],
+  "sectores_volumetricos": {
+    "sector_1_ala_derecha_iuac": {
+      "rango_x_m": [
+        0.0,
+        45.16
+      ],
+      "frente_x_m": [
+        0.0,
+        29.54
+      ],
+      "frente_y_m": 0.0,
+      "altura_pretil_z_m": 4.45,
+      "barandal_z_m": [
+        4.45,
+        5.4
+      ],
+      "loggia_columnas_blancas": {
+        "cantidad": 3,
+        "diametro_m": 0.4,
+        "altura_m": 2.85,
+        "posiciones_x_m": [
+          3.6,
+          7.4,
+          9.8
+        ],
+        "modulos": [
+          {
+            "id": "vano_0_escalera_pa",
+            "x_m": [
+              0.9,
+              3.4
+            ],
+            "tipo": "pasaje_abierto_remetido"
+          },
+          {
+            "id": "vano_1_ventanal_izq",
+            "x_m": [
+              3.8,
+              7.2
+            ],
+            "z_m": [
+              0.45,
+              2.85
+            ],
+            "tipo": "vidrio_fijo_oscuro"
+          },
+          {
+            "id": "vano_2_puerta_doble",
+            "x_m": [
+              7.6,
+              9.6
+            ],
+            "z_m": [
+              0.0,
+              2.85
+            ],
+            "tipo": "puerta_doble_con_montante"
+          },
+          {
+            "id": "vano_3_ventanal_der",
+            "x_m": [
+              10.0,
+              13.4
+            ],
+            "z_m": [
+              0.45,
+              2.85
+            ],
+            "tipo": "vidrio_fijo_oscuro"
+          }
+        ]
+      },
+      "escalonamientos_laterales_este": [
+        {
+          "tramo": "Aula_November_Banos_Servicio",
+          "x_m": 29.54,
+          "y_m": [
+            0.0,
+            15.79
+          ]
+        },
+        {
+          "tramo": "Saliente_1_Aula_Juliett_Taller",
+          "x_m": 32.49,
+          "y_m": [
+            15.8,
+            19.88
+          ]
+        },
+        {
+          "tramo": "Saliente_2_Aula_Lima_Mike",
+          "x_m": 37.95,
+          "y_m": [
+            19.87,
+            26.47
+          ]
+        },
+        {
+          "tramo": "Saliente_3_Anexo_Bano_Norte",
+          "x_m": 45.16,
+          "y_m": [
+            26.47,
+            35.39
+          ],
+          "ancho_norte_m": 11.67
+        }
+      ],
+      "rotulacion": "Emblema 3D IUAC + subtítulos en pretil (X=8.60, Z=3.65), logos INAC/IUAC en puerta doble, banderas Venezuela e INAC en astas frontales"
+    },
+    "sector_2_torre_cilindrica_y_espina_twr": {
+      "torre_semicilindrica_frontal": {
+        "rango_x_m": [
+          -6.18,
+          0.0
+        ],
+        "proyeccion_y_m": [
+          -4.89,
+          0.0
+        ],
+        "radio_m": 3.09,
+        "altura_z_m": [
+          0.0,
+          9.5
+        ],
+        "barandal_circular_z_m": [
+          9.5,
+          10.45
+        ],
+        "niveles_vidrio_curvo": 3,
+        "panos_frontales_por_nivel": 4
+      },
+      "cuerpo_este_planta_alta": {
+        "rango_x_m": [
+          0.0,
+          6.4
+        ],
+        "rango_y_m": [
+          0.0,
+          23.0
+        ],
+        "altura_z_m": [
+          4.45,
+          7.85
+        ],
+        "elementos": [
+          "Area_Clausurada",
+          "Aula_Charlie",
+          "Descanso_1_Columnata_Blanca_Este",
+          "Depositos_1_2",
+          "Escalera_Torre_Antigua",
+          "Aula_Delta"
+        ]
+      },
+      "rotonda_semicilindrica_airside": {
+        "rango_x_m": [
+          -6.18,
+          0.0
+        ],
+        "centro_xy_m": [
+          -3.09,
+          40.8
+        ],
+        "proyeccion_y_m": [
+          38.2,
+          44.2
+        ],
+        "radio_m": 3.09,
+        "altura_z_m": [
+          5.15,
+          8.85
+        ],
+        "panos_curvos_airside": 4,
+        "funcion_cubierta": "Base estructural del Mirador Panorámico Semicircular de Piso 2 APP"
+      },
+      "piso_2_app_y_mirador": {
+        "rango_x_m": [
+          -5.8,
+          -0.2
+        ],
+        "ancho_m": 5.6,
+        "rango_y_m": [
+          19.2,
+          33.3
+        ],
+        "largo_total_m": 14.1,
+        "altura_z_m": [
+          8.85,
+          12.45
+        ],
+        "acceso_mirador": "Puerta individual acristalada con marco blanco (Propuesta/29.png y foto real APP)",
+        "mirador_panoramico_semicircular": {
+          "rx_m": 2.95,
+          "ry_m": 3.55,
+          "rango_y_m": [
+            33.3,
+            38.0
+          ],
+          "orientacion": "+Y (Plataforma/Pista)"
+        }
+      },
+      "piso_3_cabina_twr": {
+        "plataforma_x_m": [
+          -6.2,
+          0.2
+        ],
+        "plataforma_y_m": [
+          23.4,
+          33.3
+        ],
+        "ancho_m": 6.4,
+        "largo_m": 9.9,
+        "terraza_sur_y_m": [
+          23.4,
+          26.0
+        ],
+        "pasarela_y_m": [
+          26.0,
+          33.3
+        ],
+        "cabina_x_m": [
+          -5.25,
+          -0.85
+        ],
+        "cabina_y_m": [
+          28.15,
+          32.5
+        ],
+        "cabina_base_m": [
+          4.4,
+          4.35
+        ],
+        "antepecho_azul_z_m": [
+          13.75,
+          14.8
+        ],
+        "cristal_inclinado_z_m": [
+          14.8,
+          16.65
+        ],
+        "inclinacion_vidrio_deg": 14.0,
+        "cornisa_roja_z_m": [
+          16.65,
+          17.2
+        ],
+        "placa_institucional_pasarela": "IUAC | INAC — Simulador Aeródromo Barcelona (muro frontal pasarela Y=25.35m)",
+        "escalera_marinera": "Cara Sur, extremo derecho, con doble aro guardacuerpo"
+      }
+    },
+    "sector_3_cuerpo_central_y_marquesina_baer": {
+      "rango_x_m": [
+        -28.39,
+        -6.18
+      ],
+      "frente_pb_y_m": -4.09,
+      "marquesina_baer": {
+        "rango_x_m": [
+          -16.1,
+          -6.22
+        ],
+        "ancho_m": 9.88,
+        "rango_y_m": [
+          -25.15,
+          -4.09
+        ],
+        "proyeccion_total_m": 21.06,
+        "plafon_blanco_z_m": 3.6,
+        "faldon_rojo_z_m": [
+          3.6,
+          5.05
+        ],
+        "columnas_cilindricas": {
+          "cantidad": 6,
+          "disposicion": "2 filas x 3 columnas",
+          "diametro_m": 0.55
+        },
+        "rotulacion_roja": "BAER BOLIVARIANA DE AEROPUERTOS | AEROPUERTO INTERNACIONAL / G/D. JOSE ANTONIO ANZOATEGUI / TERMINAL DE AVIACION GENERAL"
+      },
+      "planta_alta_bloque_adelantado": {
+        "rango_x_m": [
+          -20.15,
+          -6.18
+        ],
+        "ancho_m": 13.97,
+        "altura_z_m": [
+          4.45,
+          8.5
+        ],
+        "ventanales_ribbon_azul_m": [
+          {
+            "zona": "Aula_Bravo",
+            "ancho_m": 4.7,
+            "z_m": [
+              5.6,
+              6.6
+            ]
+          },
+          {
+            "zona": "Pasillo_Alfa_Bravo",
+            "ancho_m": 0.8,
+            "z_m": [
+              5.6,
+              6.6
+            ]
+          },
+          {
+            "zona": "Aula_Alfa",
+            "ancho_m": 3.9,
+            "z_m": [
+              5.6,
+              6.6
+            ]
+          }
+        ]
+      },
+      "planta_alta_bloque_retranqueado_izq": {
+        "rango_x_m": [
+          -26.2,
+          -20.15
+        ],
+        "retranqueo_norte_m": 2.2,
+        "altura_z_m": [
+          4.45,
+          7.85
+        ],
+        "zonas": [
+          "Bano_PA",
+          "Jefatura_PA"
+        ]
+      }
+    },
+    "sector_4_ala_izquierda_guardia": {
+      "tramo_frontal": {
+        "rango_x_m": [
+          -40.22,
+          -28.38
+        ],
+        "ancho_m": 11.85,
+        "y_m": 0.34,
+        "z_m": [
+          0.0,
+          4.45
+        ],
+        "columnas_blancas": 3
+      },
+      "tramo_extremo_retranqueado": {
+        "rango_x_m": [
+          -55.4,
+          -40.19
+        ],
+        "ancho_m": 15.2,
+        "y_m": 10.97,
+        "z_m": [
+          0.0,
+          4.45
+        ]
+      },
+      "muro_lateral_izquierdo": {
+        "x_m": -55.4,
+        "y_m": [
+          10.97,
+          25.35
+        ],
+        "largo_m": 14.38
+      },
+      "elementos_exteriores": [
+        "Caseta_GUARDIA",
+        "Barrera_vehicular_roja_blanca",
+        "Islas_verdes_brocal_amarillo",
+        "Obelisco_blanco_central",
+        "Galpon_Techo_Rojo_Acanalado_Sur"
+      ],
+      "galpon_rojo_sur_techo_h": {
+        "rango_x_m": [
+          -66.8,
+          -58.3
+        ],
+        "rango_y_m": [
+          14.5,
+          44.5
+        ],
+        "z_cumbrera_m": 4.35,
+        "cubierta": "Lámina metálica acanalada roja terracota a dos aguas sobre pórticos de acero"
+      }
+    },
+    "sector_5_fachada_posterior_plataforma_airside": {
+      "muro_recto_principal": {
+        "rango_x_m": [
+          -27.42,
+          29.23
+        ],
+        "largo_m": 56.66,
+        "y_m": 45.6,
+        "z_m": [
+          0.0,
+          4.45
+        ]
+      },
+      "marquesina_fascia_volada_airside": {
+        "rango_x_m": [
+          -27.6,
+          29.4
+        ],
+        "rango_y_m": [
+          45.55,
+          47.35
+        ],
+        "z_m": [
+          3.8,
+          5.15
+        ],
+        "barandal_superior_z_m": [
+          5.15,
+          6.08
+        ],
+        "rotulacion_monumental": "AEROPUERTO INTERNACIONAL \"G/D. JOSÉ ANTONIO ANZOÁTEGUI\" · BARCELONA"
+      },
+      "sector_norte_carga_y_celosias": {
+        "rango_x_m": [
+          5.0,
+          29.23
+        ],
+        "porton_carga_x_m": [
+          19.8,
+          25.4
+        ],
+        "bandas_celosia_x_m": [
+          [
+            10.2,
+            18.6
+          ],
+          [
+            5.6,
+            9.4
+          ]
+        ]
+      },
+      "sector_central_sur_embarque": {
+        "rango_x_m": [
+          -27.42,
+          5.0
+        ],
+        "modulos_carpinteria_blanca": 4,
+        "tipologia": "Puertas dobles y ventanales multi-paño de aluminio blanco con fila superior de montantes cuadrados"
+      },
+      "frente_airside_planta_alta": {
+        "y_m": 38.2,
+        "tramo_este_delta_x_m": [
+          0.0,
+          16.5
+        ],
+        "rotonda_airside_x_m": [
+          -6.18,
+          0.0
+        ],
+        "aula_eco_ventanal_7panos_x_m": [
+          -17.0,
+          -6.18
+        ],
+        "volumen_reticula_5x4": {
+          "rango_x_m": [
+            -24.8,
+            -17.0
+          ],
+          "rango_y_m": [
+            38.2,
+            40.4
+          ],
+          "z_m": [
+            4.45,
+            9.05
+          ]
+        },
+        "cierre_suroeste_pa_x_m": [
+          -38.5,
+          -24.8
+        ],
+        "nave_central_cubierta_acanalada": {
+          "rango_x_m": [
+            -24.8,
+            -6.18
+          ],
+          "rango_y_m": [
+            7.5,
+            32.5
+          ]
+        }
+      },
+      "escalonamientos_suroeste": [
+        {
+          "retranqueo_m": 10.84,
+          "tramo_x_m": 13.48,
+          "y_m": 34.76,
+          "acristalamiento": "Carpintería blanca multi-paño + alero volado"
+        },
+        {
+          "retranqueo_m": 2.52,
+          "tramo_x_m": 11.4,
+          "y_m": 32.23,
+          "acristalamiento": "Carpintería blanca multi-paño + alero volado"
+        },
+        {
+          "retranqueo_m": 6.88,
+          "tramo_x_m": 3.02,
+          "y_m": 25.35,
+          "acristalamiento": "Alero volado y portal lateral Guardia"
+        }
+      ]
+    },
+    "sector_9_contexto_aeropuerto_svbc_360": {
+      "fuente": "escenas/escena_aeropuerto_svbc.blend",
+      "rotacion_z_deg": -100.217,
+      "traslacion_svbc_m": [
+        47.14,
+        -16.39,
+        -0.16
+      ],
+      "elementos": [
+        "SVBC_Terreno_Satelital (5x5km)",
+        "Pistas 15/33 y 02/20",
+        "Calles de rodaje",
+        "HANAGARES_1",
+        "HANAGARES_2",
+        "aduanaseniat",
+        "SVBC_Terminal",
+        "B_Aerea1/2",
+        "LightTower",
+        "Aeronaves ejecutivas en plataforma"
+      ]
+    }
+  },
+  "paleta_materiales_pbr": {
+    "muros_exteriores_azul": {
+      "nombre": "Azul Aviación Institucional (Pantone 2758 C)",
+      "hex": "#0D3B7A",
+      "acabado": "Pintura satinada sobre friso rústico de concreto con entrecalles horizontales rehundidas gris claro (#B8BEC6)"
+    },
+    "impermeable_techo_rojo": {
+      "nombre": "Membrana Asfáltica Rojo Terracota",
+      "hex": "#9A3F38",
+      "acabado": "Impermeabilizante rojo terracota con traslapes cada ~1.0 m y zócalo rojo en pretiles"
+    },
+    "rojo_oxido_metal": {
+      "nombre": "Acero Tubular Rojo Óxido Institucional",
+      "hex": "#962828",
+      "metallic": 0.5,
+      "roughness": 0.45
+    },
+    "columnas_loggia": {
+      "nombre": "Gris Grafito Real 2026 (Confirmado Usuario)",
+      "hex": "#4B5056",
+      "acabado": "Pintura acrílica mate sobre concreto liso en Loggia IUAC, Descanso 1, Ala Izquierda y BAER"
+    },
+    "columnas_marquesina_baer": {
+      "nombre": "Gris Grafito BAER Real 2026",
+      "hex": "#4B5056",
+      "acabado": "Concreto pintado liso"
+    },
+    "corcho_acustico_app": {
+      "nombre": "Corcho Acústico Natural Sala APP",
+      "hex": "#8C6F52",
+      "acabado": "Paneles modulares porosos en muros interiores Piso 2 APP"
+    },
+    "faldon_baer_y_twr": {
+      "nombre": "Rojo Institucional BAER / TWR",
+      "hex": "#C41E25",
+      "acabado": "Panel metálico con tipografía blanca en 3 caras de BAER; carpintería roja 3x4 en cabina TWR"
+    },
+    "vidrio_fachada_y_torre": {
+      "nombre": "Vidrio Templado Reflectivo Azul Oscuro",
+      "hex": "#1B4A73",
+      "roughness": 0.06,
+      "ior": 1.52
+    },
+    "barandales_azotea": {
+      "nombre": "Acero Tubular Rojo Óxido / Gris",
+      "hex": "#962828",
+      "metallic": 0.5,
+      "roughness": 0.45
+    },
+    "brocales_acera": {
+      "nombre": "Amarillo Vial de Seguridad",
+      "hex": "#F0B400",
+      "roughness": 0.65
+    }
+  },
+  "diagnostico_blender_ala_este_planta_baja": {
+    "archivo": "escenas/escena_ala_este_planta_baja.blend",
+    "objetos_actuales": 4894,
+    "bbox_actual_m": {
+      "x": [
+        -3.0,
+        30.0
+      ],
+      "y": [
+        0.0,
+        37.0
+      ],
+      "z": [
+        -0.15,
+        4.3
+      ]
+    },
+    "cobertura_edificio_real_pct": 29.5,
+    "empalme_critico": "La ampliación interior en X=[-3.00, 0.00] ocurre solo para Y>=4.50m; Recepción Principal inicia en X=0.00m (Y=0..4.5m). La Torre Cilíndrica Acristalada encaja sin colisión en X=[-6.18, 0.00], Y=[-4.89, +4.50], quedando el tramo [-3.00, 0.00] absorbido limpiamente dentro del Cuerpo Central."
+  }
+}

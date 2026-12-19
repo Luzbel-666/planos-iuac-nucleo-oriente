@@ -1,0 +1,33 @@
+# Python cache y entornos virtuales
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Carpetas pesadas alojadas en Google Drive
+Banco de Fotos/
+escenas/
+assets/
+renders/
+video/
+02_Editables y CAD/
+04_Trabajo en equipo/
+
+# Archivos pesados y temporales de Blender / CAD / multimedia
+*.blend
+*.blend1
+*.blend2
+*.glb
+*.gltf
+*.bin
+*.exr
+*.DNG
+*.HEIC
+*.mp4
+*.pptx
+*.zip
+
+# Temporales del sistema
+.DS_Store
+Thumbs.db
+desktop.ini

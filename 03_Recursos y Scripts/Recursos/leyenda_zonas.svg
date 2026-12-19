@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="710" viewBox="0 0 480 710">
+
+  <!-- Encabezado de la Leyenda en Azul Marino -->
+  <text x="240" y="32"
+        font-family="Arial, sans-serif"
+        font-size="19"
+        font-weight="bold"
+        text-anchor="middle"
+        fill="#0B2847"
+        letter-spacing="0.5">LEYENDA DE ZONAS</text>
+
+  <!-- Línea horizontal azul marino bajo el título -->
+  <line x1="30" y1="46" x2="450" y2="46" stroke="#0B2847" stroke-width="1.8"/>
+
+  <!-- ===== LISTA NUMERADA ZONAS 1 AL 14 ===== -->
+  
+  <!-- ZONA 1 -->
+  <circle cx="45" cy="80" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="85" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">1</text>
+  <text x="75" y="85" font-family="Arial, sans-serif" font-size="13" fill="black">Escalera Principal de Entrada</text>
+
+  <!-- ZONA 2 -->
+  <circle cx="45" cy="122" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="127" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">2</text>
+  <text x="75" y="127" font-family="Arial, sans-serif" font-size="13" fill="black">Pasillo Principal (3.00m x 23.00m)</text>
+
+  <!-- ZONA 3 -->
+  <circle cx="45" cy="164" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="169" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">3</text>
+  <text x="75" y="169" font-family="Arial, sans-serif" font-size="13" fill="black">Oficina Provisional de Jefatura de Núcleo (2.00m x 2.80m)</text>
+
+  <!-- ZONA 4 -->
+  <circle cx="45" cy="206" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="211" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">4</text>
+  <text x="75" y="211" font-family="Arial, sans-serif" font-size="13" fill="black">Baño de Uso Múltiple (1.90m x 2.80m)</text>
+
+  <!-- ZONA 5 -->
+  <circle cx="45" cy="248" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="253" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">5</text>
+  <text x="75" y="253" font-family="Arial, sans-serif" font-size="13" fill="black">Coordinación Académica (4.50m x 4.00m)</text>
+
+  <!-- ZONA 6 -->
+  <circle cx="45" cy="290" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="295" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">6</text>
+  <text x="75" y="295" font-family="Arial, sans-serif" font-size="13" fill="black">Aula de Clases ALFA [A] (5.80m x 5.00m)</text>
+
+  <!-- ZONA 7 -->
+  <circle cx="45" cy="332" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="337" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">7</text>
+  <text x="75" y="337" font-family="Arial, sans-serif" font-size="13" fill="black">Aula de Clases BRAVO [B] (6.65m x 5.00m)</text>
+
+  <!-- ZONA 8 -->
+  <circle cx="45" cy="374" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="379" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">8</text>
+  <text x="75" y="379" font-family="Arial, sans-serif" font-size="13" fill="black">Aula de Clases CHARLIE [C] (3.60m x 6.40m)</text>
+
+  <!-- ZONA 9 -->
+  <circle cx="45" cy="416" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="421" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">9</text>
+  <text x="75" y="421" font-family="Arial, sans-serif" font-size="13" fill="black">Depósitos 1 y 2 (4.30m x 5.40m)</text>
+
+  <!-- ZONA 10 -->
+  <circle cx="45" cy="458" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="463" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">10</text>
+  <text x="75" y="463" font-family="Arial, sans-serif" font-size="13" fill="black">Aula de Clases DELTA [D] (3.70m x 3.95m)</text>
+
+  <!-- ZONA 11 -->
+  <circle cx="45" cy="500" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="505" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">11</text>
+  <text x="75" y="505" font-family="Arial, sans-serif" font-size="13" fill="black">Aula de Clases ECO [E] (4.90m x 5.10m)</text>
+
+  <!-- ZONA 12 -->
+  <circle cx="45" cy="542" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="547" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">12</text>
+  <text x="75" y="547" font-family="Arial, sans-serif" font-size="13" fill="black">Pasillo a Torre de Control Antigua (3.00m x 23.00m)</text>
+
+  <!-- ZONA 13 -->
+  <circle cx="45" cy="584" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="589" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">13</text>
+  <text x="75" y="589" font-family="Arial, sans-serif" font-size="13" fill="black">Área de Descanso 1</text>
+
+  <!-- ZONA 14 -->
+  <circle cx="45" cy="626" r="14" fill="none" stroke="black" stroke-width="1.5"/>
+  <text x="45" y="631" font-family="Arial, sans-serif" font-size="13.5" font-weight="bold" text-anchor="middle" fill="black">14</text>
+  <text x="75" y="631" font-family="Arial, sans-serif" font-size="13" fill="black">Área de Descanso 2 (2.00m x 14.10m)</text>
+
+</svg>
