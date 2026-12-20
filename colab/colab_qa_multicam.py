@@ -155,6 +155,17 @@ def apply_cycles_quality(
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
 
     scene.render.use_persistent_data = False if low_ram else bool(use_persistent_data)
+    if low_ram:
+        scene.render.use_simplify = True
+        try:
+            scene.cycles.texture_limit_render = "1024"
+        except Exception:
+            pass
+        try:
+            scene.cycles.use_auto_tile = True
+            scene.cycles.tile_size = 512
+        except Exception:
+            pass
     scene.render.image_settings.file_format = "PNG"
 
 
