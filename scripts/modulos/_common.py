@@ -174,9 +174,33 @@ def configure_cycles_auto(
     target_scene.cycles.use_adaptive_sampling = True
     target_scene.cycles.adaptive_threshold = max(0.0001, float(noise_threshold))
     target_scene.cycles.use_denoising = True
-    target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
-    target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-    target_scene.render.use_persistent_data = bool(use_persistent_data)
+
+    ram_gb: float | None = None
+    meminfo = Path("/proc/meminfo")
+    if meminfo.is_file():
+        try:
+            for line in meminfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("MemTotal:"):
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        ram_gb = round(int(parts[1]) / (1024 * 1024), 2)
+                    break
+        except Exception:
+            ram_gb = None
+    low_ram = ram_gb is not None and ram_gb < 20.0
+
+    if selected_backend == "OPTIX" and low_ram:
+        try:
+            target_scene.cycles.denoiser = "OPTIX"
+            target_scene.cycles.denoising_input_passes = "RGB_ALBEDO"
+        except Exception:
+            target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    else:
+        target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+
+    target_scene.render.use_persistent_data = False if low_ram else bool(use_persistent_data)
     return selected_backend, active_gpus
 
 

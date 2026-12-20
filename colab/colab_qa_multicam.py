@@ -98,6 +98,22 @@ def configure_cycles_gpu(scene: Any = None) -> tuple[str, list[str]]:
     return "CPU", []
 
 
+def get_system_ram_gb() -> float | None:
+    """Lee MemTotal desde /proc/meminfo en Linux (devuelve None en Windows/otros)."""
+    meminfo = Path("/proc/meminfo")
+    if not meminfo.is_file():
+        return None
+    try:
+        for line in meminfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("MemTotal:"):
+                parts = line.split()
+                if len(parts) >= 2:
+                    return round(int(parts[1]) / (1024 * 1024), 2)
+    except Exception:
+        return None
+    return None
+
+
 def apply_cycles_quality(
     scene: Any,
     *,
@@ -108,8 +124,9 @@ def apply_cycles_quality(
     samples: int | None = None,
     noise_threshold: float | None = None,
     use_persistent_data: bool = True,
+    low_ram: bool = False,
 ) -> None:
-    """Aplica parámetros de Cycles GPU, OIDN y resolución sin guardar el `.blend`."""
+    """Aplica parámetros de Cycles GPU, denoiser y resolución sin guardar el `.blend`."""
     scene.render.engine = "CYCLES"
     scene.cycles.device = "GPU" if backend in ("OPTIX", "CUDA") else "CPU"
 
@@ -126,9 +143,18 @@ def apply_cycles_quality(
         scene.cycles.adaptive_threshold = max(0.0001, float(noise_threshold))
 
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
-    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-    scene.render.use_persistent_data = bool(use_persistent_data)
+    if backend == "OPTIX" and low_ram:
+        try:
+            scene.cycles.denoiser = "OPTIX"
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO"
+        except Exception:
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    else:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+
+    scene.render.use_persistent_data = False if low_ram else bool(use_persistent_data)
     scene.render.image_settings.file_format = "PNG"
 
 
@@ -203,6 +229,8 @@ def run_auto_camaras(args: argparse.Namespace) -> None:
 
     scene = bpy.context.scene
     backend, active_gpus = configure_cycles_gpu(scene)
+    ram_gb = get_system_ram_gb()
+    low_ram = ram_gb is not None and ram_gb < 20.0
     apply_cycles_quality(
         scene,
         backend=backend,
@@ -212,6 +240,13 @@ def run_auto_camaras(args: argparse.Namespace) -> None:
         samples=args.samples,
         noise_threshold=args.noise_threshold,
         use_persistent_data=True,
+        low_ram=low_ram,
+    )
+    ram_label = f"{ram_gb:.1f} GB" if ram_gb is not None else "N/A"
+    print(
+        f"[colab_qa] RAM={ram_label} | low_ram={low_ram} | "
+        f"denoiser={scene.cycles.denoiser} ({scene.cycles.denoising_input_passes}) | "
+        f"persistent_data={scene.render.use_persistent_data}"
     )
 
     all_cameras = sorted(
@@ -309,6 +344,10 @@ def run_auto_camaras(args: argparse.Namespace) -> None:
         "blender_version": ".".join(str(v) for v in bpy.app.version),
         "backend": backend,
         "gpus": active_gpus,
+        "system_ram_gb": ram_gb,
+        "low_ram_mode": low_ram,
+        "denoiser": scene.cycles.denoiser,
+        "use_persistent_data": scene.render.use_persistent_data,
         "blend_filepath": bpy.data.filepath,
         "out_dir": str(out_dir),
         "resolution_x": scene.render.resolution_x,
@@ -340,6 +379,8 @@ def run_script_modulo(args: argparse.Namespace) -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
 
     backend, active_gpus = configure_cycles_gpu(bpy.context.scene)
+    ram_gb = get_system_ram_gb()
+    low_ram = ram_gb is not None and ram_gb < 20.0
     override_samples = args.override_samples if args.override_samples > 0 else None
     override_res_percent = args.override_res_percent if args.override_res_percent > 0 else None
 
@@ -363,6 +404,7 @@ def run_script_modulo(args: argparse.Namespace) -> None:
             samples=override_samples,
             noise_threshold=None,
             use_persistent_data=True,
+            low_ram=low_ram,
         )
 
     bpy.app.handlers.render_init.append(_enforce_gpu_handler)
@@ -380,9 +422,11 @@ def run_script_modulo(args: argparse.Namespace) -> None:
         if extra not in sys.path:
             sys.path.insert(0, extra)
 
+    ram_label = f"{ram_gb:.1f} GB" if ram_gb is not None else "N/A"
     print(
         f"[colab_qa] SCRIPT_MODULO | Script={script_path} | Backend={backend} | "
-        f"GPUs={active_gpus or ['CPU']} | OverrideSamples={override_samples or 'script'} | "
+        f"GPUs={active_gpus or ['CPU']} | RAM={ram_label} | low_ram={low_ram} | "
+        f"OverrideSamples={override_samples or 'script'} | "
         f"OverrideResPercent={override_res_percent or 'script'}"
     )
 
