@@ -217,6 +217,18 @@ def parse_args() -> argparse.Namespace:
         default=int(os.environ.get("QA_OVERRIDE_RES_PERCENT", "0") or "0"),
         help="En SCRIPT_MODULO, sobrescribe porcentaje de resolución si > 0 (0 = respetar script).",
     )
+    parser.add_argument(
+        "--override-res-x",
+        type=int,
+        default=int(os.environ.get("QA_OVERRIDE_RES_X", "0") or "0"),
+        help="En SCRIPT_MODULO, sobrescribe resolution_x si > 0 junto con --override-res-y.",
+    )
+    parser.add_argument(
+        "--override-res-y",
+        type=int,
+        default=int(os.environ.get("QA_OVERRIDE_RES_Y", "0") or "0"),
+        help="En SCRIPT_MODULO, sobrescribe resolution_y si > 0 junto con --override-res-x.",
+    )
     return parser.parse_args(script_args)
 
 
@@ -383,6 +395,8 @@ def run_script_modulo(args: argparse.Namespace) -> None:
     low_ram = ram_gb is not None and ram_gb < 20.0
     override_samples = args.override_samples if args.override_samples > 0 else None
     override_res_percent = args.override_res_percent if args.override_res_percent > 0 else None
+    override_res_x = args.override_res_x if args.override_res_x > 0 else 0
+    override_res_y = args.override_res_y if args.override_res_y > 0 else 0
 
     @persistent
     def _enforce_gpu_handler(scene: Any, depsgraph: Any = None) -> None:
@@ -400,6 +414,8 @@ def run_script_modulo(args: argparse.Namespace) -> None:
         apply_cycles_quality(
             scene,
             backend=backend,
+            res_x=override_res_x,
+            res_y=override_res_y,
             res_percent=override_res_percent,
             samples=override_samples,
             noise_threshold=None,
@@ -427,6 +443,7 @@ def run_script_modulo(args: argparse.Namespace) -> None:
         f"[colab_qa] SCRIPT_MODULO | Script={script_path} | Backend={backend} | "
         f"GPUs={active_gpus or ['CPU']} | RAM={ram_label} | low_ram={low_ram} | "
         f"OverrideSamples={override_samples or 'script'} | "
+        f"OverrideRes={override_res_x}x{override_res_y} | "
         f"OverrideResPercent={override_res_percent or 'script'}"
     )
 
