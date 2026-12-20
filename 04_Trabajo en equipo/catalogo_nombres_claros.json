@@ -1,0 +1,129 @@
+{
+  "proyecto": "Planos IUAC — Núcleo Oriente (SVBC / Barcelona)",
+  "ultima_actualizacion": "2026-12-20",
+  "carpeta_entregables_limpios": "01_Entregables y Finales/Escenas_3D_Nombres_Claros",
+  "nota_seguridad": "Los códigos técnicos (M1..M6, INT_A, INT_B, INT_FINAL) se conservan intactos dentro de escenas/trabajo/ y scripts/ para no romper ningún agente ni script activo.",
+  "regla_de_oro": "Siempre corrige en el módulo aislado (01..06). Los ensambles (07..09) se reconstruyen solos por script.",
+  "entradas": [
+    {
+      "numero": "01",
+      "codigo_interno": "M1",
+      "nombre_claro": "01 · Edificio IUAC — Fachada y Planta Alta",
+      "nombre_chat_sugerido": "01 · Edificio IUAC — Fachada y Planta Alta",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "01_Edificio_IUAC_Fachada_y_Planta_Alta.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
+      "ruta_tecnica_renders": "renders/trabajo/M1_qa",
+      "que_contiene": "Fachada 360°, envolvente exterior, Planta Alta completa (aulas Alfa, Bravo, Charlie, Delta, Eco, Jefatura, Coordinación, Depósitos, Baño PA) y Piso 2 (baño y mirador).",
+      "cuando_editar_aqui": "Cambios en la fachada exterior del edificio, pasillos de Planta Alta, aulas Alfa..Eco, Jefatura, Coordinación, Depósitos o Baño PA."
+    },
+    {
+      "numero": "02",
+      "codigo_interno": "M6",
+      "nombre_claro": "02 · Edificio IUAC — Planta Baja RAO",
+      "nombre_chat_sugerido": "02 · Edificio IUAC — Planta Baja RAO",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "02_Edificio_IUAC_Planta_Baja_RAO.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/M6_auditoria_rao_pb/escena_rao_pb_m6.blend",
+      "ruta_tecnica_renders": "renders/trabajo/M6_qa",
+      "que_contiene": "Planta Baja Ala Este (RAO): Recepción Principal, Dirección Académica, Pasillos 1 y 2, Segunda Entrada, Licencias INAC, Cafetín, aulas de Planta Baja, baños y cuarto de servicio.",
+      "cuando_editar_aqui": "Cambios en cualquier oficina, aula, pasillo, recepción o baño de la Planta Baja (RAO)."
+    },
+    {
+      "numero": "03",
+      "codigo_interno": "M5",
+      "nombre_claro": "03 · Simulador de Aproximación (APP · Piso 2)",
+      "nombre_chat_sugerido": "03 · Simulador de Aproximación (APP · Piso 2)",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "03_Simulador_Aproximacion_APP_Piso2.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/M5_simulador_app_piso2/escena_app_simulador_m5.blend",
+      "ruta_tecnica_renders": "renders/trabajo/M5_qa",
+      "que_contiene": "Sala APP / TRACON remodelada (sin ventana, fiel al plano): 3 consolas radar SVBC/TMA, puesto de instructor/pseudopiloto, 3 sillas de evaluadores, mapas oficiales TMA Barcelona y AIP ENR 6.1, TV 70\", pizarra VOR BCN, Rack 42U y A/C.",
+      "cuando_editar_aqui": "Cambios en consolas radar, mapas, puesto de instructor, iluminación o acabados del Simulador APP (Piso 2)."
+    },
+    {
+      "numero": "04",
+      "codigo_interno": "M2",
+      "nombre_claro": "04 · Torre de Control (TWR · Piso 3)",
+      "nombre_chat_sugerido": "04 · Torre de Control (TWR · Piso 3)",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "04_Torre_de_Control_TWR_Piso3.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
+      "ruta_tecnica_renders": "renders/trabajo/M2_qa",
+      "que_contiene": "Cabina de la Torre de Control en modo dual REAL / SIMULADOR 360°: consolas ATC, 3 proyectores Epson EB-810E, persianas blackout inclinadas, sillas replegables de evaluadores, radios, monitores y equipos reales.",
+      "cuando_editar_aqui": "Cambios dentro de la cabina de la Torre de Control, persianas/pantallas 360°, proyectores o sillas de evaluadores."
+    },
+    {
+      "numero": "05",
+      "codigo_interno": "M3",
+      "nombre_claro": "05 · Zona Deportiva y Comedor",
+      "nombre_chat_sugerido": "05 · Zona Deportiva y Comedor",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "05_Zona_Deportiva_y_Comedor.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
+      "ruta_tecnica_renders": "renders/trabajo/M3_qa",
+      "que_contiene": "Cancha múltiple FIBA (malla voleibol, gradas, caney), Comedor IUAC completo por dentro (salón, cocina y baños), estacionamiento, FoodKart, galería comercial, Plaza JAA y pasto World Space.",
+      "cuando_editar_aqui": "Cambios en la cancha deportiva, el comedor (interior o exterior), FoodKart, estacionamiento o Plaza JAA."
+    },
+    {
+      "numero": "06",
+      "codigo_interno": "M4",
+      "nombre_claro": "06 · Aeropuerto SVBC (Pistas, Hangares y SENIAT)",
+      "nombre_chat_sugerido": "06 · Aeropuerto SVBC (Pistas, Hangares y SENIAT)",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "06_Aeropuerto_SVBC_Pistas_y_Hangares.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
+      "ruta_tecnica_renders": "renders/trabajo/M4_qa",
+      "que_contiene": "Mapa base del Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC): pistas 15/33 y 02/20, plataformas, HANAGARES_1/2, aduana SENIAT con bandera Cloth, 18 aeronaves civiles y 39 GSE.",
+      "cuando_editar_aqui": "Cambios en pistas, hangares, aeronaves, SENIAT, señalización aeronáutica o entorno exterior del aeropuerto."
+    },
+    {
+      "numero": "07",
+      "codigo_interno": "INT_A",
+      "nombre_claro": "07 · ENSAMBLE — Edificio IUAC Completo",
+      "nombre_chat_sugerido": "07 · ENSAMBLE — Edificio IUAC Completo",
+      "tipo": "ensamble_intermedio",
+      "archivo_limpio": "07_ENSAMBLE_Edificio_IUAC_Completo.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_integracion_final/escena_edificio_iuac_m1_m2.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_int_a_m1_m2_qa",
+      "que_contiene": "Edificio IUAC ensamblado en (0, 0, 0): une 01 (Fachada/PA) + 02 (PB RAO) + 03 (Simulador APP) + 04 (Torre TWR).",
+      "cuando_editar_aqui": "NO modelar interiores aquí. Solo ajustar scripts de empalme entre pisos (Fachada, PB RAO, Piso 2 APP y Piso 3 TWR)."
+    },
+    {
+      "numero": "08",
+      "codigo_interno": "INT_B",
+      "nombre_claro": "08 · ENSAMBLE — Mapa Aeropuerto + Deportiva",
+      "nombre_chat_sugerido": "08 · ENSAMBLE — Mapa Aeropuerto + Deportiva",
+      "tipo": "ensamble_intermedio",
+      "archivo_limpio": "08_ENSAMBLE_Mapa_Aeropuerto_y_Deportiva.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_integracion_final/escena_mapa_svbc_m3_m4.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_int_b_m3_m4_qa",
+      "que_contiene": "Mapa SVBC fusionado y calibrado satelitalmente (99%): une 05 (Zona Deportiva y Comedor) + 06 (Aeropuerto SVBC) + Av. Aeropuerto y Zona Este, dejando libre el hueco para el edificio IUAC.",
+      "cuando_editar_aqui": "NO editar muebles aquí. Solo ajustar el empalme satelital entre calles, galpones este, Zona Deportiva y pistas."
+    },
+    {
+      "numero": "09",
+      "codigo_interno": "INT_FINAL",
+      "nombre_claro": "09 · MAESTRO FINAL — Aeropuerto SVBC + Edificio IUAC Completo",
+      "nombre_chat_sugerido": "09 · MAESTRO FINAL — Aeropuerto + IUAC",
+      "tipo": "maestro_final",
+      "archivo_limpio": "09_MAESTRO_Aeropuerto_SVBC_y_IUAC_Completo.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_completa.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_integracion_final",
+      "que_contiene": "Escena maestra final portátil (todo empaquetado en 1 solo archivo): inserta 07 (Edificio IUAC Completo) dentro de 08 (Mapa Aeropuerto + Deportiva).",
+      "cuando_editar_aqui": "NO editar interiores aquí. Solo encaje final del edificio sobre Terminal_2/ortofoto, iluminación solar global o renders finales."
+    },
+    {
+      "numero": "09L",
+      "codigo_interno": "INT_FINAL_LINKED",
+      "nombre_claro": "09 · MAESTRO FINAL (Versión Liviana para Laptop)",
+      "nombre_chat_sugerido": "09 · MAESTRO FINAL — Aeropuerto + IUAC",
+      "tipo": "maestro_final",
+      "archivo_limpio": "09_MAESTRO_Aeropuerto_SVBC_y_IUAC_Liviano.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_linked.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_integracion_final",
+      "que_contiene": "Versión ultraligera que enlaza 07 y 08 en vez de duplicar texturas, ideal para navegar fluido en laptops con gráfica integrada.",
+      "cuando_editar_aqui": "Solo para vista previa rápida, recorridos y cámara en PCs con poca VRAM."
+    }
+  ]
+}
