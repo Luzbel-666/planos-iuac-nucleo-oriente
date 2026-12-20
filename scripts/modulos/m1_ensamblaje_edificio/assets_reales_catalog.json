@@ -1,0 +1,217 @@
+{
+  "version": "1.0",
+  "description": "Catalogo de modelos 3D reales BlenderKit (free) y Poly Haven (CC0) normalizados para M1",
+  "assets": [
+    {
+      "slug": "bk_electric_fan",
+      "source": "blenderkit",
+      "asset_id": "6c9fed09-8ca5-42c7-b9d4-ef6e31c9b254",
+      "fallback_ids": [
+        "78e9c395-6f2e-4e94-9613-e34073dda169",
+        "de887f5e-8107-4a70-ae61-f8d6e8ac1228"
+      ],
+      "max_faces": 25000,
+      "usage": "Pasillo A/B cabezal de ventilador sobre pedestal cromado"
+    },
+    {
+      "slug": "bk_leather_handbag",
+      "source": "blenderkit",
+      "asset_id": "49c3286a-b70e-47be-ac59-6782c33f7f39",
+      "fallback_ids": [
+        "c46b5c9d-a0c8-4b29-a373-d361d6b1459e",
+        "50547561-b678-4ae9-bac4-1c181a60d7e1"
+      ],
+      "max_faces": 25000,
+      "usage": "PA2 Jefatura cartera de dama sobre silla visitante"
+    },
+    {
+      "slug": "bk_backpack_black",
+      "source": "blenderkit",
+      "asset_id": "639cf1dc-24e8-46db-a181-6082910b72c2",
+      "fallback_ids": [
+        "e3eda3fa-00eb-4280-be90-9877104b5e0c",
+        "50547561-b678-4ae9-bac4-1c181a60d7e1"
+      ],
+      "max_faces": 25000,
+      "usage": "PA2 Jefatura mochila + PA3 Coordinacion bolsa oscura sobre cubiculo"
+    },
+    {
+      "slug": "bk_pedestal_sink",
+      "source": "blenderkit",
+      "asset_id": "7436bc2f-0bdb-4b73-b841-f0b33cdcb2b1",
+      "fallback_ids": [
+        "7d3b320f-d89a-408a-80dd-ea21cd330ab6"
+      ],
+      "max_faces": 20000,
+      "usage": "Piso 2 Bano P2 lavamanos de pedestal"
+    },
+    {
+      "slug": "bk_toilet_p2",
+      "source": "blenderkit",
+      "asset_id": "afc5eb25-f7aa-45b3-9328-c5427b605a6a",
+      "fallback_ids": [
+        "323120aa-acbd-4c42-92d9-77a0bde2de43",
+        "a9ed72f4-25cd-4cfe-ba95-dcf45822c7c8"
+      ],
+      "max_faces": 18000,
+      "usage": "Piso 2 Bano P2 inodoro porcelana"
+    },
+    {
+      "slug": "bk_toilet_paper",
+      "source": "blenderkit",
+      "asset_id": "e31f2882-aba3-4d28-97aa-f82793507b0c",
+      "fallback_ids": [
+        "7a9666c6-4964-4360-ab84-37e8f244c196",
+        "b08021bd-edad-4525-a41d-e97591e904db"
+      ],
+      "max_faces": 10000,
+      "usage": "Piso 2 Bano P2 portapapel mural"
+    },
+    {
+      "slug": "ph_cardboard_box_01",
+      "source": "polyhaven",
+      "asset_id": "cardboard_box_01",
+      "fallback_ids": [],
+      "max_faces": 12000,
+      "usage": "Sala APP caja 1 sobre silla + PA5A Deposito 2 cajas"
+    },
+    {
+      "slug": "bk_cardboard_box_02",
+      "source": "blenderkit",
+      "asset_id": "6cb06514-c565-47b9-8a1b-e44efc194775",
+      "fallback_ids": [
+        "691400ae-b9ae-4012-99de-1d92448f61c2",
+        "7dfc02ea-350e-4016-a278-7e42083d89ae"
+      ],
+      "max_faces": 10000,
+      "usage": "Sala APP caja 2 sobre silla + PA5A Deposito 2 cajas"
+    },
+    {
+      "slug": "bk_cardboard_box_03",
+      "source": "blenderkit",
+      "asset_id": "7dfc02ea-350e-4016-a278-7e42083d89ae",
+      "fallback_ids": [
+        "a5cd4142-45df-4e60-bd96-48e938eb51eb",
+        "691400ae-b9ae-4012-99de-1d92448f61c2"
+      ],
+      "max_faces": 10000,
+      "usage": "PA5A Deposito 2 caja oscura/archivo"
+    },
+    {
+      "slug": "bk_office_swivel_chair",
+      "source": "blenderkit",
+      "asset_id": "5d54f3aa-32f2-483b-855f-952b0a375f38",
+      "fallback_ids": [
+        "970c569c-f7cc-4587-baab-f15fbfc91418",
+        "62192c83-1d58-4175-a2d8-6ade13ee0771"
+      ],
+      "max_faces": 22000,
+      "usage": "Sala APP silla giratoria con cajas + PA3 Coordinacion silla negra"
+    },
+    {
+      "slug": "bk_waiting_armchair",
+      "source": "blenderkit",
+      "asset_id": "2d58ae63-1623-4752-b66b-ad34fd535f57",
+      "fallback_ids": [
+        "487a697e-6af3-4517-87a1-ec8680fac7f4",
+        "0101b276-0dc1-4065-ba69-15f90872b3e4"
+      ],
+      "max_faces": 18000,
+      "usage": "PA5A Deposito 1 butaca naranja tapizada"
+    },
+    {
+      "slug": "bk_storage_cabinet",
+      "source": "blenderkit",
+      "asset_id": "805c06a8-3f64-4d16-9e83-5c46b61b30fb",
+      "fallback_ids": [
+        "60716b7c-cc4d-4ffa-a543-1ab94179727b",
+        "27df1c4d-132e-4d0e-8d00-c484f6047ed3"
+      ],
+      "max_faces": 20000,
+      "usage": "PA5A Deposito 2 armario metalico carbon"
+    },
+    {
+      "slug": "bk_wall_cabinet",
+      "source": "blenderkit",
+      "asset_id": "a157639c-5268-4c5d-9e64-f39cffe30f83",
+      "fallback_ids": [
+        "005570a4-a7e1-4e4d-9570-f51d527869b7",
+        "0f849d08-ed2b-4c19-9c00-aa006a17af48"
+      ],
+      "max_faces": 15000,
+      "usage": "PA6 Aula Eco gabinete amarillo 2 puertas mural y archivero Dep2"
+    },
+    {
+      "slug": "bk_door_lever",
+      "source": "blenderkit",
+      "asset_id": "13d41a22-bfef-4dbb-9a4c-958fdcfb6329",
+      "fallback_ids": [
+        "6c8560c8-0814-4429-a43f-54d1553f8a37"
+      ],
+      "max_faces": 5000,
+      "usage": "Manija realista en puertas batientes PA y Eco Este"
+    },
+    {
+      "slug": "bk_electrical_panel",
+      "source": "blenderkit",
+      "asset_id": "149bda81-63ee-4c3e-acb6-74b2b6b2f472",
+      "fallback_ids": [
+        "e6a6e61b-3788-4c69-82e3-1d8e4c62849a"
+      ],
+      "max_faces": 8000,
+      "usage": "Tableros electricos PA2 Jefatura, PA1 Bravo, PA4 Charlie, PA5B Delta, PA6 Eco"
+    },
+    {
+      "slug": "bk_wall_outlet",
+      "source": "blenderkit",
+      "asset_id": "cfd25898-31e8-4d61-b96c-104402f1be2e",
+      "fallback_ids": [
+        "c8582df7-dad0-4d48-8737-47a15120cc80"
+      ],
+      "max_faces": 6000,
+      "usage": "Tomas electricas murales PA2 Jefatura y PA5B Delta"
+    },
+    {
+      "slug": "bk_thermos",
+      "source": "blenderkit",
+      "asset_id": "dda090b4-c42b-4cab-a2b4-48ac4eff9d70",
+      "fallback_ids": [
+        "8860ad2a-10d2-458f-b30c-e14c88c97545",
+        "af8a6119-3201-4794-a164-70c2ef2b7548"
+      ],
+      "max_faces": 6000,
+      "usage": "PA3 Coordinacion termo estacion cafe"
+    },
+    {
+      "slug": "bk_shower_mixer",
+      "source": "blenderkit",
+      "asset_id": "50031932-a415-4797-afb8-1bf840cbc0d3",
+      "fallback_ids": [
+        "3a274c5c-7238-409a-812a-881b4818b713",
+        "8f4cf1ae-56bc-4f3e-aae1-bc132ddc890e"
+      ],
+      "max_faces": 15000,
+      "usage": "PA2 Bano Uso Multiple mezcladora de ducha"
+    },
+    {
+      "slug": "ph_binder_notebook",
+      "source": "polyhaven",
+      "asset_id": "binder_notebook",
+      "fallback_ids": [],
+      "keep_mesh_indices": [1],
+      "max_faces": 10000,
+      "usage": "PA6 Aula Eco carpeta sobre escritorio docente"
+    },
+    {
+      "slug": "bk_metal_desk",
+      "source": "blenderkit",
+      "asset_id": "0ab00d3f-db59-42cf-b000-e8a3ce25b12c",
+      "fallback_ids": [
+        "3a2da96a-10a0-4449-bba6-ebd9052d4cf5",
+        "622d3751-0ca3-45cb-8f59-16a8ce0ae3de"
+      ],
+      "max_faces": 15000,
+      "usage": "PA3 Coordinacion escritorio central metal/madera"
+    }
+  ]
+}

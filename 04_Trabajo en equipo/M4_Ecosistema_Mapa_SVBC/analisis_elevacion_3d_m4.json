@@ -1,0 +1,628 @@
+{
+  "modulo": "M4_Ecosistema_Mapa_SVBC",
+  "iteracion": "m4_iter_06",
+  "fecha": "2026-12-20",
+  "fuente_fotogrametrica": "escenas/assets/textures/m4_svbc/svbc_iuac_ortho_z19_4k.png (0.1514 x 0.2100 m/px)",
+  "origen_svbc": {
+    "lat": 10.107926,
+    "lon": -64.685611,
+    "nombre": "ORIGEN_IUAC_TERMINAL2"
+  },
+  "notas_integracion": {
+    "m1_m2_empalme_conservativo_svbc_m": [
+      23.5,
+      101.7,
+      -74.5,
+      15.8
+    ],
+    "m3_reserva_svbc_y_min_m": 159.26,
+    "panther_arff_bbox_m": [
+      -74.2,
+      -67.7,
+      -122.7,
+      -109.7
+    ],
+    "t2_small_gray_se_bbox_m": [
+      20.87,
+      47.93,
+      -103.25,
+      -74.92
+    ],
+    "coleccion_blender": "M4_SVBC_Detalles_Prioritarios",
+    "estacionamiento_aduanaseniat": "5 SUVs en batería sobre SVBC_Plataformas_Aprons NO (Z=-0.047, -52.75°) + 2 SUVs en paralelo dársena NE (Z=-0.086, +37.24°); avenida diagonal -52.75° despejada 100%.",
+    "separacion_minima_sat_m": ">= 0.82 m global (incl. aleros y visera; B2 rotado a +52 deg; A1a visera 0.90 m)"
+  },
+  "total_edificaciones_elevadas": 16,
+  "estructuras_3d": [
+    {
+      "id": "A1a",
+      "nombre": "M4_Edif_ARFF_Bahia_Camiones",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Bahía principal de camiones bomberos aeronáuticos (junto a panther)",
+      "centro_svbc_m": [
+        -56.8,
+        -134.0
+      ],
+      "dimensiones_m": [
+        8.5,
+        38.5,
+        6.0
+      ],
+      "rot_z_deg": 12.0,
+      "tipologia_cubierta": "arff_bay (losa plana con pretil, visera oeste, franja roja ARFF y 4 portones enrollables)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Porton_Metal",
+        "Mat_M4_Edif_Franja_ARFF"
+      ],
+      "holgura_panther_m": 2.2,
+      "holgura_terminal2_m": 28.0,
+      "holgura_m1_m2_m": 99.0,
+      "holgura_m3_m": 288.0,
+      "lat_lon": [
+        10.106714,
+        -64.686129
+      ],
+      "aabb_svbc_m": [
+        -64.96,
+        -48.64,
+        -153.71,
+        -114.29
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "A1b",
+      "nombre": "M4_Edif_ARFF_Admin",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Bloque administrativo ARFF con 3 condensadoras HVAC en azotea",
+      "centro_svbc_m": [
+        -43.8,
+        -118.8
+      ],
+      "dimensiones_m": [
+        14.2,
+        16.0,
+        5.0
+      ],
+      "rot_z_deg": 12.0,
+      "tipologia_cubierta": "flat_parapet + 3x M4_RoofProp_ac_*",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Vidrio_Oscuro"
+      ],
+      "holgura_terminal2_m": 31.0,
+      "holgura_m1_m2_m": 74.0,
+      "holgura_m3_m": 279.0,
+      "lat_lon": [
+        10.106852,
+        -64.686011
+      ],
+      "aabb_svbc_m": [
+        -52.41,
+        -35.19,
+        -128.1,
+        -109.5
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "A1c",
+      "nombre": "M4_Edif_ARFF_Nave_Naranja",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Nave sur de operaciones ARFF con cubierta a dos aguas terracota",
+      "centro_svbc_m": [
+        -38.0,
+        -144.8
+      ],
+      "dimensiones_m": [
+        18.2,
+        17.5,
+        5.0
+      ],
+      "ridge_h_m": 1.6,
+      "rot_z_deg": 11.0,
+      "tipologia_cubierta": "gabled (dos aguas terracota con alero 0.55 m)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Naranja_Metal",
+        "Mat_M4_Edif_Vidrio_Oscuro",
+        "Mat_M4_Edif_Porton_Metal"
+      ],
+      "holgura_terminal2_m": 54.0,
+      "holgura_m1_m2_m": 82.0,
+      "holgura_m3_m": 302.0,
+      "lat_lon": [
+        10.106616,
+        -64.685958
+      ],
+      "aabb_svbc_m": [
+        -48.6,
+        -27.4,
+        -155.13,
+        -134.47
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "A1d",
+      "nombre": "M4_Edif_ARFF_Cobertizo_Norte",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Marquesina/cobertizo metálico abierto norte para equipos ARFF",
+      "centro_svbc_m": [
+        -54.5,
+        -98.0
+      ],
+      "dimensiones_m": [
+        28.0,
+        6.5,
+        3.9
+      ],
+      "rot_z_deg": 11.0,
+      "tipologia_cubierta": "canopy (techo metálico inclinado abierto sobre columnas)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Techo_Naranja_Metal",
+        "Mat_M4_Edif_Porton_Metal",
+        "Mat_M4_Edif_Zocalo_Oscuro"
+      ],
+      "holgura_terminal2_m": 17.5,
+      "holgura_m1_m2_m": 64.0,
+      "holgura_m3_m": 255.0,
+      "lat_lon": [
+        10.10704,
+        -64.686108
+      ],
+      "aabb_svbc_m": [
+        -68.86,
+        -40.14,
+        -103.86,
+        -92.14
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "A2",
+      "nombre": "M4_Edif_ARFF_Gazebo_Octagonal",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Kiosco/gazebo octagonal de guardia/descanso",
+      "centro_svbc_m": [
+        -19.8,
+        -148.2
+      ],
+      "dimensiones_m": [
+        8.0,
+        8.0,
+        3.8
+      ],
+      "rot_z_deg": 0.0,
+      "tipologia_cubierta": "gazebo_oct (losa octagonal, 8 columnas, pirámide terracota)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Techo_Naranja_Metal",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Muro_Concreto"
+      ],
+      "holgura_terminal2_m": 63.0,
+      "holgura_m1_m2_m": 78.0,
+      "holgura_m3_m": 306.0,
+      "lat_lon": [
+        10.106586,
+        -64.685792
+      ],
+      "aabb_svbc_m": [
+        -23.8,
+        -15.8,
+        -152.2,
+        -144.2
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "A3",
+      "nombre": "M4_Edif_ARFF_Deposito_Medio",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Depósito auxiliar cubierta oscura",
+      "centro_svbc_m": [
+        -22.8,
+        -134.8
+      ],
+      "dimensiones_m": [
+        8.0,
+        6.8,
+        3.5
+      ],
+      "rot_z_deg": 11.0,
+      "tipologia_cubierta": "flat_parapet (techo gris metálico)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Gris_Metal"
+      ],
+      "holgura_terminal2_m": 52.0,
+      "holgura_m1_m2_m": 72.0,
+      "holgura_m3_m": 294.0,
+      "lat_lon": [
+        10.106707,
+        -64.685819
+      ],
+      "aabb_svbc_m": [
+        -27.38,
+        -18.22,
+        -138.9,
+        -130.7
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "A4",
+      "nombre": "M4_Edif_ARFF_Taller_Norte",
+      "zona": "Zona_A_Imagen0_ARFF_Sur_T2",
+      "funcion": "Taller/almacén norte",
+      "centro_svbc_m": [
+        -8.5,
+        -107.0
+      ],
+      "dimensiones_m": [
+        11.0,
+        7.8,
+        3.8
+      ],
+      "rot_z_deg": 34.0,
+      "tipologia_cubierta": "flat_parapet (techo gris metálico)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Gris_Metal"
+      ],
+      "holgura_terminal2_m": 28.0,
+      "holgura_m1_m2_m": 40.0,
+      "holgura_m3_m": 267.0,
+      "lat_lon": [
+        10.106958,
+        -64.685689
+      ],
+      "aabb_svbc_m": [
+        -15.24,
+        -1.76,
+        -113.31,
+        -100.69
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "B1",
+      "nombre": "M4_Edif_Tech_Planta_Nervada",
+      "zona": "Zona_A_Imagen0_Complejo_Tecnico_Sur",
+      "funcion": "Planta eléctrica/chiller con vigas nervadas blancas en azotea",
+      "centro_svbc_m": [
+        61.5,
+        -105.5
+      ],
+      "dimensiones_m": [
+        19.5,
+        11.5,
+        4.6
+      ],
+      "rot_z_deg": -38.0,
+      "tipologia_cubierta": "ribbed_tech (7 vigas estructurales blancas + bahías rejilla oscura)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Techo_Gris_Metal",
+        "Mat_M4_Edif_Zocalo_Oscuro"
+      ],
+      "holgura_t2_small_gray_se_m": 4.2,
+      "holgura_m1_m2_m": 21.0,
+      "holgura_m3_m": 265.0,
+      "lat_lon": [
+        10.106972,
+        -64.68505
+      ],
+      "aabb_svbc_m": [
+        50.28,
+        72.72,
+        -116.03,
+        -94.97
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "B1b",
+      "nombre": "M4_Edif_Tech_Anexo_Rojo",
+      "zona": "Zona_A_Imagen0_Complejo_Tecnico_Sur",
+      "funcion": "Anexo de control junto a planta técnica",
+      "centro_svbc_m": [
+        65.5,
+        -93.6
+      ],
+      "dimensiones_m": [
+        5.8,
+        4.4,
+        3.6
+      ],
+      "ridge_h_m": 0.9,
+      "rot_z_deg": -38.0,
+      "tipologia_cubierta": "gabled (techo naranja terracota)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Techo_Naranja_Metal",
+        "Mat_M4_Edif_Zocalo_Oscuro"
+      ],
+      "holgura_t2_small_gray_se_m": 10.5,
+      "holgura_m1_m2_m": 13.5,
+      "holgura_m3_m": 252.0,
+      "lat_lon": [
+        10.10708,
+        -64.685013
+      ],
+      "aabb_svbc_m": [
+        61.86,
+        69.14,
+        -97.12,
+        -90.08
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "B2",
+      "nombre": "M4_Edif_Tech_Subestacion",
+      "zona": "Zona_A_Imagen0_Complejo_Tecnico_Sur",
+      "funcion": "Subestación eléctrica perimetral con casetas y transformadores",
+      "centro_svbc_m": [
+        73.2,
+        -125.5
+      ],
+      "dimensiones_m": [
+        25.5,
+        12.5,
+        4.0
+      ],
+      "rot_z_deg": 52.0,
+      "tipologia_cubierta": "substation (muro 2.6 m + 2 casetas 4.0 m + transformadores con aletas)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Porton_Metal",
+        "Mat_M4_Edif_Techo_Losa_Blanca"
+      ],
+      "holgura_m1_m2_m": 40.0,
+      "holgura_m3_m": 283.0,
+      "lat_lon": [
+        10.106791,
+        -64.684943
+      ],
+      "aabb_svbc_m": [
+        60.43,
+        85.97,
+        -139.4,
+        -111.6
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "B3",
+      "nombre": "M4_Edif_Tech_Pabellon_Naranja",
+      "zona": "Zona_A_Imagen0_Complejo_Tecnico_Sur",
+      "funcion": "Pabellón de guardia/bombeo con cubierta naranja terracota",
+      "centro_svbc_m": [
+        31.8,
+        -131.5
+      ],
+      "dimensiones_m": [
+        10.5,
+        8.5,
+        4.2
+      ],
+      "ridge_h_m": 1.2,
+      "rot_z_deg": -38.0,
+      "tipologia_cubierta": "gabled (techo naranja terracota)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Naranja_Metal",
+        "Mat_M4_Edif_Vidrio_Oscuro"
+      ],
+      "holgura_m1_m2_m": 49.0,
+      "holgura_m3_m": 290.0,
+      "lat_lon": [
+        10.106737,
+        -64.685321
+      ],
+      "aabb_svbc_m": [
+        25.05,
+        38.55,
+        -138.08,
+        -124.92
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "B4",
+      "nombre": "M4_Edif_Tech_Servicios_Oeste",
+      "zona": "Zona_A_Imagen0_Complejo_Tecnico_Sur",
+      "funcion": "Caseta técnica de servicios auxiliares oeste",
+      "centro_svbc_m": [
+        11.0,
+        -111.5
+      ],
+      "dimensiones_m": [
+        12.0,
+        7.5,
+        3.4
+      ],
+      "rot_z_deg": -38.0,
+      "tipologia_cubierta": "flat_parapet (losa plana con pretil)",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Vidrio_Oscuro"
+      ],
+      "holgura_m1_m2_m": 32.0,
+      "holgura_m3_m": 269.0,
+      "lat_lon": [
+        10.106918,
+        -64.685511
+      ],
+      "aabb_svbc_m": [
+        3.96,
+        18.04,
+        -118.15,
+        -104.85
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "H1_C1",
+      "nombre": "M4_Edif_H1_Caseta_Oeste",
+      "zona": "Zona_B_Imagen2_Corredor_Sur_HANAGARES_1",
+      "funcion": "Caseta de servicios/seguridad al oeste de small_bldg_south",
+      "centro_svbc_m": [
+        69.8,
+        80.2
+      ],
+      "dimensiones_m": [
+        7.2,
+        5.2,
+        3.2
+      ],
+      "rot_z_deg": 9.0,
+      "tipologia_cubierta": "flat_parapet + 1x M4_RoofProp_ac_*",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Vidrio_Oscuro"
+      ],
+      "holgura_hanagares1_m": 24.0,
+      "holgura_m1_m2_m": 61.0,
+      "holgura_m3_m": 124.0,
+      "lat_lon": [
+        10.108651,
+        -64.684974
+      ],
+      "aabb_svbc_m": [
+        65.84,
+        73.76,
+        77.07,
+        83.33
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "H1_M1",
+      "nombre": "M4_Edif_H1_Modulo_Tecnico_1",
+      "zona": "Zona_B_Imagen2_Corredor_Sur_HANAGARES_1",
+      "funcion": "Módulo técnico/equipos 1 junto al extremo este de small_bldg_south",
+      "centro_svbc_m": [
+        138.0,
+        74.5
+      ],
+      "dimensiones_m": [
+        11.5,
+        9.5,
+        3.6
+      ],
+      "rot_z_deg": 9.0,
+      "tipologia_cubierta": "flat_parapet + 2x M4_RoofProp_ac_*",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Porton_Metal"
+      ],
+      "holgura_hanagares1_m": 12.0,
+      "holgura_m1_m2_m": 64.0,
+      "holgura_m3_m": 99.0,
+      "lat_lon": [
+        10.1086,
+        -64.684352
+      ],
+      "aabb_svbc_m": [
+        131.58,
+        144.42,
+        68.91,
+        80.09
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "H1_M2",
+      "nombre": "M4_Edif_H1_Modulo_Tecnico_2",
+      "zona": "Zona_B_Imagen2_Corredor_Sur_HANAGARES_1",
+      "funcion": "Módulo técnico/almacén 2 sur de HANAGARES_1",
+      "centro_svbc_m": [
+        155.5,
+        77.5
+      ],
+      "dimensiones_m": [
+        15.5,
+        9.5,
+        3.4
+      ],
+      "rot_z_deg": 9.0,
+      "tipologia_cubierta": "flat_parapet",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Porton_Metal"
+      ],
+      "holgura_hanagares1_m": 18.0,
+      "holgura_m1_m2_m": 76.0,
+      "holgura_m3_m": 88.0,
+      "lat_lon": [
+        10.108627,
+        -64.684192
+      ],
+      "aabb_svbc_m": [
+        147.1,
+        163.9,
+        71.6,
+        83.4
+      ],
+      "z_base_m": -0.086
+    },
+    {
+      "id": "H1_AS",
+      "nombre": "M4_Edif_H1_Anexo_SO",
+      "zona": "Zona_B_Imagen2_Corredor_Sur_HANAGARES_1",
+      "funcion": "Edificación anexa esquina SO de HANAGARES_1",
+      "centro_svbc_m": [
+        49.5,
+        55.5
+      ],
+      "dimensiones_m": [
+        17.0,
+        14.5,
+        4.5
+      ],
+      "rot_z_deg": 10.0,
+      "tipologia_cubierta": "flat_parapet",
+      "materiales_pbr": [
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_M4_Edif_Zocalo_Oscuro",
+        "Mat_M4_Edif_Techo_Losa_Blanca",
+        "Mat_M4_Edif_Vidrio_Oscuro"
+      ],
+      "holgura_terminal2_m": 72.0,
+      "holgura_m1_m2_m": 32.0,
+      "holgura_m3_m": 146.0,
+      "lat_lon": [
+        10.108428,
+        -64.685159
+      ],
+      "aabb_svbc_m": [
+        39.87,
+        59.13,
+        46.88,
+        64.12
+      ],
+      "z_base_m": -0.086
+    }
+  ]
+}

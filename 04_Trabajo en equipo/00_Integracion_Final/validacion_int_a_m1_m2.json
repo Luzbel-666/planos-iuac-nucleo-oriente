@@ -1,0 +1,129 @@
+{
+  "blend": "/home/antigravity/planos-iuac-nucleo-oriente/escenas/trabajo/00_integracion_final/escena_edificio_iuac_m1_m2.blend",
+  "blend_mb": 1280.65,
+  "blender": "3.6.23",
+  "checks": {
+    "blender_3_6_lts": {
+      "ok": true,
+      "detail": "Blender 3.6.23"
+    },
+    "bvh_zero_m1_non_twr_collisions": {
+      "ok": true,
+      "detail": "0 colisiones BVH contra 0 mallas no-TWR de M1 en zona TWR"
+    },
+    "bvh_zero_shell_collisions_m1": {
+      "ok": true,
+      "detail": "0 colisiones BVH contra 22 mallas envolvente M1"
+    },
+    "camera_and_lighting_integrity_360": {
+      "ok": true,
+      "detail": "18/18 cámaras (6 QA + 12 360°) clip_end>=2000 y despejadas (0.35 m), legacy fill=0"
+    },
+    "dual_mode_toggle_functional": {
+      "ok": true,
+      "detail": "False->True->False OK (colecciones, LED_Techo_Cabina_TWR 4.2<->0.15, luces M2, legacy fill=0)"
+    },
+    "images_100pct_packed_and_deduped": {
+      "ok": true,
+      "detail": "packed=1291, unpacked=0 [], missing_m2=[], dup_sha=0 []"
+    },
+    "m1_shell_alignment_1to1": {
+      "ok": true,
+      "detail": "41/41 objetos TWR_*/Piso3_* alineados 1:1 (drift <= 1 mm)"
+    },
+    "m2_collections_and_counts": {
+      "ok": true,
+      "detail": "sub=['M2_Sim_Estado_REAL', 'M2_Sim_Estado_SIMULADOR', 'M2_Sim_Hardware_Fijo'], int_meshes=72, m2_cam_lights=18, inta_cams=6, dot_dups=[]"
+    },
+    "m2_interior_bounds_and_frustum": {
+      "ok": true,
+      "detail": "72/72 mallas M2 dentro de cabina y frustum (>=5 cm), polys=822042"
+    },
+    "m2_zero_floating_props": {
+      "ok": true,
+      "detail": "23 apoyos piso/tapete/repisa/muro/techo dentro de <=2 mm"
+    },
+    "m2_zero_severe_internal_bvh_overlaps": {
+      "ok": true,
+      "detail": "0 colisiones internas severas (>1 mm) ni pares prohibidos en 72 mallas M2"
+    },
+    "negative_scale_and_normals_health": {
+      "ok": true,
+      "detail": "0 escalas negativas en 113 objetos + normales ALR apuntando al centro interior"
+    },
+    "no_base_clone_duplicated": {
+      "ok": true,
+      "detail": "excluded_present=False, TWR/Piso3_count=41"
+    },
+    "no_tmp_twr": {
+      "ok": true,
+      "detail": "0 objetos Tmp_TWR_*"
+    },
+    "pbr_m2_colorspaces": {
+      "ok": true,
+      "detail": "149 materiales M2 auditados recursivamente (sRGB/Non-Color)"
+    },
+    "projector_3x_sightlines_unobstructed": {
+      "ok": true,
+      "detail": "3x EB-810E (45 rayos 5x3) con 0 obstrucciones"
+    },
+    "ram_and_mesh_health": {
+      "ok": true,
+      "detail": "72/72 mallas M2 sin NaN/Inf, total_m2_polys=822042, blend=1280.65 MB, VmPeak=4436.2 MB"
+    },
+    "simulador_360_blackout_seal": {
+      "ok": true,
+      "detail": "Estor puerta margenes>=24 mm {'Y_S': 29.3, 'Y_N': 30.6, 'Z_bot': 24.0, 'Z_top': 41.0}, sello riel/cajon <=1.5 mm"
+    },
+    "tower_360_shell_seams_and_m1_audit": {
+      "ok": true,
+      "detail": "10/10 encuentros primarios con gap 0.0 mm | 3 notas solo lectura registradas"
+    },
+    "west_door_and_stairs_clearance": {
+      "ok": true,
+      "detail": "Puerta->barandal=0.886 m, vano interior despejado, accesos escalera Piso3/Tramo2 libres"
+    }
+  },
+  "errors": [],
+  "m1_readonly_structural_findings": [
+    {
+      "id": "M1_STAIR_TRAMO2_Z_GAP",
+      "objects": [
+        "Piso2_Base_Bloque",
+        "Torre_Escalera_Roja_Tramo2"
+      ],
+      "detail": "Desfase Z inferior de 447.7 mm (Piso2_Base_Bloque Z_max=8.000 vs Tramo2 Z_min=8.448); verificar transición descanso intermedio en M1.",
+      "severity": "info_readonly"
+    },
+    {
+      "id": "TWR_COAX_EAVE_PROXIMITY",
+      "objects": [
+        "TWR_Antenas_Cable_Coaxial"
+      ],
+      "detail": "12 vértices en zona perimetral/alero SE Z[13.15,16.0] (X≈-0.89, Y≈28.11, Z≈14.20); no invade cabina interior.",
+      "severity": "info_readonly"
+    },
+    {
+      "id": "M2_IMPORTED_ASSET_ZERO_AREA_FACES",
+      "objects": [
+        "M2_Tapete_Antiestatico_ATC:12",
+        "M2_Difusor_HVAC_1:28",
+        "M2_Difusor_HVAC_2:28",
+        "M2_Detector_Humo:368",
+        "M2_Letrero_Salida:88",
+        "M2_Monitor_Radar_Oeste:2645",
+        "M2_Monitor_ATM_Centro:2645",
+        "M2_Monitor_Meteo_Este:2645",
+        "M2_Panel_VCCS_Oeste:10946",
+        "M2_Panel_VCCS_Este:10946",
+        "M2_Teclado_Raton_1:7",
+        "M2_Teclado_Raton_2:7",
+        "M2_Microfono_ATC_1:16796",
+        "M2_Microfono_ATC_2:16796",
+        "M2_Headset_ATC_1:368"
+      ],
+      "detail": "35 mallas (principalmente assets BlenderKit importados) contienen caras de área <1e-8 m².",
+      "severity": "info_readonly"
+    }
+  ]
+}

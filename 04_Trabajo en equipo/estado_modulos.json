@@ -1,15 +1,15 @@
 {
-  "ultima_actualizacion": "2026-12-19",
+  "ultima_actualizacion": "2026-12-20",
   "modulos": {
     "M1": {
       "nombre": "Ensamblaje Integral Edificio IUAC dentro de Fachada 360",
       "responsable": "seal beal",
       "rama_git": "mod/m1-ensamblaje-edificio",
-      "estado": "en_progreso",
-      "ultimo_commit": "",
+      "estado": "completado",
+      "ultimo_commit": "pendiente_push_403",
       "blend_entregable": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
-      "qa_aprobado": false,
-      "notas": "Integrar PB Ala Este, Planta Alta y Piso 2 APP dentro de escena_fachada_360.blend dejando libre el interior TWR para M2."
+      "qa_aprobado": true,
+      "notas": "Validación fotogramétrica integral + sustitución de mobiliario y accesorios cúbicos por 20 activos 3D reales BlenderKit (free) / Poly Haven (CC0) normalizados en Blender 3.6.23 LTS (escenas/assets/models/m1_ensamblaje/ + plantillas reales de planta_alta_colab.blend): pa_rooms/ (11 salas PA, 1,015 objetos etiquetados por m1_room, 0 colisiones AABB) + Piso 2 (33 objs con inodoro/lavamanos/portapapel y silla con cajas reales) + PB Ala Este (3,551 objs) + remate Hall PB (qa_04) + despeje Pasillo 12 + galería QA completa 39/39 vistas a 1280x720 en Cycles CPU local (10 qa_01..10 + 19 pa_01..19 + 10 pb_01..10 en renders/trabajo/M1_qa/, 3,532.8s totales). 20/20 PASS (verificar_m1.py), 0 intrusiones TWR (Z>=13.10 libre para M2), 1,209/1,209 imágenes empaquetadas (0 sin empaquetar), 3,908.7 MiB VmPeak (3.82 GiB) en frío. Drive ID: 1e3fOYUKs_F2HpVyVNY10lt9sVK-2caP7 (1,252.79 MiB, MD5 b8b3a36eb860139a2adb745223b15c9d)."
     },
     "M2": {
       "nombre": "Interior Realista de la Torre de Control (Cabina TWR - Piso 3)",

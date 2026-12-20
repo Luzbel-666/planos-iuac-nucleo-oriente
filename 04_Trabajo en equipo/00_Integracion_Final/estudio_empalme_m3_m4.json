@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.0",
+  "mision": "INT_B",
+  "descripcion": "Estudio satelital y matriz de decisiones de fusión M3 dentro de M4 (SVBC)",
+  "entradas_solo_lectura": {
+    "m4_blend": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
+    "m3_blend": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
+    "m3_analisis_json": "/tmp/analisis_espacial_m3.json",
+    "empalme_maestro_json": "04_Trabajo en equipo/empalme_maestro.json",
+    "m4_base_origin": {
+      "nombre": "Terminal_2 (IUAC / RAO / Torre)",
+      "lat": 10.107926,
+      "lon": -64.685611,
+      "elev_m": 7.62
+    }
+  },
+  "transformacion_m3_a_svbc": {
+    "svbc_x_m": 285.67,
+    "svbc_y_m": 362.56,
+    "delta_z_m": 0.14,
+    "rot_z_deg": 77.53,
+    "justificacion_delta_z": "En M3 las vías están en Z=-0.155..-0.153 (hombrillos -0.175, estacionamiento -0.140, pradera -0.075). En M4 el terreno es z16=-0.100, z18=-0.092, z19=-0.086 y plataformas -0.050..-0.046. Con delta_Z=+0.140 m las calzadas M3 quedan limpiamente arriba (top Z=-0.015, demarcación Z=0.000, estacionamiento Z=0.000, hombrillos Z=-0.035) y los faldones inferiores se anclan a Z=-0.130 m por debajo de z16=-0.100 m sin huecos ni Z-fighting."
+  },
+  "recortes_proteccion_terminal2_m1_m2": {
+    "ramal_terminal_nw_clip_x_min_m": 88.0,
+    "ramal_oeste_parqueo_clip_x_min_m": 92.0,
+    "motivo": "Elimina intrusión de 28 vértices en Terminal_2 (T2_small_gray_SE X[20.9,47.9]) y deja 100% libre el slot 00_Slot_Edificio_IUAC_M1_M2 conservando intacto el Distribuidor Oeste y el lazo Ramal_Oeste_Retorno.",
+    "clipped_polys_preview_count": 408
+  },
+  "matriz_decisiones": {
+    "gana_m3": [
+      "M3_Area_Deportiva_Integrada (Cancha FIBA, Caney, Gradas, Parque, Rotonda, Portal)",
+      "M3_Comedor_Integrado (Edificio comedor, cocina, baños, mobiliario interior y fachada IUAC)",
+      "M3_Estacionamiento_y_Pista_Ovalo (Losa estacionamiento, FoodKart, vehículos, pradera silvestre)",
+      "M3_Macro_Terreno_y_Vialidad: Av. Aeropuerto, calzadas N/S/SE, Distribuidor Oeste, Islas, Plaza JAA, galería comercial, galpones contexto este, patio Maersk, luminarias, cercas y cobertizo",
+      "M3_Iluminacion_Cancha (6 luces de relleno interiores M3_Fill_* bajo techo)"
+    ],
+    "gana_m4_excluidos_de_m3": [
+      "M3_Ctx_Hangar_* (40 objetos) -> gana HANAGARES_1 de M4 (portones aluminio, 25 carteles SVBC, oficinas, LEDs, flota civil y GSE)",
+      "M3_Ctx_Plataforma_* (2 objetos) -> gana SVBC_Plataformas_Aprons de M4 (Concrete044D 2K PBR)",
+      "M3_Terreno_Contexto_Extendido (1) y M3_Terreno_Ortofoto_Calibrada (1) -> gana terreno multi-resolución z=16/z=18/z=19 de M4",
+      "CAM_M3_* (13 cámaras) -> reemplazadas por INT_B_Camaras_QA"
+    ]
+  },
+  "auditoria_m3": {
+    "collections": {
+      "M3_Area_Deportiva_Integrada": {
+        "total": 224,
+        "kept": 224,
+        "excluded": 0,
+        "types": {
+          "EMPTY": 39,
+          "MESH": 185
+        }
+      },
+      "M3_Camaras_QA": {
+        "total": 19,
+        "kept": 6,
+        "excluded": 13,
+        "types": {
+          "LIGHT": 6,
+          "CAMERA": 13
+        }
+      },
+      "M3_Comedor_Integrado": {
+        "total": 518,
+        "kept": 518,
+        "excluded": 0,
+        "types": {
+          "EMPTY": 150,
+          "MESH": 368
+        }
+      },
+      "M3_Estacionamiento_y_Pista_Ovalo": {
+        "total": 311,
+        "kept": 311,
+        "excluded": 0,
+        "types": {
+          "MESH": 116,
+          "EMPTY": 195
+        }
+      },
+      "M3_Macro_Terreno_y_Vialidad": {
+        "total": 1277,
+        "kept": 1233,
+        "excluded": 44,
+        "types": {
+          "MESH": 1197,
+          "EMPTY": 80
+        }
+      }
+    },
+    "kept_objects_count": 2292,
+    "excluded_objects_count": 57,
+    "unlinked_templates_count": 39,
+    "z_table": {
+      "M3_Av_Aeropuerto": {
+        "m3_local_z_min": -0.3,
+        "m3_local_z_max": 0.8,
+        "svbc_shifted_z_min": -0.16,
+        "svbc_shifted_z_max": 0.94
+      },
+      "M3_Av_Hombrillo": {
+        "m3_local_z_min": -0.3,
+        "m3_local_z_max": -0.175,
+        "svbc_shifted_z_min": -0.16,
+        "svbc_shifted_z_max": -0.035
+      },
+      "M3_Estacionamiento_Losa": {
+        "m3_local_z_min": -0.28,
+        "m3_local_z_max": -0.14,
+        "svbc_shifted_z_min": -0.14,
+        "svbc_shifted_z_max": 0.0
+      },
+      "M3_Grama_Silvestre": {
+        "m3_local_z_min": -0.22,
+        "m3_local_z_max": -0.075,
+        "svbc_shifted_z_min": -0.08,
+        "svbc_shifted_z_max": 0.065
+      },
+      "Parcela_Cesped_80x40": {
+        "m3_local_z_min": -0.25,
+        "m3_local_z_max": 0.0,
+        "svbc_shifted_z_min": -0.11,
+        "svbc_shifted_z_max": 0.14
+      },
+      "M3_Ctx_Patio_Maersk_Piso": {
+        "m3_local_z_min": -0.22,
+        "m3_local_z_max": -0.14,
+        "svbc_shifted_z_min": -0.08,
+        "svbc_shifted_z_max": 0.0
+      }
+    }
+  },
+  "auditoria_m4_y_conflictos": {
+    "m4_surfaces_z": {
+      "SVBC_Terreno_Satelital": {
+        "z_min": -0.1,
+        "z_max": -0.1
+      },
+      "M4_Terreno_Ortofoto_IUAC_z18": {
+        "z_min": -0.092,
+        "z_max": -0.092
+      },
+      "M4_Terreno_Ortofoto_IUAC_z19": {
+        "z_min": -0.086,
+        "z_max": -0.086
+      },
+      "SVBC_Plataformas_Aprons": {
+        "z_min": -0.05,
+        "z_max": -0.046
+      },
+      "SVBC_Calles_de_Rodaje": {
+        "z_min": -0.043,
+        "z_max": -0.0278
+      },
+      "SVBC_Pistas_15_33_y_02_20": {
+        "z_min": 0.0,
+        "z_max": 0.004
+      }
+    },
+    "slot_m1_m2_empty": true,
+    "m4_edif_count": 16,
+    "m4_edif_hits_vs_m3": [],
+    "m4_veg_total": 722,
+    "m4_veg_to_remove_count": 28,
+    "m4_veg_to_remove": [
+      {
+        "name": "M4_Veg_shade_a_019",
+        "x": 157.47,
+        "y": -128.3,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_livistona_001",
+        "x": 163.34,
+        "y": -119.71,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_palm_a_003",
+        "x": 152.68,
+        "y": -120.61,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_palm_a_004",
+        "x": 163.44,
+        "y": -135.71,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_livistona_004",
+        "x": 160.34,
+        "y": -119.46,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_livistona_005",
+        "x": 157.94,
+        "y": -139.5,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_palm_a_007",
+        "x": 148.2,
+        "y": -124.53,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_002",
+        "x": 169.16,
+        "y": -136.51,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shade_a_098",
+        "x": 180.74,
+        "y": 52.17,
+        "reason": "M3_Av_Interseccion_TermNW_Hub"
+      },
+      {
+        "name": "M4_Veg_shade_a_101",
+        "x": 127.78,
+        "y": 42.88,
+        "reason": "M3_Av_Hombrillo_Ramal_Terminal_NW"
+      },
+      {
+        "name": "M4_Veg_areca_027",
+        "x": 164.73,
+        "y": 48.01,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_palm_a_042",
+        "x": 158.62,
+        "y": 48.35,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_palm_a_043",
+        "x": 120.78,
+        "y": 38.42,
+        "reason": "M3_Av_Hombrillo_Ramal_Terminal_NW"
+      },
+      {
+        "name": "M4_Veg_palm_a_044",
+        "x": 139.54,
+        "y": 38.93,
+        "reason": "M3_Av_Hombrillo_Ramal_Terminal_NW"
+      },
+      {
+        "name": "M4_Veg_ph_shrub_034",
+        "x": 164.68,
+        "y": 42.58,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_03_024",
+        "x": 160.39,
+        "y": 40.39,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_03_025",
+        "x": 168.56,
+        "y": 52.6,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_03_026",
+        "x": 160.31,
+        "y": 55.93,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_039",
+        "x": 148.59,
+        "y": 40.18,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_040",
+        "x": 144.27,
+        "y": 43.73,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_ph_shrub_038",
+        "x": 139.34,
+        "y": 44.06,
+        "reason": "M3_Av_Hombrillo_Ramal_Terminal_NW"
+      },
+      {
+        "name": "M4_Veg_grass_med_027",
+        "x": 154.48,
+        "y": 51.88,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_ph_grass_037",
+        "x": 143.28,
+        "y": 49.68,
+        "reason": "M3_Av_Hombrillo_Ramal_Terminal_NW"
+      },
+      {
+        "name": "M4_Veg_ph_fern_017",
+        "x": 149.65,
+        "y": 46.98,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_ph_calathea_016",
+        "x": 153.61,
+        "y": 47.95,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_ph_stone_010",
+        "x": 223.19,
+        "y": 45.15,
+        "reason": "M3_Ctx_Galpon_Orfa_SO"
+      },
+      {
+        "name": "M4_Veg_ph_fern_018",
+        "x": 148.25,
+        "y": 46.36,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      },
+      {
+        "name": "M4_Veg_shrub_03_049",
+        "x": 214.46,
+        "y": 98.16,
+        "reason": "M3_Av_Hombrillo_Calzada_Norte"
+      }
+    ],
+    "m4_prop_total": 51,
+    "m4_prop_to_remove_count": 1,
+    "m4_prop_to_remove": [
+      {
+        "name": "M4_Prop_lamp_08",
+        "x": 122.0,
+        "y": -88.0,
+        "reason": "M3_Av_Hombrillo_Ramal_Oeste_Parqueo"
+      }
+    ],
+    "m3_scatter_in_protected_zone": []
+  },
+  "lamina_diagnostica": "renders/trabajo/00_int_b_m3_m4_qa/00_int_b_estudio_satelital_diagnostico.png"
+}

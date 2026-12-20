@@ -1,0 +1,55 @@
+{
+  "ultima_actualizacion": "2026-12-20",
+  "modulos": {
+    "M1": {
+      "nombre": "Ensamblaje Integral Edificio IUAC dentro de Fachada 360",
+      "responsable": "seal beal",
+      "rama_git": "mod/m1-ensamblaje-edificio",
+      "estado": "en_progreso",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
+      "qa_aprobado": false,
+      "notas": "Integrar PB Ala Este, Planta Alta y Piso 2 APP dentro de escena_fachada_360.blend dejando libre el interior TWR para M2."
+    },
+    "M2": {
+      "nombre": "Interior Realista de la Torre de Control (Cabina TWR - Piso 3)",
+      "responsable": "Carmen Siles",
+      "rama_git": "mod/m2-torre-control-twr",
+      "estado": "completado_qa",
+      "ultimo_commit": "pendiente_push_403",
+      "blend_entregable": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
+      "qa_aprobado": true,
+      "notas": "Fase 1 auditada (reporte_cascaron_m2.md; 41 objetos base intactos, incl. cable diagonal SO TWR_Antenas_Guayas de solo lectura). Fase 2 Cabina Dual TWR 360° completada y aprobada al 100% en Blender 3.6.23 LTS (m2_iter_09): consola en 'U' pegada a muros N/O/E (4 cm, max_Y=32.18 m), 15 modelos 3D reales y 5 packs PBR CC0 (0 errores), incluyendo 8 modelos gratuitos BlenderKit convertidos a glTF Blender 3.6 <=1024px (Modern Chair ATC con aro cromado, 3 monitores Dell 24\" S2421HN en consola con capturas SVBC + 2 Dell 24\" 16:9 de techo sobre soporte VESA dual-tubo con reloj maestro/ATIS y AWOS/rosa de vientos, 2 teclados/ratón, 2 Blue Yeti negro mate, 2 headsets con soporte, 2 VCCS iPad, VoIP Yealink T58 Pro y 2 torres PC bajo consola). Sistema dual motorizado vertical exacto a plomo (90°) en 3 subcolecciones M2_Sim_* (Hardware Fijo / REAL / SIMULADOR, toggle set_modo_simulador + scene['twr_modo_simulador']): cajones perimetrales superiores verticales, 5 rieles guía verticales, 3 proyectores Epson EB-810E instanciados mejorados (tiro ultracorto perpendicular 34-38 cm sin distorsión óptica, bahía I/O trasera, cable umbilical, soporte spider 4 brazos, altura libre >2.40 m), 3 pantallas frontales verticales con proyección fotográfica continua real 270° (ALR 1.35 + blackout opaco 6 mm, normales verificadas hacia el interior (+1,0,0)/(0,-1,0)/(-1,0,0)), blackout Sur vertical + estor mirilla y sobrepuerta con faldón y aletas laterales anti-filtración, 3 sillas replegables evaluadores instanciadas (plegadas en REAL / desplegadas en SIMULADOR). 72 mallas interiores (627,470 polis), 138 materiales PBR M2, 22 texturas activas, 178/178 imágenes empaquetadas (145 int <=2048 px, 12/12 grupos instanciados, 0 SUBSURF>1), 0 colisiones BVH (22 envolvente, 87 pares props), 23/23 props al ras (±4 mm), 14/14 invariantes PASS, verificar_empalme_m2.py 5/5 PASS (append limpio en (0,0,0) para M1, X[-5.134,-1.072] Y[28.367,32.278] Z[13.181,15.879], 146.21 MB). QA visual dual aprobado 10/10 en GPU Tesla T4 OPTIX (1920x1080@64 spp, 427.88 s, 01..06 REAL + 07..10 SIMULADOR, 35 objetos de techo ocultos en cenital incl. M2_Sim_Barras_Recogidas_360, salvaguarda OIDN) en renders/trabajo/M2_qa/. Drive ID: 1MaIZ-N_-R039mDjBgqvmzZUjy263rqeD (146.21 MiB, MD5 65187515836cba75c7aa2b35bf538ee0); qa_render_m2.py listo para GPU y CPU nocturno (--cpu-nocturno/--cpu-final/--view)."
+    },
+    "M3": {
+      "nombre": "Análisis Satelital y Macro-Zona Deportiva + Comedor + Estacionamiento + Pista/Óvalo",
+      "responsable": "Marisol Linares",
+      "rama_git": "mod/m3-macro-zona-deportiva",
+      "estado": "en_progreso",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
+      "qa_aprobado": false,
+      "notas": "Fase 1: análisis satelital y analisis_espacial_m3.json. Fase 2: integrar escena_area_deportiva_colab.blend y escena_comedor.blend."
+    },
+    "M4": {
+      "nombre": "Ecosistema y Mapa Maestro Aeropuerto SVBC",
+      "responsable": "Carmen Siles",
+      "rama_git": "mod/m4-ecosistema-svbc",
+      "estado": "en_progreso",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
+      "qa_aprobado": false,
+      "notas": "Mejorar texturas PBR de pistas, terreno y vegetación priorizando el lado IUAC/Terminal_2 de escena_aeropuerto_svbc.blend."
+    },
+    "INT_FINAL": {
+      "nombre": "Integración Final en Mapa Maestro SVBC",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "bloqueado_por_modulos",
+      "ultimo_commit": "",
+      "blend_entregable": "escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_completa.blend",
+      "qa_aprobado": false,
+      "notas": "Depende de M1, M2, M3 y M4 aprobados: M2 -> M1 (Edificio completo), luego M1+M2 y M3 -> M4 (Mapa maestro)."
+    }
+  }
+}
