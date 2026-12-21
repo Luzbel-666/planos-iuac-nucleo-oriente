@@ -25,6 +25,8 @@ Uso dentro de Colab / Blender:
 from __future__ import annotations
 
 import argparse
+import ctypes
+import gc
 import json
 import sys
 import time
@@ -115,10 +117,231 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--samples", type=int, default=0, help="Override muestras (0 = preset).")
     p.add_argument("--noise-threshold", type=float, default=0.0, help="Override noise threshold (0 = preset).")
     p.add_argument("--step", type=int, default=1, help="Paso de frames (default: 1).")
-    p.add_argument("--simplify-subdiv", type=int, default=1, help="Límite SUBSURF en render para estabilidad T4 (default: 1).")
+    p.add_argument("--simplify-subdiv", type=int, default=0, help="Límite SUBSURF en render para estabilidad T4 (default: 0).")
+    p.add_argument(
+        "--texture-limit",
+        choices=["OFF", "256", "512", "1024", "2048"],
+        default="512",
+        help="Límite de texturas en Cycles para no saturar 12.7 GB RAM en Colab T4 (default: 512).",
+    )
     p.add_argument("--overwrite", action="store_true", help="Sobrescribir PNGs existentes.")
     p.add_argument("--progress-json", default="", help="Ruta alternativa para progress_<preset>.json.")
     return p.parse_args(argv)
+
+
+def _mem_mb() -> tuple[float, float]:
+    """Devuelve (VmRSS_MB, VmHWM_MB) en Linux; (-1, -1) fuera de Linux."""
+    try:
+        rss_kb = hwm_kb = 0
+        for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmRSS:"):
+                rss_kb = int(line.split()[1])
+            elif line.startswith("VmHWM:"):
+                hwm_kb = int(line.split()[1])
+        return round(rss_kb / 1024.0, 1), round(hwm_kb / 1024.0, 1)
+    except Exception:
+        return -1.0, -1.0
+
+
+def _trim_ram() -> None:
+    """Libera referencias Python y devuelve páginas libres al SO (glibc)."""
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+# Colecciones protegidas que NUNCA deben excluirse ni podarse
+PROTECTED_COLS = frozenset({
+    "09_VIDEO_Produccion_Camaras",
+    "V1_Institucional",
+    "V2_Walkthrough_Drone",
+    "00_Slot_Edificio_IUAC_M1_M2",
+})
+
+_ZONE_EXACT_EXCLUDES: dict[str, frozenset[str]] = {
+    "EXTERIOR_SVBC_M3": frozenset({
+        "M6_PB_RAO_Corregido",
+        "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada",
+        "M5_APP_Simulador_Interior",
+        "M5_APP_Iluminacion_y_Camaras",
+        "Comedor_Mobiliario_Mesas_Sillas",
+        "Comedor_Cocina_Equipamiento",
+        "Comedor_Sanitarios_Equipamiento",
+    }),
+    "INTERIOR_PB": frozenset({
+        "M1_PA_Planta_Alta_Integrada",
+        "M5_APP_Simulador_Interior",
+        "M5_APP_Iluminacion_y_Camaras",
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras",
+        "M3_Comedor_Integrado",
+        "04_Cancha_FIBA_y_Cubierta",
+        "Comedor_Mobiliario_Mesas_Sillas",
+        "Comedor_Cocina_Equipamiento",
+        "Comedor_Sanitarios_Equipamiento",
+    }),
+    "INTERIOR_PA": frozenset({
+        "M6_PB_RAO_Corregido",
+        "M1_PB_Ala_Este_Integrada",
+        "M5_APP_Simulador_Interior",
+        "M5_APP_Iluminacion_y_Camaras",
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras",
+        "M3_Comedor_Integrado",
+        "04_Cancha_FIBA_y_Cubierta",
+        "Comedor_Mobiliario_Mesas_Sillas",
+        "Comedor_Cocina_Equipamiento",
+        "Comedor_Sanitarios_Equipamiento",
+    }),
+    "INTERIOR_APP": frozenset({
+        "M6_PB_RAO_Corregido",
+        "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada",
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras",
+        "M3_Comedor_Integrado",
+        "04_Cancha_FIBA_y_Cubierta",
+        "Comedor_Mobiliario_Mesas_Sillas",
+        "Comedor_Cocina_Equipamiento",
+        "Comedor_Sanitarios_Equipamiento",
+    }),
+    "INTERIOR_TWR": frozenset({
+        "M6_PB_RAO_Corregido",
+        "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada",
+        "M5_APP_Simulador_Interior",
+        "M5_APP_Iluminacion_y_Camaras",
+        "Comedor_Mobiliario_Mesas_Sillas",
+        "Comedor_Cocina_Equipamiento",
+        "Comedor_Sanitarios_Equipamiento",
+    }),
+    "COMEDOR_INTERIOR": frozenset({
+        "M6_PB_RAO_Corregido",
+        "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada",
+        "M5_APP_Simulador_Interior",
+        "M5_APP_Iluminacion_y_Camaras",
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras",
+    }),
+}
+
+_PRESET_MEMORY_PRUNE: dict[str, frozenset[str]] = {
+    "VIDEO2_PARTE_1": frozenset({
+        "M3_Comedor_Integrado",
+        "04_Cancha_FIBA_y_Cubierta",
+        "Comedor_Mobiliario_Mesas_Sillas",
+        "Comedor_Cocina_Equipamiento",
+        "Comedor_Sanitarios_Equipamiento",
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras",
+    }),
+    "VIDEO2_PARTE_2": frozenset({
+        "M6_PB_RAO_Corregido",
+        "M1_PA_Planta_Alta_Integrada",
+        "M5_APP_Simulador_Interior",
+        "M5_APP_Iluminacion_y_Camaras",
+    }),
+}
+
+
+def _sun_protected_cols() -> set[str]:
+    protected: set[str] = set()
+    sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
+    if sun is not None:
+        for col in sun.users_collection:
+            protected.add(col.name)
+    return protected
+
+
+def _find_marker_cam_name(scene: bpy.types.Scene, frame: int) -> str:
+    markers = [m for m in scene.timeline_markers if m.camera is not None and m.frame <= frame]
+    if markers:
+        best = max(markers, key=lambda m: m.frame)
+        return best.camera.name
+    return scene.camera.name if scene.camera else ""
+
+
+def classify_zone(frame: int, cam_name: str = "") -> str:
+    cn = (cam_name or "").upper()
+    if "V1_S03" in cn or "V2_C1_" in cn or (337 <= frame <= 528) or (2001 <= frame <= 2840):
+        return "INTERIOR_PB"
+    if "V1_S04" in cn or "V2_C2_" in cn or (529 <= frame <= 696) or (2841 <= frame <= 3680):
+        return "INTERIOR_PA"
+    if "V1_S05" in cn or "V2_C3_S01" in cn or (697 <= frame <= 888) or (3681 <= frame <= 4120):
+        return "INTERIOR_APP"
+    if "V1_S07" in cn or "V2_C4_" in cn or (1033 <= frame <= 1248) or (4401 <= frame <= 5000):
+        return "INTERIOR_TWR"
+    if "V2_C6_S01" in cn or (5721 <= frame <= 6120):
+        return "COMEDOR_INTERIOR"
+    return "EXTERIOR_SVBC_M3"
+
+
+def _should_exclude_col(col_name: str, zone: str, protected: set[str]) -> bool:
+    if col_name in protected:
+        return False
+    if col_name in _ZONE_EXACT_EXCLUDES.get(zone, frozenset()):
+        return True
+    if zone in ("INTERIOR_PB", "INTERIOR_PA", "INTERIOR_APP"):
+        if col_name.startswith(("Comedor_", "M3_", "INTB_")):
+            return True
+    return False
+
+
+def _apply_layer_excludes(
+    layer_col: bpy.types.LayerCollection,
+    zone: str,
+    protected: set[str],
+    parent_excluded: bool = False,
+) -> int:
+    col = layer_col.collection
+    exclude_here = parent_excluded or _should_exclude_col(col.name, zone, protected)
+    if col.name in protected:
+        exclude_here = False
+    changed = 0
+    if layer_col.exclude != exclude_here:
+        layer_col.exclude = exclude_here
+        changed += 1
+    if col.hide_render != exclude_here and col.name not in protected:
+        col.hide_render = exclude_here
+    for ch in layer_col.children:
+        changed += _apply_layer_excludes(ch, zone, protected, parent_excluded=exclude_here)
+    return changed
+
+
+def prune_unused_collections_in_memory(preset: str, protected: set[str]) -> int:
+    """Elimina EN MEMORIA colecciones que este preset jamás visita para ahorrar RAM T4."""
+    targets = _PRESET_MEMORY_PRUNE.get(preset)
+    if not targets:
+        return 0
+    removed = 0
+    for col_name in sorted(targets):
+        if col_name in protected:
+            continue
+        col = bpy.data.collections.get(col_name)
+        if col is None:
+            continue
+        for ch in list(col.children_recursive):
+            for ob in list(ch.objects):
+                bpy.data.objects.remove(ob, do_unlink=True)
+            if ch.name in bpy.data.collections:
+                bpy.data.collections.remove(ch)
+        for ob in list(col.objects):
+            bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.data.collections.remove(col)
+        removed += 1
+    if removed > 0:
+        try:
+            bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+        except Exception:
+            pass
+        _trim_ram()
+    rss, peak = _mem_mb()
+    print(f"[video_render] Poda en memoria ({preset}): {removed} colecciones eliminadas | RAM RSS={rss} MB | Peak={peak} MB")
+    return removed
 
 
 def clean_zero_byte_pngs(output_dir: Path) -> int:
@@ -183,7 +406,8 @@ def configure_render(
     samples: int,
     noise_threshold: float,
     overwrite: bool,
-    simplify_subdiv: int = 1,
+    simplify_subdiv: int = 0,
+    texture_limit: str = "512",
 ) -> tuple[str, str]:
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
@@ -199,6 +423,8 @@ def configure_render(
     scene.render.use_simplify = True
     scene.render.simplify_subdivision = max(0, simplify_subdiv)
     scene.render.simplify_subdivision_render = max(0, simplify_subdiv)
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = 2
 
     if engine == "EEVEE":
         scene.render.engine = "BLENDER_EEVEE"
@@ -219,7 +445,8 @@ def configure_render(
     scene.cycles.transparent_max_bounces = int(cfg["transparent_max_bounces"])
     scene.cycles.use_auto_tile = True
     scene.cycles.tile_size = 512
-    scene.cycles.texture_limit_render = "1024"
+    scene.cycles.texture_limit_render = texture_limit
+    scene.cycles.use_light_tree = False
     scene.cycles.debug_use_spatial_splits = False
     scene.cycles.use_denoising = True
     scene.cycles.denoising_input_passes = "RGB_ALBEDO"
@@ -241,11 +468,14 @@ def configure_render(
             scene.cycles.use_denoising = False
             denoiser_used = "OFF"
 
+    rss, peak = _mem_mb()
     print(
         f"[video_render] CYCLES {backend} GPUs={gpus} | Denoiser={denoiser_used} | "
         f"Samples={scene.cycles.samples} | Noise={scene.cycles.adaptive_threshold} | "
         f"Bounces={scene.cycles.max_bounces}/{scene.cycles.diffuse_bounces}/{scene.cycles.glossy_bounces} | "
-        f"TexLimit={scene.cycles.texture_limit_render}"
+        f"Subdiv={scene.render.simplify_subdivision_render} | TexLimit={scene.cycles.texture_limit_render} | "
+        f"LightTree={scene.cycles.use_light_tree} | Threads={scene.render.threads} | "
+        f"RAM RSS={rss} MB | Peak={peak} MB"
     )
     return backend, denoiser_used
 
@@ -296,11 +526,15 @@ def main() -> int:
         print(f"[video_render] Limpiados {removed_empty} placeholders PNG de 0 bytes.")
 
     scene = bpy.context.scene
+    protected_cols = set(PROTECTED_COLS) | _sun_protected_cols()
     samples = args.samples if args.samples > 0 else int(cfg["samples"])
     noise_th = args.noise_threshold if args.noise_threshold > 0 else float(cfg["noise_threshold"])
     backend, denoiser = configure_render(
-        scene, args.engine, cfg, samples, noise_th, args.overwrite, args.simplify_subdiv
+        scene, args.engine, cfg, samples, noise_th, args.overwrite, args.simplify_subdiv, args.texture_limit
     )
+
+    if args.start == 0 and args.end == 0:
+        prune_unused_collections_in_memory(args.preset, protected_cols)
 
     frames = build_frame_list(cfg, args)
     total = len(frames)
@@ -308,6 +542,7 @@ def main() -> int:
     skipped = 0
     t0 = time.time()
     render_times: list[float] = []
+    current_zone: str | None = None
 
     write_progress(
         progress_path,
@@ -360,6 +595,22 @@ def main() -> int:
 
         scene.frame_set(frame)
         cam_name = sync_marker_camera(scene, frame)
+        zone = classify_zone(frame, cam_name)
+        if zone != current_zone:
+            changed = _apply_layer_excludes(bpy.context.view_layer.layer_collection, zone, protected_cols)
+            current_zone = zone
+            _trim_ram()
+            rss, peak = _mem_mb()
+            print(f"[video_render] Zona -> {zone} (frame {frame}, cols_actualizadas={changed}) | RAM RSS={rss} MB | Peak={peak} MB")
+
+        # Si el siguiente frame pendiente cambia de zona, liberar BVH/texturas persistentes al cerrar este frame
+        next_zone = zone
+        for nf in frames[idx:]:
+            nf_out = output_dir / f"frame_{nf:04d}.png"
+            if args.overwrite or not (nf_out.is_file() and nf_out.stat().st_size > 0):
+                next_zone = classify_zone(nf, _find_marker_cam_name(scene, nf))
+                break
+        scene.render.use_persistent_data = (next_zone == zone)
         scene.render.filepath = str(out_file)
 
         tf = time.time()
@@ -400,10 +651,11 @@ def main() -> int:
             avg = sum(render_times) / len(render_times)
             rem = total - (completed + skipped)
             eta_min = (avg * rem) / 60.0
+            rss, peak = _mem_mb()
             print(
                 f"[video_render] {args.preset} frame {frame} ({cam_name}) "
                 f"| {completed+skipped}/{total} ({100.0*(completed+skipped)/total:.1f}%) "
-                f"| {dt:.2f}s/f (avg {avg:.2f}s) | ETA {eta_min:.1f} min"
+                f"| {dt:.2f}s/f (avg {avg:.2f}s) | ETA {eta_min:.1f} min | RAM RSS={rss} MB | Peak={peak} MB"
             )
             write_progress(
                 progress_path,
