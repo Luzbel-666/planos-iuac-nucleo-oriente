@@ -124,6 +124,12 @@ def parse_args() -> argparse.Namespace:
         default="512",
         help="Límite de texturas en Cycles para no saturar 12.7 GB RAM en Colab T4 (default: 512).",
     )
+    p.add_argument(
+        "--backend",
+        choices=["AUTO", "OPTIX", "CUDA"],
+        default="AUTO",
+        help="Backend GPU Cycles (default: AUTO -> OPTIX con fallback CUDA si el 1er frame sale negro).",
+    )
     p.add_argument("--overwrite", action="store_true", help="Sobrescribir PNGs existentes.")
     p.add_argument("--progress-json", default="", help="Ruta alternativa para progress_<preset>.json.")
     return p.parse_args(argv)
@@ -291,25 +297,78 @@ def _should_exclude_col(col_name: str, zone: str, protected: set[str]) -> bool:
     return False
 
 
+def _snapshot_collection_visibility(
+    layer_col: bpy.types.LayerCollection,
+) -> tuple[dict[str, bool], dict[str, bool]]:
+    """Guarda el estado original de exclude / hide_render para NUNCA reactivar colecciones ocultas."""
+    orig_exclude: dict[str, bool] = {}
+    orig_hide: dict[str, bool] = {}
+
+    def _walk(lc: bpy.types.LayerCollection) -> None:
+        col = lc.collection
+        orig_exclude[col.name] = bool(lc.exclude)
+        orig_hide[col.name] = bool(col.hide_render)
+        for ch in lc.children:
+            _walk(ch)
+
+    _walk(layer_col)
+    return orig_exclude, orig_hide
+
+
 def _apply_layer_excludes(
     layer_col: bpy.types.LayerCollection,
     zone: str,
     protected: set[str],
+    orig_exclude: dict[str, bool],
+    orig_hide: dict[str, bool],
     parent_excluded: bool = False,
 ) -> int:
     col = layer_col.collection
     exclude_here = parent_excluded or _should_exclude_col(col.name, zone, protected)
     if col.name in protected:
         exclude_here = False
+    eff_exclude = orig_exclude.get(col.name, False) or exclude_here
+    eff_hide = orig_hide.get(col.name, False) or exclude_here
     changed = 0
-    if layer_col.exclude != exclude_here:
-        layer_col.exclude = exclude_here
+    if layer_col.exclude != eff_exclude:
+        layer_col.exclude = eff_exclude
         changed += 1
-    if col.hide_render != exclude_here and col.name not in protected:
-        col.hide_render = exclude_here
+    if col.hide_render != eff_hide:
+        col.hide_render = eff_hide
     for ch in layer_col.children:
-        changed += _apply_layer_excludes(ch, zone, protected, parent_excluded=exclude_here)
+        changed += _apply_layer_excludes(
+            ch, zone, protected, orig_exclude, orig_hide, parent_excluded=eff_exclude
+        )
     return changed
+
+
+def _check_png_brightness(png_path: Path) -> tuple[float, float]:
+    """Devuelve (mean, max) aproximados en [0, 1] muestreando ~2000 píxeles RGB."""
+    img = bpy.data.images.load(str(png_path), check_existing=False)
+    try:
+        px = img.pixels[:]
+        total_px = len(px) // 4
+        if total_px <= 0:
+            return 0.0, 0.0
+        step = max(1, total_px // 2000)
+        s = 0.0
+        mx = 0.0
+        cnt = 0
+        for i in range(0, total_px, step):
+            base = i * 4
+            r, g, b = px[base], px[base + 1], px[base + 2]
+            v = (r + g + b) / 3.0
+            s += v
+            if r > mx:
+                mx = r
+            if g > mx:
+                mx = g
+            if b > mx:
+                mx = b
+            cnt += 1
+        return (s / cnt if cnt else 0.0), mx
+    finally:
+        bpy.data.images.remove(img)
 
 
 def prune_unused_collections_in_memory(preset: str, protected: set[str]) -> int:
@@ -356,16 +415,23 @@ def clean_zero_byte_pngs(output_dir: Path) -> int:
     return removed
 
 
-def configure_cycles_gpu(scene: bpy.types.Scene) -> tuple[str, list[str]]:
+def configure_cycles_gpu(scene: bpy.types.Scene, preferred_backend: str = "AUTO") -> tuple[str, list[str]]:
     prefs = bpy.context.preferences
     cycles_addon = prefs.addons.get("cycles")
     if cycles_addon is None:
         raise RuntimeError("El addon 'cycles' no está habilitado.")
     cycles_prefs = cycles_addon.preferences
 
+    if preferred_backend == "CUDA":
+        candidates = ("CUDA",)
+    elif preferred_backend == "OPTIX":
+        candidates = ("OPTIX", "CUDA")
+    else:
+        candidates = ("OPTIX", "CUDA")
+
     selected = None
     active_gpus: list[str] = []
-    for backend in ("OPTIX", "CUDA"):
+    for backend in candidates:
         try:
             cycles_prefs.compute_device_type = backend
             cycles_prefs.get_devices()
@@ -408,6 +474,7 @@ def configure_render(
     overwrite: bool,
     simplify_subdiv: int = 0,
     texture_limit: str = "512",
+    preferred_backend: str = "AUTO",
 ) -> tuple[str, str]:
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
@@ -434,7 +501,7 @@ def configure_render(
         scene.eevee.taa_render_samples = max(8, samples if samples > 0 else 32)
         return "EEVEE", "NONE"
 
-    backend, gpus = configure_cycles_gpu(scene)
+    backend, gpus = configure_cycles_gpu(scene, preferred_backend=preferred_backend)
     scene.cycles.samples = max(1, samples)
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = max(0.001, noise_threshold)
@@ -451,22 +518,13 @@ def configure_render(
     scene.cycles.use_denoising = True
     scene.cycles.denoising_input_passes = "RGB_ALBEDO"
 
-    denoiser_used = "OPENIMAGEDENOISE"
-    if backend == "OPTIX":
-        try:
-            scene.cycles.denoiser = "OPTIX"
-            denoiser_used = "OPTIX"
-        except Exception as exc:
-            print(f"[video_render] OPTIX denoiser no disponible ({exc}); fallback OPENIMAGEDENOISE.")
-            scene.cycles.denoiser = "OPENIMAGEDENOISE"
-            denoiser_used = "OPENIMAGEDENOISE"
-    else:
-        try:
-            scene.cycles.denoiser = "OPENIMAGEDENOISE"
-            denoiser_used = "OPENIMAGEDENOISE"
-        except Exception:
-            scene.cycles.use_denoising = False
-            denoiser_used = "OFF"
+    # Siempre OPENIMAGEDENOISE: el denoiser OPTIX en Colab T4 + Blender 3.6.23 devuelve buffers negros (0/1).
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        denoiser_used = "OPENIMAGEDENOISE"
+    except Exception:
+        scene.cycles.use_denoising = False
+        denoiser_used = "OFF"
 
     rss, peak = _mem_mb()
     print(
@@ -527,10 +585,11 @@ def main() -> int:
 
     scene = bpy.context.scene
     protected_cols = set(PROTECTED_COLS) | _sun_protected_cols()
+    orig_exclude, orig_hide = _snapshot_collection_visibility(bpy.context.view_layer.layer_collection)
     samples = args.samples if args.samples > 0 else int(cfg["samples"])
     noise_th = args.noise_threshold if args.noise_threshold > 0 else float(cfg["noise_threshold"])
     backend, denoiser = configure_render(
-        scene, args.engine, cfg, samples, noise_th, args.overwrite, args.simplify_subdiv, args.texture_limit
+        scene, args.engine, cfg, samples, noise_th, args.overwrite, args.simplify_subdiv, args.texture_limit, args.backend
     )
 
     if args.start == 0 and args.end == 0:
@@ -540,6 +599,7 @@ def main() -> int:
     total = len(frames)
     completed = 0
     skipped = 0
+    brightness_verified = False
     t0 = time.time()
     render_times: list[float] = []
     current_zone: str | None = None
@@ -597,7 +657,9 @@ def main() -> int:
         cam_name = sync_marker_camera(scene, frame)
         zone = classify_zone(frame, cam_name)
         if zone != current_zone:
-            changed = _apply_layer_excludes(bpy.context.view_layer.layer_collection, zone, protected_cols)
+            changed = _apply_layer_excludes(
+                bpy.context.view_layer.layer_collection, zone, protected_cols, orig_exclude, orig_hide
+            )
             current_zone = zone
             _trim_ram()
             rss, peak = _mem_mb()
@@ -644,6 +706,29 @@ def main() -> int:
                 raise
 
         dt = time.time() - tf
+        if not brightness_verified and out_file.is_file() and out_file.stat().st_size > 0:
+            mean_v, max_v = _check_png_brightness(out_file)
+            print(f"[video_render] Brillo F{frame:04d}: mean={mean_v:.4f} max={max_v:.4f} ({backend}/{denoiser})")
+            if max_v < 0.02 and args.engine == "CYCLES" and backend == "OPTIX":
+                print("[video_render][AVISO] Frame negro en OPTIX; cambiando automáticamente a CUDA + OPENIMAGEDENOISE...")
+                out_file.unlink(missing_ok=True)
+                backend, gpus = configure_cycles_gpu(scene, preferred_backend="CUDA")
+                scene.cycles.denoiser = "OPENIMAGEDENOISE"
+                denoiser = "OPENIMAGEDENOISE"
+                scene.render.use_persistent_data = False
+                tf_retry = time.time()
+                bpy.ops.render.render(write_still=True)
+                dt = time.time() - tf_retry
+                mean_v, max_v = _check_png_brightness(out_file)
+                print(f"[video_render] Brillo F{frame:04d} (reintento {backend}/{denoiser}): mean={mean_v:.4f} max={max_v:.4f}")
+                scene.render.use_persistent_data = (next_zone == zone)
+            if max_v < 0.02:
+                raise RuntimeError(
+                    f"Frame {frame} salió negro (mean={mean_v:.4f}, max={max_v:.4f}) incluso en {backend}/{denoiser}. "
+                    "Abortando para no desperdiciar GPU."
+                )
+            brightness_verified = True
+
         render_times.append(dt)
         completed += 1
         if completed == 1 or idx % 10 == 0 or idx == total:
