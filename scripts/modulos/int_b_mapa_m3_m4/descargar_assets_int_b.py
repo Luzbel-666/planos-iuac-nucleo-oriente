@@ -44,6 +44,7 @@ AMBIENTCG_ASSETS = [
     ("Asphalt031", "https://ambientcg.com/get?file=Asphalt031_2K-JPG.zip", "Asfalto vial meteorizado Av. Aeropuerto"),
     ("Grass004", "https://ambientcg.com/get?file=Grass004_2K-JPG.zip", "Grama tropical de praderas y medianas"),
     ("Ground037", "https://ambientcg.com/get?file=Ground037_2K-JPG.zip", "Tierra arenosa seca para mezcla tropical"),
+    ("Ground109", "https://ambientcg.com/get?file=Ground109_2K-JPG.zip", "Tierra seca arenosa beige costera para mezcla orgánica de pradera"),
 ]
 
 BLENDERKIT_ASSETS = [
@@ -53,6 +54,11 @@ BLENDERKIT_ASSETS = [
     ("bk_box_truck", "55a75e04-d00e-4041-a5f1-a7c0d18df76e", [], "Camión de carga / reparto 3D para patios"),
     ("bk_traffic_sign_giveway", "d24e2e7b-b0f5-4252-a57f-aabf986c8795", [], "Señal vial 3D Ceda el Paso"),
     ("bk_road_sign_speed", "2134750f-42a1-4394-a99d-fda90f363ce0", [], "Señal vial 3D límite de velocidad"),
+    ("bk_container_40ft", "0525be46-f7a2-4ab2-bc4c-5d4e7af72330", [], "Contenedor marítimo 40ft corrugado real (patio este)"),
+    ("bk_container_20ft", "0a7d8fc7-1944-4384-abed-19bf93eb3c89", [], "Contenedor marítimo 20ft corrugado real (patio este / Drapcom)"),
+    ("bk_container_used", "a2b37d7a-b35d-47e1-be1f-f12e059c0753", [], "Contenedor usado corrugado real (patio este)"),
+    ("bk_guardhouse", "4eedb817-f47c-4f5d-9067-8ce661edfa0e", [], "Garita moderna de vigilancia (Aerocentro / Drapcom)"),
+    ("bk_ibc_tote", "1f24aa24-a313-4d57-9717-652a484af494", [], "Contenedor IBC industrial (patio Drapcom)"),
 ]
 
 KEEP_TEX_SUFFIXES = ("_Color.jpg", "_Roughness.jpg", "_NormalGL.jpg", "_Metalness.jpg")

@@ -1,0 +1,61 @@
+{
+  "mision": "INT_FINAL",
+  "hallazgo_inversion_signo": {
+    "descripcion": "Los valores de empalme_maestro.json (-100.217 deg, [47.14, -16.39, -0.16]) provienen de especificacion_fachada_completa_iuac.json -> sector_9_contexto_aeropuerto_svbc_360, que transforma SVBC -> Fachada_360. La inversa exacta para insertar INT_A dentro de SVBC/INT_B es +100.217 deg, (-47.14, +16.39) m.",
+    "empalme_maestro_literal": {
+      "rot_z_deg": -100.217,
+      "loc_xy": [47.14, -16.39],
+      "gps_mean_err_m": 138.452,
+      "gps_max_err_m": 205.100
+    },
+    "inversa_exacta": {
+      "rot_z_deg": 100.217,
+      "loc_xy": [-47.14, 16.39],
+      "gps_mean_err_m": 0.200,
+      "gps_max_err_m": 0.355
+    },
+    "kabsch_gps_36v": {
+      "rot_z_deg": 100.176,
+      "loc_xy": [-47.130, 16.450],
+      "gps_mean_err_m": 0.185,
+      "gps_max_err_m": 0.355
+    }
+  },
+  "transformacion_aplicada_int_a_a_svbc": {
+    "location_m": [-47.14, 16.39, 0.105],
+    "rotation_z_deg": 100.217,
+    "delta_vs_inversa_exacta": {
+      "dx_m": 0.0,
+      "dy_m": 0.0,
+      "dz_m": 0.105,
+      "drot_z_deg": 0.0
+    },
+    "justificacion_z": {
+      "int_b_z19_m": -0.086,
+      "int_b_apron_m": -0.046,
+      "int_b_m3_road_top_m": -0.014,
+      "int_a_asfalto_lotes_local_z": -0.144,
+      "int_a_asfalto_explanada_local_z": -0.140,
+      "int_a_estac_linea_local_z": -0.134,
+      "int_a_acera_top_local_z": 0.000,
+      "resultado_svbc_asfalto_lotes_m": -0.039,
+      "resultado_svbc_asfalto_explanada_m": -0.035,
+      "resultado_svbc_estac_linea_m": -0.029,
+      "resultado_svbc_acera_y_muros_m": 0.105,
+      "zocalo_fundacion_local_z": [-0.250, -0.002],
+      "nota": "Evita Z-fighting contra SVBC_Plataformas_Aprons (-0.046) y z19 (-0.086), mantiene estacionamiento debajo de Av. Aeropuerto M3 (-0.014) y sella el apoyo Airside mediante INT_FINAL_Zocalo_Fundacion."
+    }
+  },
+  "decision_terminal_2": {
+    "accion": "ocultar_completo",
+    "motivo": "Terminal_2 mezcla el viejo edificio, vieja torre, losas coplanares de estacionamiento (Z=0.00..0.10) y bordes externos cubiertos por INT_A y M4_Edif_*."
+  },
+  "torres_int_b_en_huella_int_a": [
+    "Ant_1",
+    "4ltclstr",
+    "4ltclstr_01",
+    "4ltclstr_03",
+    "AM_US_Navy_Flag_01"
+  ],
+  "lamina_diagnostica": "renders/trabajo/00_integracion_final/00_int_final_calibracion_satelital.png"
+}

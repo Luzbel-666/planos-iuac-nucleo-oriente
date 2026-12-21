@@ -36,11 +36,11 @@ from .photogrammetry_base import (
 WING = "PA2"
 ROOM = "jefatura"
 
-# Cavidad interior PA2 / Jefatura (2.80 x 2.00 x 2.32 m)
-X_WEST = -26.20
-X_EAST = -23.40
-Y_SOUTH = 4.08
-Y_NORTH = 6.08
+# Cavidad interior PA2 / Jefatura (2.00 x 1.98 x 2.32 m)
+X_WEST = -26.40
+X_EAST = -24.40
+Y_SOUTH = 0.62
+Y_NORTH = 2.60
 Z_FLOOR = 4.462
 Z_CEIL = 6.782
 
@@ -109,8 +109,8 @@ def _build_jef_desk(
     mat_metal_grey: bpy.types.Material,
 ) -> list[bpy.types.Object]:
     """
-    Construye escritorio central naranja-madera (`Jef_Desk`) orientado N-S hacia +X:
-    X[-25.42, -24.78], Y[4.66, 5.88], Z[4.462, 5.212] (03_jefatura_2.jpeg).
+    Construye escritorio central naranja-madera (`Jef_Desk`) orientado E-O hacia +Y:
+    X[-26.18, -25.08], Y[1.45, 1.95], Z[4.462, 5.212].
     """
     cg = "Jef_Desk"
     objs: list[bpy.types.Object] = []
@@ -120,7 +120,7 @@ def _build_jef_desk(
         add_box(
             col_pa,
             "PA2_Jef_Desk_Top",
-            (-25.41, -24.79, 4.67, 5.87, 5.184, 5.212),
+            (-26.17, -25.09, 1.46, 1.94, 5.184, 5.212),
             mat_orange,
             WING,
             ROOM,
@@ -130,10 +130,10 @@ def _build_jef_desk(
         )
     )
     edge_specs = (
-        ("EdgeW", (-25.42, -25.41, 4.66, 5.88, 5.184, 5.212)),
-        ("EdgeE", (-24.79, -24.78, 4.66, 5.88, 5.184, 5.212)),
-        ("EdgeS", (-25.41, -24.79, 4.66, 4.67, 5.184, 5.212)),
-        ("EdgeN", (-25.41, -24.79, 5.87, 5.88, 5.184, 5.212)),
+        ("EdgeW", (-26.18, -26.17, 1.45, 1.95, 5.184, 5.212)),
+        ("EdgeE", (-25.09, -25.08, 1.45, 1.95, 5.184, 5.212)),
+        ("EdgeS", (-26.17, -25.09, 1.45, 1.46, 5.184, 5.212)),
+        ("EdgeN", (-26.17, -25.09, 1.94, 1.95, 5.184, 5.212)),
     )
     for tag, bnd in edge_specs:
         objs.append(
@@ -149,12 +149,12 @@ def _build_jef_desk(
             )
         )
 
-    # Faldón frontal naranja hacia visitante (+X)
+    # Faldón frontal naranja hacia visitante (+Y)
     objs.append(
         add_box(
             col_pa,
             "PA2_Jef_Desk_Modesty",
-            (-24.865, -24.840, 4.73, 5.81, 4.702, 5.184),
+            (-26.11, -25.15, 1.875, 1.900, 4.702, 5.184),
             mat_orange,
             WING,
             ROOM,
@@ -164,13 +164,13 @@ def _build_jef_desk(
         )
     )
 
-    # Dos columnas laterales y patines de piso metálicos gris claro (Sur y Norte)
-    for side_tag, y0, y1 in (("S", 4.70, 4.76), ("N", 5.78, 5.84)):
+    # Dos columnas laterales y patines de piso metálicos gris claro (Oeste y Este)
+    for side_tag, x0, x1 in (("O", -26.14, -26.08), ("E", -25.18, -25.12)):
         objs.append(
             add_box(
                 col_pa,
                 f"PA2_Jef_Desk_Col_{side_tag}",
-                (-25.13, -25.07, y0, y1, 4.504, 5.184),
+                (x0, x1, 1.67, 1.73, 4.504, 5.184),
                 mat_metal_grey,
                 WING,
                 ROOM,
@@ -182,7 +182,7 @@ def _build_jef_desk(
             add_box(
                 col_pa,
                 f"PA2_Jef_Desk_Foot_{side_tag}",
-                (-25.38, -24.82, y0, y1, 4.462, 4.504),
+                (x0, x1, 1.48, 1.92, 4.462, 4.504),
                 mat_metal_grey,
                 WING,
                 ROOM,
@@ -226,13 +226,13 @@ def build_jefatura(
     )
 
     # ------------------------------------------------------------------
-    # 1. Piso cerámica beige 45x45 + franja beige izquierda (Sur, 03_jefatura_2)
+    # 1. Piso cerámica beige 45x45 + franja beige derecha (Este, X[-24.94, -24.44])
     # ------------------------------------------------------------------
     _track(
         add_box(
             col_pa,
             "fl_pa2_jefatura",
-            (-26.26, -23.28, 4.052, 6.14, 4.440, Z_FLOOR),
+            (X_WEST - 0.02, X_EAST + 0.02, Y_SOUTH - 0.02, Y_NORTH + 0.02, 4.440, Z_FLOOR),
             mat_floor,
             WING,
             ROOM,
@@ -243,8 +243,8 @@ def build_jefatura(
     _track(
         add_box(
             col_pa,
-            "PA2_Jef_Franja_Piso_Sur",
-            (-26.18, -23.42, 4.09, 4.62, 4.461, 4.464),
+            "PA2_Jef_Franja_Piso_Este",
+            (-24.94, X_EAST - 0.04, Y_SOUTH + 0.04, Y_NORTH - 0.04, 4.461, 4.464),
             mat_strip,
             WING,
             ROOM,
@@ -260,10 +260,10 @@ def build_jefatura(
         add_modular_ceiling(
             col_pa,
             "Techo_Jefatura",
-            -26.26,
-            -23.28,
-            4.052,
-            6.14,
+            X_WEST - 0.02,
+            X_EAST + 0.02,
+            Y_SOUTH - 0.02,
+            Y_NORTH + 0.02,
             Z_CEIL,
             lib.mats["ceiling_tile"],
             lib.mats["ceiling_grid"],
@@ -277,7 +277,7 @@ def build_jefatura(
         add_ceiling_light(
             col_pa,
             "Panel_L_Jef_1",
-            pos=(-24.80, 5.08, Z_CEIL),
+            pos=(-25.40, 1.61, Z_CEIL),
             style="round_surface",
             sx=0.28,
             sy=0.28,
@@ -290,17 +290,17 @@ def build_jefatura(
     )
 
     # ------------------------------------------------------------------
-    # 3. Muros perimetrales blancos + rodapié negro + derrames de garganta Este
+    # 3. Muros perimetrales blancos + rodapié negro + derrames garganta Norte
     # ------------------------------------------------------------------
     _track(
         add_wall_with_openings(
             col_pa,
             "PA2_Jef_Muro_O",
             axis="X",
-            fixed_coord=-26.23,
-            thickness=0.06,
-            s0=4.052,
-            s1=6.14,
+            fixed_coord=X_WEST + 0.02,
+            thickness=0.04,
+            s0=Y_SOUTH,
+            s1=Y_NORTH,
             z0=Z_FLOOR,
             z1=Z_CEIL,
             openings=[],
@@ -316,10 +316,10 @@ def build_jefatura(
             col_pa,
             "PA2_Jef_Muro_S",
             axis="Y",
-            fixed_coord=4.066,
-            thickness=0.028,
-            s0=-26.26,
-            s1=-23.34,
+            fixed_coord=Y_SOUTH + 0.02,
+            thickness=0.04,
+            s0=X_WEST + 0.04,
+            s1=X_EAST - 0.04,
             z0=Z_FLOOR,
             z1=Z_CEIL,
             openings=[],
@@ -333,12 +333,12 @@ def build_jefatura(
     _track(
         add_wall_with_openings(
             col_pa,
-            "PA2_Jef_Muro_N",
-            axis="Y",
-            fixed_coord=6.11,
-            thickness=0.06,
-            s0=-26.26,
-            s1=-23.34,
+            "PA2_Jef_Muro_E",
+            axis="X",
+            fixed_coord=X_EAST - 0.02,
+            thickness=0.04,
+            s0=Y_SOUTH,
+            s1=Y_NORTH,
             z0=Z_FLOOR,
             z1=Z_CEIL,
             openings=[],
@@ -352,18 +352,18 @@ def build_jefatura(
     _track(
         add_wall_with_openings(
             col_pa,
-            "PA2_Jef_Muro_E",
-            axis="X",
-            fixed_coord=-23.34,
-            thickness=0.12,
-            s0=4.052,
-            s1=6.14,
+            "PA2_Jef_Muro_N",
+            axis="Y",
+            fixed_coord=Y_NORTH - 0.02,
+            thickness=0.04,
+            s0=X_WEST + 0.04,
+            s1=X_EAST - 0.04,
             z0=Z_FLOOR,
             z1=Z_CEIL,
             openings=[
                 {
-                    "s0": 4.20,
-                    "s1": 5.05,
+                    "s0": -25.40,
+                    "s1": -24.55,
                     "z0": Z_FLOOR,
                     "z1": 6.52,
                     "tag": "Entry",
@@ -378,12 +378,12 @@ def build_jefatura(
         )
     )
 
-    # Derrames / jambas blancas de garganta Este X[-23.40, -23.22] conectando a Int3B_Remate_Muro_O
+    # Derrames / jambas blancas de garganta Norte Y[2.60, 2.68] conectando a Pasillo Principal
     _track(
         add_box(
             col_pa,
-            "PA2_Jef_Garganta_S",
-            (-23.40, -23.22, 4.175, 4.20, Z_FLOOR, 6.52),
+            "PA2_Jef_Garganta_O",
+            (-25.425, -25.40, Y_NORTH, Y_NORTH + 0.08, Z_FLOOR, 6.52),
             mat_wall,
             WING,
             ROOM,
@@ -393,8 +393,8 @@ def build_jefatura(
     _track(
         add_box(
             col_pa,
-            "PA2_Jef_Garganta_N",
-            (-23.40, -23.22, 5.05, 5.075, Z_FLOOR, 6.52),
+            "PA2_Jef_Garganta_E",
+            (-24.55, -24.525, Y_NORTH, Y_NORTH + 0.08, Z_FLOOR, 6.52),
             mat_wall,
             WING,
             ROOM,
@@ -405,7 +405,7 @@ def build_jefatura(
         add_box(
             col_pa,
             "PA2_Jef_Garganta_Dintel",
-            (-23.40, -23.22, 4.175, 5.075, 6.52, 6.555),
+            (-25.425, -24.525, Y_NORTH - 0.04, Y_NORTH + 0.08, 6.52, 6.55),
             mat_wall,
             WING,
             ROOM,
@@ -414,24 +414,21 @@ def build_jefatura(
     )
 
     # ------------------------------------------------------------------
-    # 4. Reja exterior blanca (abre +78° hacia Int3B_Remate) y puerta mármol (abre -65° hacia interior)
-    # Nota: con dir_sign=-1 la hoja cerrada apunta en -Y, por lo que rz = swing_sign * dir_sign * open_deg:
-    #   - swing_sign=-1 -> rz=+78° -> gira -Y hacia +X (afuera al pasillo Int3B_Remate)
-    #   - swing_sign=+1 -> rz=-65° -> gira -Y hacia -X (adentro de Jefatura, Y[4.68, 5.05])
+    # 4. Reja exterior blanca (abre +160° al pasillo) y puerta mármol (abre +78° adentro al muro Este)
     # ------------------------------------------------------------------
     _track(
         add_security_grille_door(
             col_pa,
             "PA2_Jef_Reja_Entrada",
-            axis="X",
-            fixed_coord=-23.24,
-            hinge_pos=5.05,
+            axis="Y",
+            fixed_coord=2.68,
+            hinge_pos=-25.40,
             width=0.85,
             z0=Z_FLOOR,
             z1=6.52,
-            open_deg=78.0,
+            open_deg=160.0,
             swing_sign=-1,
-            dir_sign=-1,
+            dir_sign=1,
             lib=lib,
             wing=WING,
             room=ROOM,
@@ -441,13 +438,13 @@ def build_jefatura(
         add_door_assembly(
             col_pa,
             "PA2_Jef_Puerta_Entrada",
-            axis="X",
-            fixed_coord=-23.38,
-            hinge_pos=5.05,
+            axis="Y",
+            fixed_coord=2.56,
+            hinge_pos=-24.55,
             width=0.85,
             z0=Z_FLOOR,
             z1=6.52,
-            open_deg=65.0,
+            open_deg=78.0,
             swing_sign=1,
             dir_sign=-1,
             mat_leaf=lib.mats["door_marmol"],
@@ -460,16 +457,16 @@ def build_jefatura(
     )
 
     # ------------------------------------------------------------------
-    # 5. Elementos fijos en muros (Poster Sur, Pizarra + Logos Oeste, Caja/Canaleta/Avisos Norte)
+    # 5. Elementos fijos en muros (Poster Este, Pizarra + Logos Sur, Caja/Canaleta/Avisos Oeste)
     # ------------------------------------------------------------------
-    # 5A. Poster IUAC en muro Sur (Y=4.08, mirando +Y) con marco PA_Marco_Aluminio_Plata
+    # 5A. Poster IUAC en muro Este (X=-24.44, mirando -X)
     poster_ob = clone_obj_to_room(
         col_pa,
         "PA2_Jef_Poster_IUAC",
         lib,
         "Jef_Poster_IUAC",
-        target_pos=(-24.95, 4.095, 6.00),
-        rot_z=-0.5 * math.pi,
+        target_pos=(-24.455, 1.56, 6.00),
+        rot_z=0.0,
         wing=WING,
         room=ROOM,
         role="fixture",
@@ -480,10 +477,10 @@ def build_jefatura(
     _track(poster_ob)
 
     for tag, bnd in (
-        ("FB", (-25.23, -24.67, 4.086, 4.102, 5.60, 5.62)),
-        ("FT", (-25.23, -24.67, 4.086, 4.102, 6.38, 6.40)),
-        ("FL", (-25.23, -25.21, 4.086, 4.102, 5.62, 6.38)),
-        ("FR", (-24.69, -24.67, 4.086, 4.102, 5.62, 6.38)),
+        ("FB", (-24.462, -24.446, 1.28, 1.84, 5.60, 5.62)),
+        ("FT", (-24.462, -24.446, 1.28, 1.84, 6.38, 6.40)),
+        ("FS", (-24.462, -24.446, 1.28, 1.30, 5.62, 6.38)),
+        ("FN", (-24.462, -24.446, 1.82, 1.84, 5.62, 6.38)),
     ):
         _track(
             add_box(
@@ -498,10 +495,10 @@ def build_jefatura(
             )
         )
 
-    # 5B. Pizarra acrílica en muro Oeste (X=-26.20, mirando +X, Y[4.146, 5.254])
+    # 5B. Pizarra acrílica en muro Sur (Y=0.66, mirando +Y, X[-25.57, -24.51])
     if lib.get_obj("Jef_Pizarra") is not None:
         src_piz_piv = Vector((-18.58, -5.781, 1.500))
-        dst_piz_piv = Vector((-26.185, 4.70, 5.96))
+        dst_piz_piv = Vector((-25.04, 0.675, 5.96))
         for suf in ("", "_FB", "_FL", "_FR", "_FT", "_Bandeja"):
             _track(
                 _clone_part_around_pivot(
@@ -511,7 +508,7 @@ def build_jefatura(
                     f"Jef_Pizarra{suf}",
                     src_piz_piv,
                     dst_piz_piv,
-                    rot_z=-0.5 * math.pi,
+                    rot_z=0.0,
                     role="fixture",
                     collision_group="Jef_Pizarra",
                 )
@@ -524,7 +521,7 @@ def build_jefatura(
                 "Jef_Pizarra_Borrador",
                 src_piz_piv,
                 dst_piz_piv,
-                rot_z=-0.5 * math.pi,
+                rot_z=0.0,
                 role="fixture",
                 collision_group="Jef_Pizarra_Borrador",
                 stack_on="Jef_Pizarra",
@@ -535,8 +532,8 @@ def build_jefatura(
             add_whiteboard(
                 col_pa,
                 "Jef_Pizarra",
-                pos=(-26.19, 4.70, 5.96),
-                normal_axis="+X",
+                pos=(-25.04, 0.675, 5.96),
+                normal_axis="+Y",
                 w=1.06,
                 h=0.72,
                 lib=lib,
@@ -546,45 +543,40 @@ def build_jefatura(
             )
         )
 
-    # 5C. Logos 3D INAC / IUAC en muro Oeste (al Norte de la pizarra, Y[5.324, 6.056])
-    # En Logos_Recepcion_3D el frente de las letras apunta en -Y y INAC está en -X / IUAC en +X,
-    # por lo que rot_z=+pi/2 orienta el frente en +X (hacia el interior), con INAC al Sur y IUAC al Norte.
+    # 5C. Logos 3D INAC / IUAC en muro Sur al Oeste de la pizarra
     _track(
         spawn_tpl(
             col_pa,
             "PA2_Jef_Logos_INAC_IUAC",
             lib,
             "Logos_Recepcion_3D",
-            pos=(-26.190, 5.69, 6.06),
-            rot_z=0.5 * math.pi,
+            pos=(-25.96, 0.675, 6.06),
+            rot_z=math.pi,
             wing=WING,
             room=ROOM,
             role="fixture",
-            scale=0.32,
+            scale=0.26,
             collision_group="PA2_Jef_Logos_INAC_IUAC",
         )
     )
 
-    # 5C-bis. Accesorios fotogramétricos reales (03_jefatura_2.jpeg): cartera negra en silla Sur,
-    # mochila tras escritorio, cable eléctrico vertical en muro Norte y cable amarillo en el piso.
+    # 5C-bis. Accesorios fotogramétricos reales: cartera negra en silla Este, mochila SO, cables Oeste/piso
     from .photogrammetry_base import add_cyl
 
-    mat_bag_blk = make_pbr_mat("M1_PA_Jef_Cuero_Negro", (0.025, 0.025, 0.028, 1.0), roughness=0.42)
     mat_cord_yel = make_pbr_mat("M1_PA_Jef_Cable_Amarillo", (0.85, 0.62, 0.02, 1.0), roughness=0.44)
-    # Cartera negra real (bk_leather_handbag) apoyada en asiento de PA2_Jef_SillaVis_Sur (Z_asiento=4.902)
     cartera_ob = place_real_asset_mesh(
         col_pa,
         "PA2_Jef_Cartera",
         "bk_leather_handbag",
-        (-25.46, -25.22, 4.28, 4.51, 4.904, 5.14),
-        rot_euler=(0.0, 0.0, -0.5 * math.pi),
+        (-24.84, -24.60, 1.12, 1.36, 4.904, 5.14),
+        rot_euler=(0.0, 0.0, 0.0),
         wing=WING,
         room=ROOM,
         role="furniture",
         fit_mode="uniform",
         align_z="min",
         collision_group="PA2_Jef_Cartera",
-        stack_on="PA2_Jef_SillaVis_Sur",
+        stack_on="PA2_Jef_SillaVis_Este",
         tint_kwargs={
             "mat_prefix": "M1_Jef_Cartera",
             "saturation": 0.05,
@@ -596,13 +588,12 @@ def build_jefatura(
     if cartera_ob is not None:
         _track(cartera_ob)
 
-    # Mochila negra real (bk_backpack_black) tras esquina NO del escritorio
     mochila_ob = place_real_asset_mesh(
         col_pa,
         "PA2_Jef_Mochila_Negra",
         "bk_backpack_black",
-        (-25.72, -25.45, 5.71, 5.96, Z_FLOOR, 4.84),
-        rot_euler=(0.0, 0.0, 0.30),
+        (-26.32, -26.06, 0.72, 0.96, Z_FLOOR, 4.84),
+        rot_euler=(0.0, 0.0, 1.85),
         wing=WING,
         room=ROOM,
         role="furniture",
@@ -612,42 +603,43 @@ def build_jefatura(
     )
     if mochila_ob is not None:
         _track(mochila_ob)
-    # Cable negro colgando en muro Norte desde la caja eléctrica hacia el tomacorriente
+
+    # Cable negro colgando en muro Oeste desde tablero eléctrico hacia tomacorriente
     _track(
         add_cyl(
             col_pa,
-            "PA2_Jef_Cable_N_Vert",
-            (-25.03, 6.060, 6.46),
-            (-25.05, 6.060, 4.86),
+            "PA2_Jef_Cable_O_Vert",
+            (-26.340, 1.75, 6.46),
+            (-26.340, 1.73, 4.86),
             0.006,
             lib.mats["wire_black"],
             WING,
             ROOM,
             role="fixture",
-            collision_group="Jef_Elec_N",
+            collision_group="Jef_Elec_O",
         )
     )
     _track(
         add_cyl(
             col_pa,
-            "PA2_Jef_Cable_N_Toma",
-            (-25.05, 6.060, 4.86),
-            (-25.14, 6.060, 4.83),
+            "PA2_Jef_Cable_O_Toma",
+            (-26.340, 1.73, 4.86),
+            (-26.340, 1.64, 4.83),
             0.006,
             lib.mats["wire_black"],
             WING,
             ROOM,
             role="fixture",
-            collision_group="Jef_Elec_N",
+            collision_group="Jef_Elec_O",
         )
     )
-    # Cable de extensión amarillo sobre el piso bajo escritorio (role="floor")
+
     cord_pts = [
-        (-25.18, 6.01, Z_FLOOR + 0.009),
-        (-24.88, 5.84, Z_FLOOR + 0.009),
-        (-24.58, 5.45, Z_FLOOR + 0.009),
-        (-24.66, 4.92, Z_FLOOR + 0.009),
-        (-25.06, 4.79, Z_FLOOR + 0.009),
+        (-26.28, 1.60, Z_FLOOR + 0.009),
+        (-25.98, 1.88, Z_FLOOR + 0.009),
+        (-25.60, 1.80, Z_FLOOR + 0.009),
+        (-25.25, 1.48, Z_FLOOR + 0.009),
+        (-25.10, 1.24, Z_FLOOR + 0.009),
     ]
     for i_c in range(len(cord_pts) - 1):
         _track(
@@ -665,19 +657,19 @@ def build_jefatura(
             )
         )
 
-    # 5D. Muro Norte (Y=6.08): Tablero eléctrico real, canaleta vertical, tomacorriente real y 2 avisos
+    # 5D. Muro Oeste (X=-26.36): Tablero eléctrico real, canaleta vertical, tomacorriente real y 2 avisos
     caja_jef = place_real_asset_mesh(
         col_pa,
-        "PA2_Jef_Caja_N",
+        "PA2_Jef_Caja_O",
         "bk_electrical_panel",
-        (-25.40, -25.00, 6.015, 6.080, 6.18, 6.48),
-        rot_euler=(0.0, 0.0, 0.0),
+        (-26.360, -26.295, 1.38, 1.78, 6.18, 6.48),
+        rot_euler=(0.0, 0.0, 0.5 * math.pi),
         wing=WING,
         room=ROOM,
         role="fixture",
         fit_mode="stretch",
-        align_y="max",
-        collision_group="Jef_Elec_N",
+        align_x="min",
+        collision_group="Jef_Elec_O",
         tint_kwargs={
             "mat_prefix": "M1_Jef_CajaElec_",
             "tint_rgba": (0.86, 0.87, 0.89, 1.0),
@@ -689,27 +681,27 @@ def build_jefatura(
     _track(
         add_box(
             col_pa,
-            "PA2_Jef_Canaleta_N",
-            (-25.215, -25.185, 6.062, 6.080, 4.88, 6.18),
+            "PA2_Jef_Canaleta_O",
+            (-26.360, -26.342, 1.565, 1.595, 4.88, 6.18),
             mat_pvc,
             WING,
             ROOM,
             role="fixture",
-            collision_group="Jef_Elec_N",
+            collision_group="Jef_Elec_O",
         )
     )
     toma_jef = place_real_asset_mesh(
         col_pa,
-        "PA2_Jef_Toma_N",
+        "PA2_Jef_Toma_O",
         "bk_wall_outlet",
-        (-25.26, -25.14, 6.042, 6.080, 4.76, 4.88),
-        rot_euler=(0.5 * math.pi, 0.0, 0.0),
+        (-26.360, -26.322, 1.52, 1.64, 4.76, 4.88),
+        rot_euler=(0.5 * math.pi, 0.0, 0.5 * math.pi),
         wing=WING,
         room=ROOM,
         role="fixture",
         fit_mode="stretch",
-        align_y="max",
-        collision_group="Jef_Elec_N",
+        align_x="min",
+        collision_group="Jef_Elec_O",
     )
     if toma_jef is not None:
         _track(toma_jef)
@@ -717,7 +709,7 @@ def build_jefatura(
         add_box(
             col_pa,
             "PA2_Jef_Aviso_N_1",
-            (-24.75, -24.49, 6.065, 6.08, 6.02, 6.30),
+            (-26.360, -26.345, 1.98, 2.24, 6.02, 6.30),
             mat_pvc,
             WING,
             ROOM,
@@ -729,7 +721,7 @@ def build_jefatura(
         add_box(
             col_pa,
             "PA2_Jef_Aviso_N_2",
-            (-24.75, -24.49, 6.065, 6.08, 5.70, 5.98),
+            (-26.360, -26.345, 1.98, 2.24, 5.70, 5.98),
             mat_pvc,
             WING,
             ROOM,
@@ -743,15 +735,15 @@ def build_jefatura(
     # ------------------------------------------------------------------
     _track(_build_jef_desk(col_pa, mat_orange, mat_metal_grey))
 
-    # Silla ejecutiva negra detrás del escritorio mirando +X (en Coord_Tpl_chair_exec el frente es -Y -> rot_z=+pi/2)
+    # Silla ejecutiva negra detrás del escritorio mirando +Y (frente local -Y -> rot_z=pi)
     _track(
         spawn_tpl(
             col_pa,
             "PA2_Jef_SillaExec",
             lib,
             "Coord_Tpl_chair_exec",
-            pos=(-25.78, 5.28, Z_FLOOR),
-            rot_z=0.5 * math.pi,
+            pos=(-25.58, 1.085, Z_FLOOR),
+            rot_z=math.pi,
             wing=WING,
             room=ROOM,
             role="furniture",
@@ -760,15 +752,15 @@ def build_jefatura(
         )
     )
 
-    # Silla visitante frente al escritorio mirando -X (en PA_Tpl_Silla_Escolar el frente es +Y -> rot_z=+pi/2)
+    # Silla visitante frente al escritorio mirando -Y (frente local +Y -> rot_z=pi)
     _track(
         spawn_tpl(
             col_pa,
             "PA2_Jef_SillaVis_Frente",
             lib,
             "PA_Tpl_Silla_Escolar",
-            pos=(-24.46, 5.28, Z_FLOOR),
-            rot_z=0.5 * math.pi,
+            pos=(-25.70, 2.27, Z_FLOOR),
+            rot_z=math.pi,
             wing=WING,
             room=ROOM,
             role="furniture",
@@ -777,20 +769,20 @@ def build_jefatura(
         )
     )
 
-    # Silla visitante lateral Sur mirando +Y (rot_z=0.0)
+    # Silla visitante lateral Este mirando -X (rot_z=+pi/2)
     _track(
         spawn_tpl(
             col_pa,
-            "PA2_Jef_SillaVis_Sur",
+            "PA2_Jef_SillaVis_Este",
             lib,
             "PA_Tpl_Silla_Escolar",
-            pos=(-25.34, 4.40, Z_FLOOR),
-            rot_z=0.0,
+            pos=(-24.72, 1.24, Z_FLOOR),
+            rot_z=0.5 * math.pi,
             wing=WING,
             room=ROOM,
             role="furniture",
             ground_z=Z_FLOOR,
-            collision_group="PA2_Jef_SillaVis_Sur",
+            collision_group="PA2_Jef_SillaVis_Este",
         )
     )
 
@@ -801,8 +793,8 @@ def build_jefatura(
             "PA2_Jef_BandejaDoc",
             lib,
             "PA_Tpl_BandejaDoc_BK",
-            pos=(-25.10, 4.95, 5.212),
-            rot_z=0.5 * math.pi,
+            pos=(-25.35, 1.70, 5.212),
+            rot_z=0.0,
             wing=WING,
             room=ROOM,
             role="furniture",
@@ -817,8 +809,8 @@ def build_jefatura(
             "PA2_Jef_Carpetas",
             lib,
             "PA_Tpl_Carpetas_BK",
-            pos=(-25.22, 5.56, 5.212),
-            rot_z=0.0,
+            pos=(-25.92, 1.80, 5.212),
+            rot_z=0.5 * math.pi,
             wing=WING,
             room=ROOM,
             role="furniture",
@@ -833,7 +825,7 @@ def build_jefatura(
             "PA2_Jef_Lapicero",
             lib,
             "PA_Tpl_Lapicero_BK",
-            pos=(-24.94, 5.58, 5.212),
+            pos=(-25.94, 1.58, 5.212),
             rot_z=0.0,
             wing=WING,
             room=ROOM,
@@ -851,7 +843,7 @@ def build_jefatura(
             "PA2_Jef_Papelera",
             lib,
             "PA_Tpl_Papelera_BK",
-            pos=(-25.98, 5.88, Z_FLOOR),
+            pos=(-26.20, 2.34, Z_FLOOR),
             rot_z=0.0,
             wing=WING,
             room=ROOM,
@@ -874,6 +866,8 @@ def build_jefatura(
             "y": [Y_SOUTH, Y_NORTH],
             "z": [Z_FLOOR, Z_CEIL],
         },
+        "outer_envelope": [X_WEST - 0.02, X_EAST + 0.02, Y_SOUTH - 0.02, Y_NORTH + 0.36, 4.440, Z_CEIL + 0.04],
+        "lights_count": 1,
         "aabb_collisions": len(collisions),
         "collisions": collisions,
     }

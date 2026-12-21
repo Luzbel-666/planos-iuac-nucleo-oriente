@@ -408,7 +408,12 @@ def carve_bool_exact(
     prefix: str,
 ) -> list[float]:
     ensure_unique_mesh(obj)
-    mat_wall = obj.data.materials[1] if len(obj.data.materials) > 1 else (obj.data.materials[0] if obj.data.materials else None)
+    mat_wall = next(
+        (m for m in obj.data.materials if m is not None and m.name == "Pared_Estuco_Azul_Aviacion"),
+        None,
+    )
+    if mat_wall is None:
+        mat_wall = obj.data.materials[1] if len(obj.data.materials) > 1 else (obj.data.materials[0] if obj.data.materials else None)
     for idx_c, cut_box in enumerate(cut_boxes, start=1):
         cutter = add_box_mesh(col_tmp, f"_M1_Temp_{prefix}_Cutter_{idx_c}", cut_box, mat_wall)
         bpy.context.view_layer.update()
@@ -438,24 +443,971 @@ def carve_bool_exact(
 def carve_curved_pa2_block(col_tmp: bpy.types.Collection) -> list[float]:
     obj = bpy.data.objects["PA_Bloque_Curvo_Oeste"]
     cut_boxes = [
-        # Jefatura cavity & East doorway
-        (-26.28, -23.34, 4.01, 6.15, 4.46, 6.85),
-        (-23.50, -23.22, 4.19, 5.06, 4.46, 6.54),
-        # Baño cavity, West high window recess & East doorway + transom
-        (-25.98, -23.34, 2.05, 4.09, 4.46, 7.47),
-        (-26.14, -25.94, 2.56, 3.98, 6.18, 6.96),
-        (-23.50, -23.22, 2.27, 3.09, 4.46, 7.14),
+        # 5. Coordinación Académica (enlarged West PA wing), SE doorway & 3 West wall niches
+        (-27.82, -23.80, 4.66, 8.68, 4.46, 8.05),
+        (-25.12, -24.14, 4.50, 4.72, 4.44, 6.60),
+        (-27.925, -27.78, 5.20, 8.20, 5.65, 6.75),
+        # Pasillo Principal (Int3B) West extension to X=-27.80 + West grey exterior door piercing
+        (-27.82, -23.30, 2.66, 4.57, 4.44, 8.08),
+        (-28.02, -27.76, 3.44, 4.42, 4.44, 6.58),
+        # 3. Jefatura de Núcleo (SW corner behind parapet) & North doorway
+        (-26.44, -24.36, 0.60, 2.64, 4.46, 6.84),
+        (-25.42, -24.53, 2.58, 2.74, 4.44, 6.58),
     ]
     bb = carve_bool_exact(obj, cut_boxes, col_tmp, "PA2")
     assert (
-        bb[0] >= -27.205
+        bb[0] >= -27.955
         and bb[1] <= -23.345
-        and bb[2] >= 1.845
-        and bb[3] <= 6.205
+        and bb[2] >= 0.515
+        and bb[3] <= 8.805
         and bb[4] >= 4.445
-        and bb[5] <= 7.655
+        and bb[5] <= 8.155
     ), f"PA_Bloque_Curvo_Oeste deformado tras booleana: {bb}"
     return bb
+
+
+_DEDUP_SKIP_SUBSTRINGS = (
+    "Barandal",
+    "Marco",
+    "Escalera",
+    "Antena",
+    "Mastil",
+    "Soportes",
+    "Anillo",
+    "Zocalo_Rojo",
+)
+_DEDUP_AXIS_DIR = {
+    "+X": Vector((1.0, 0.0, 0.0)),
+    "-X": Vector((-1.0, 0.0, 0.0)),
+    "+Y": Vector((0.0, 1.0, 0.0)),
+    "-Y": Vector((0.0, -1.0, 0.0)),
+    "+Z": Vector((0.0, 0.0, 1.0)),
+    "-Z": Vector((0.0, 0.0, -1.0)),
+}
+_DEDUP_AXIS_INDICES = {
+    "+X": (0, 1, 2),
+    "-X": (0, 1, 2),
+    "+Y": (1, 0, 2),
+    "-Y": (1, 0, 2),
+    "+Z": (2, 0, 1),
+    "-Z": (2, 0, 1),
+}
+
+
+def _dedup_poly_area(wpts: list[Vector]) -> float:
+    if len(wpts) < 3:
+        return 0.0
+    acc = Vector((0.0, 0.0, 0.0))
+    p0 = wpts[0]
+    for i in range(1, len(wpts) - 1):
+        acc += (wpts[i] - p0).cross(wpts[i + 1] - p0)
+    return 0.5 * acc.length
+
+
+def _dedup_subtract_rect(
+    r: tuple[float, float, float, float],
+    s: tuple[float, float, float, float],
+    eps: float = 2e-3,
+) -> list[tuple[float, float, float, float]]:
+    u0, v0, u1, v1 = r
+    a0, b0, a1, b1 = s
+    iu0 = max(u0, a0)
+    iv0 = max(v0, b0)
+    iu1 = min(u1, a1)
+    iv1 = min(v1, b1)
+    if iu1 <= iu0 + eps or iv1 <= iv0 + eps:
+        return [r]
+    out: list[tuple[float, float, float, float]] = []
+    if iu0 - u0 > eps:
+        out.append((u0, v0, iu0, v1))
+    if u1 - iu1 > eps:
+        out.append((iu1, v0, u1, v1))
+    if iv0 - v0 > eps:
+        out.append((iu0, v0, iu1, iv0))
+    if v1 - iv1 > eps:
+        out.append((iu0, iv1, iu1, v1))
+    return out
+
+
+def _dedup_covered_by_union(
+    target: tuple[float, float, float, float],
+    others: list[tuple[float, float, float, float]],
+    eps: float = 2e-3,
+) -> bool:
+    pieces = [target]
+    for s in others:
+        nxt: list[tuple[float, float, float, float]] = []
+        for r in pieces:
+            nxt.extend(_dedup_subtract_rect(r, s, eps=eps))
+        pieces = nxt
+        if not pieces:
+            return True
+    return len(pieces) == 0
+
+
+def _dedup_rect_face_info(f: bmesh.types.BMFace, mw: Any, n_rot: Any) -> dict[str, Any] | None:
+    wn = (n_rot @ f.normal).normalized()
+    ax_candidates = [
+        ("+X", wn.x, 0, 1, 2),
+        ("-X", -wn.x, 0, 1, 2),
+        ("+Y", wn.y, 1, 0, 2),
+        ("-Y", -wn.y, 1, 0, 2),
+        ("+Z", wn.z, 2, 0, 1),
+        ("-Z", -wn.z, 2, 0, 1),
+    ]
+    axis, dot_v, d_idx, u_idx, v_idx = max(ax_candidates, key=lambda t: t[1])
+    if dot_v < 0.99:
+        return None
+    wpts = [mw @ v.co for v in f.verts]
+    d_vals = [p[d_idx] for p in wpts]
+    if max(d_vals) - min(d_vals) > 3e-3:
+        return None
+    d_exact = sum(d_vals) / len(d_vals)
+    u0 = min(p[u_idx] for p in wpts)
+    u1 = max(p[u_idx] for p in wpts)
+    v0 = min(p[v_idx] for p in wpts)
+    v1 = max(p[v_idx] for p in wpts)
+    area_rect = (u1 - u0) * (v1 - v0)
+    area_real = _dedup_poly_area(wpts)
+    is_rect = area_rect > 1e-4 and abs(area_real - area_rect) <= 5e-3 * max(1.0, area_rect)
+    return {
+        "face": f,
+        "axis": axis,
+        "d": round(d_exact, 3),
+        "d_exact": d_exact,
+        "rect": (u0, v0, u1, v1),
+        "area": area_real,
+        "is_rect": is_rect,
+    }
+
+
+def _dedup_extract_corner_uvs(
+    f: bmesh.types.BMFace,
+    mw: Any,
+    u_idx: int,
+    v_idx: int,
+    rect: tuple[float, float, float, float],
+    uv_layer: Any,
+) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float], tuple[float, float]] | None:
+    if uv_layer is None or len(f.loops) < 4:
+        return None
+    u0, v0, u1, v1 = rect
+    du = max(u1 - u0, 1e-6)
+    dv = max(v1 - v0, 1e-6)
+    samples = []
+    for lp in f.loops:
+        wp = mw @ lp.vert.co
+        samples.append((wp[u_idx], wp[v_idx], lp[uv_layer].uv.x, lp[uv_layer].uv.y))
+
+    def _nearest_uv(tu: float, tv: float) -> tuple[float, float]:
+        best = min(samples, key=lambda s: ((s[0] - tu) / du) ** 2 + ((s[1] - tv) / dv) ** 2)
+        return (best[2], best[3])
+
+    return (_nearest_uv(u0, v0), _nearest_uv(u1, v0), _nearest_uv(u1, v1), _nearest_uv(u0, v1))
+
+
+def _dedup_emit_split_quad(
+    bm: bmesh.types.BMesh,
+    inv_mw: Any,
+    n_rot: Any,
+    axis: str,
+    d_exact: float,
+    sub_rect: tuple[float, float, float, float],
+    orig_rect: tuple[float, float, float, float],
+    corner_uvs: Any,
+    mat_idx: int,
+    smooth: bool,
+    uv_layer: Any,
+) -> bmesh.types.BMFace:
+    d_idx, u_idx, v_idx = _DEDUP_AXIS_INDICES[axis]
+    su0, sv0, su1, sv1 = sub_rect
+    ou0, ov0, ou1, ov1 = orig_rect
+    du = max(ou1 - ou0, 1e-6)
+    dv = max(ov1 - ov0, 1e-6)
+    verts = []
+    world_corners = []
+    for cu, cv in ((su0, sv0), (su1, sv0), (su1, sv1), (su0, sv1)):
+        pt = [0.0, 0.0, 0.0]
+        pt[d_idx] = d_exact
+        pt[u_idx] = cu
+        pt[v_idx] = cv
+        world_corners.append((cu, cv))
+        verts.append(bm.verts.new(inv_mw @ Vector(pt)))
+    nf = bm.faces.new(verts)
+    nf.material_index = mat_idx
+    nf.smooth = smooth
+    nf.normal_update()
+    if (n_rot @ nf.normal).normalized().dot(_DEDUP_AXIS_DIR[axis]) < 0.0:
+        nf.normal_flip()
+        nf.normal_update()
+    if uv_layer is not None:
+        v_map = {verts[i]: world_corners[i] for i in range(4)}
+        for lp in nf.loops:
+            cu, cv = v_map[lp.vert]
+            if corner_uvs is not None:
+                c00, c10, c11, c01 = corner_uvs
+                a = (cu - ou0) / du
+                b = (cv - ov0) / dv
+                tu = (1 - a) * (1 - b) * c00[0] + a * (1 - b) * c10[0] + a * b * c11[0] + (1 - a) * b * c01[0]
+                tv = (1 - a) * (1 - b) * c00[1] + a * (1 - b) * c10[1] + a * b * c11[1] + (1 - a) * b * c01[1]
+                lp[uv_layer].uv = (tu, tv)
+            else:
+                lp[uv_layer].uv = (cu, cv)
+    return nf
+
+
+def _remove_coplanar_duplicate_faces(obj: bpy.types.Object) -> int:
+    """Elimina o recorta caras coplanares solapadas (Z-fighting) preservando UVs."""
+    if obj.type != "MESH" or not obj.data or len(obj.data.polygons) == 0:
+        return 0
+    if any(tok in obj.name for tok in _DEDUP_SKIP_SUBSTRINGS):
+        return 0
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    uv_layer = bm.loops.layers.uv.active or bm.loops.layers.uv.verify()
+    mw = obj.matrix_world
+    inv_mw = mw.inverted()
+    n_rot = mw.to_3x3().normalized()
+    groups: dict[tuple[str, float], list[dict[str, Any]]] = defaultdict(list)
+    for f in bm.faces:
+        info = _dedup_rect_face_info(f, mw, n_rot)
+        if info is not None:
+            groups[(info["axis"], info["d"])].append(info)
+
+    to_delete: set[bmesh.types.BMFace] = set()
+    created_faces = 0
+    eps = 2e-3
+    for (axis, d), items in groups.items():
+        rect_items = [it for it in items if it["is_rect"]]
+        if len(rect_items) < 2:
+            continue
+        kept: list[dict[str, Any]] = []
+        for it in sorted(rect_items, key=lambda x: (-x["area"], x["face"].index)):
+            u0, v0, u1, v1 = it["rect"]
+            if any(
+                k["rect"][0] <= u0 + eps
+                and k["rect"][2] >= u1 - eps
+                and k["rect"][1] <= v0 + eps
+                and k["rect"][3] >= v1 - eps
+                for k in kept
+            ):
+                to_delete.add(it["face"])
+            else:
+                kept.append(it)
+        changed = True
+        while changed and len(kept) >= 2:
+            changed = False
+            for i, it in enumerate(kept):
+                others = [kept[j]["rect"] for j in range(len(kept)) if j != i]
+                if _dedup_covered_by_union(it["rect"], others, eps=eps):
+                    to_delete.add(it["face"])
+                    kept.pop(i)
+                    changed = True
+                    break
+        _, u_idx, v_idx = _DEDUP_AXIS_INDICES[axis]
+        split_changed = True
+        guard_iters = 0
+        while split_changed and len(kept) >= 2 and guard_iters < 64:
+            split_changed = False
+            guard_iters += 1
+            kept.sort(key=lambda x: -x["area"])
+            for i in range(len(kept)):
+                a0, b0, a1, b1 = kept[i]["rect"]
+                for j in range(i + 1, len(kept)):
+                    c0, d0, c1, d1 = kept[j]["rect"]
+                    ow = max(0.0, min(a1, c1) - max(a0, c0))
+                    oh = max(0.0, min(b1, d1) - max(b0, d0))
+                    if ow * oh > 5e-3:
+                        victim = kept.pop(j)
+                        orig_f = victim["face"]
+                        orig_rect = victim["rect"]
+                        sub_rects = _dedup_subtract_rect(orig_rect, (a0, b0, a1, b1), eps=eps)
+                        mat_idx = orig_f.material_index
+                        smooth = orig_f.smooth
+                        corner_uvs = _dedup_extract_corner_uvs(orig_f, mw, u_idx, v_idx, orig_rect, uv_layer)
+                        to_delete.add(orig_f)
+                        for sr in sub_rects:
+                            sa = (sr[2] - sr[0]) * (sr[3] - sr[1])
+                            if sa <= 1e-4:
+                                continue
+                            nf = _dedup_emit_split_quad(
+                                bm, inv_mw, n_rot, axis, victim["d_exact"],
+                                sr, orig_rect, corner_uvs, mat_idx, smooth, uv_layer,
+                            )
+                            created_faces += 1
+                            kept.append({
+                                "face": nf,
+                                "axis": axis,
+                                "d": d,
+                                "d_exact": victim["d_exact"],
+                                "rect": sr,
+                                "area": sa,
+                                "is_rect": True,
+                            })
+                        split_changed = True
+                        break
+                if split_changed:
+                    break
+
+    removed = len(to_delete)
+    if removed > 0 or created_faces > 0:
+        ensure_unique_mesh(obj)
+        if to_delete:
+            bmesh.ops.delete(bm, geom=list(to_delete), context="FACES")
+        bm.normal_update()
+        bm.to_mesh(obj.data)
+        obj.data.update()
+    bm.free()
+    return removed
+
+
+def _fix_exterior_coplanar_and_curvo_materials(stats: dict[str, Any]) -> None:
+    """Limpia Z-fighting coplanar en envolventes 01..05 y asegura estuco azul en muros verticales oeste."""
+    ext_cols = (
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+    )
+    seen: set[str] = set()
+    dedup_counts: dict[str, int] = {}
+    for cname in ext_cols:
+        col = bpy.data.collections.get(cname)
+        if col is None:
+            continue
+        for ob in col.all_objects:
+            if ob.type == "MESH" and ob.data and ob.name not in seen:
+                seen.add(ob.name)
+                rem = _remove_coplanar_duplicate_faces(ob)
+                if rem:
+                    dedup_counts[ob.name] = rem
+
+    mat_azul = bpy.data.materials.get("Pared_Estuco_Azul_Aviacion")
+    mat_roof = bpy.data.materials.get("Membrana_Azotea_Rojo_Terracota_PBR")
+    curvo = bpy.data.objects.get("PA_Bloque_Curvo_Oeste")
+    if curvo and curvo.type == "MESH" and curvo.data and mat_azul and mat_roof:
+        ensure_unique_mesh(curvo)
+        wrot = curvo.matrix_world.to_3x3().normalized()
+        is_top = [(wrot @ p.normal).normalized().z > 0.7 for p in curvo.data.polygons]
+        curvo.data.materials.clear()
+        curvo.data.materials.append(mat_azul)
+        curvo.data.materials.append(mat_roof)
+        for p, top_flag in zip(curvo.data.polygons, is_top):
+            p.material_index = 1 if top_flag else 0
+        curvo.data.update()
+
+    retran = bpy.data.objects.get("PA_Bloque_Retranqueado_Oeste")
+    retran_fixed = 0
+    if retran and retran.type == "MESH" and retran.data:
+        mats_r = [m.name if m else "" for m in retran.data.materials]
+        if "Pared_Estuco_Azul_Aviacion" in mats_r and "Membrana_Azotea_Rojo_Terracota_PBR" in mats_r:
+            idx_a = mats_r.index("Pared_Estuco_Azul_Aviacion")
+            idx_t = mats_r.index("Membrana_Azotea_Rojo_Terracota_PBR")
+            wrot = retran.matrix_world.to_3x3().normalized()
+            for p in retran.data.polygons:
+                if p.material_index == idx_t and abs((wrot @ p.normal).normalized().z) <= 0.7:
+                    p.material_index = idx_a
+                    retran_fixed += 1
+            if retran_fixed:
+                retran.data.update()
+
+    stats["exterior_dedup_and_materials"] = {
+        "dedup_removed": dedup_counts,
+        "retran_vertical_terracotta_fixed": retran_fixed,
+    }
+
+
+def _ensure_west_material(name: str, rgba: tuple[float, float, float, float], roughness: float = 0.5, metallic: float = 0.0, emission_rgba: tuple[float, float, float, float] | None = None, emission_strength: float = 0.0) -> bpy.types.Material:
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name=name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is not None:
+            bsdf.inputs["Base Color"].default_value = rgba
+            bsdf.inputs["Roughness"].default_value = roughness
+            bsdf.inputs["Metallic"].default_value = metallic
+            if emission_rgba is not None and "Emission" in bsdf.inputs:
+                bsdf.inputs["Emission"].default_value = emission_rgba
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = emission_strength
+    return mat
+
+
+def _translate_obj_verts(name: str, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> bool:
+    ob = bpy.data.objects.get(name)
+    if ob is None:
+        return False
+    if ob.type == "MESH" and ob.data is not None:
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()
+        for v in ob.data.vertices:
+            v.co.x += dx
+            v.co.y += dy
+            v.co.z += dz
+        ob.data.update()
+    else:
+        ob.location.x += dx
+        ob.location.y += dy
+        ob.location.z += dz
+    return True
+
+
+def _mk_west_box(
+    col: bpy.types.Collection,
+    name: str,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+    z0: float,
+    z1: float,
+    mat: bpy.types.Material,
+    uv_tile: float = 2.0,
+) -> bpy.types.Object:
+    import bmesh
+    from mathutils import Matrix
+
+    old = bpy.data.objects.get(name)
+    if old is not None:
+        for c in list(old.users_collection):
+            c.objects.unlink(old)
+        bpy.data.objects.remove(old, do_unlink=True)
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+    sx, sy, sz = max(1e-4, x1 - x0), max(1e-4, y1 - y0), max(1e-4, z1 - z0)
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv_l = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        for lp in f.loops:
+            co = lp.vert.co
+            if abs(n.z) > 0.5:
+                lp[uv_l].uv = (co.x / uv_tile, co.y / uv_tile)
+            elif abs(n.x) > abs(n.y):
+                lp[uv_l].uv = (co.y / uv_tile, co.z / uv_tile)
+            else:
+                lp[uv_l].uv = (co.x / uv_tile, co.z / uv_tile)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    col.objects.link(ob)
+    return ob
+
+
+def _build_red_railing_mesh(
+    obj: bpy.types.Object,
+    pts: list[tuple[float, float]],
+    mat_rojo: bpy.types.Material,
+    z_base: float = 5.35,
+    h: float = 0.90,
+    post_r: float = 0.018,
+    top_r: float = 0.020,
+    mid_r: float = 0.011,
+    post_step: float = 1.60,
+    skip_last_post: bool = False,
+) -> None:
+    import math
+    import bmesh
+    from mathutils import Matrix, Vector
+
+    def _add_tube(bm_obj: bmesh.types.BMesh, p0: Vector, p1: Vector, rad: float, segs: int = 8) -> None:
+        vec = p1 - p0
+        length = vec.length
+        if length < 1e-4:
+            return
+        mid = 0.5 * (p0 + p1)
+        rot = Vector((0.0, 0.0, 1.0)).rotation_difference(vec.normalized()).to_matrix().to_4x4()
+        xf = Matrix.Translation(mid) @ rot
+        bmesh.ops.create_cone(
+            bm_obj,
+            cap_ends=True,
+            cap_tris=False,
+            segments=segs,
+            radius1=rad,
+            radius2=rad,
+            depth=length,
+            matrix=xf,
+        )
+
+    bm = bmesh.new()
+    n_segs = len(pts) - 1
+    z_top = z_base + h
+    rail_zs = [
+        (z_top, top_r),
+        (z_base + 0.675, mid_r),
+        (z_base + 0.450, mid_r),
+        (z_base + 0.225, mid_r),
+    ]
+    for s_idx in range(n_segs):
+        x0, y0 = pts[s_idx]
+        x1, y1 = pts[s_idx + 1]
+        seg_len = math.hypot(x1 - x0, y1 - y0)
+        n_posts = max(1, math.ceil(seg_len / post_step))
+        for i in range(n_posts + 1):
+            if s_idx > 0 and i == 0:
+                continue
+            if skip_last_post and s_idx == n_segs - 1 and i == n_posts:
+                continue
+            t = i / n_posts
+            px = x0 + (x1 - x0) * t
+            py = y0 + (y1 - y0) * t
+            _add_tube(bm, Vector((px, py, z_base)), Vector((px, py, z_top)), post_r, segs=8)
+        for rz, rr in rail_zs:
+            _add_tube(bm, Vector((x0, y0, rz)), Vector((x1, y1, rz)), rr, segs=8)
+    for c_idx in range(1, n_segs):
+        cx, cy = pts[c_idx]
+        _add_tube(bm, Vector((cx, cy, z_top - top_r)), Vector((cx, cy, z_top + top_r)), top_r, segs=8)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv_l = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uv_l].uv = (lp.vert.co.x + lp.vert.co.y, lp.vert.co.z)
+    if obj.data.users > 1:
+        obj.data = obj.data.copy()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.materials.clear()
+    obj.data.materials.append(mat_rojo)
+    obj.data.update()
+
+
+def _rebuild_curvo_oeste_shell(mat_roof: bpy.types.Material, mat_stucco: bpy.types.Material) -> None:
+    import math
+    import bmesh
+
+    ob = bpy.data.objects.get("PA_Bloque_Curvo_Oeste")
+    if ob is None:
+        return
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+    poly_xy: list[tuple[float, float]] = [(-27.95, 8.80), (-27.95, 1.97)]
+    cx, cy, rad, n_arc = -26.50, 1.97, 1.45, 20
+    for i in range(1, n_arc + 1):
+        ang = math.pi + 0.5 * math.pi * (i / n_arc)
+        poly_xy.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    poly_xy.extend([
+        (-24.30, 0.52),
+        (-24.30, 1.35),
+        (-23.35, 1.35),
+        (-23.35, 4.57),
+        (-23.70, 4.57),
+        (-23.70, 8.80),
+    ])
+    z0, z1 = 4.45, 8.15
+    bm = bmesh.new()
+    bot_verts = [bm.verts.new((x, y, z0)) for (x, y) in poly_xy]
+    bot_face = bm.faces.new(bot_verts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[bot_face])
+    top_verts = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]
+    for v in top_verts:
+        v.co.z = z1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv_l = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        f.material_index = 1 if n.z > 0.7 else 0
+        for lp in f.loops:
+            co = lp.vert.co
+            if abs(n.z) > 0.5:
+                lp[uv_l].uv = (co.x / 2.0, co.y / 2.0)
+            else:
+                lp[uv_l].uv = ((co.x + co.y) / 2.0, co.z / 2.0)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.materials.clear()
+    ob.data.materials.append(mat_stucco)
+    ob.data.materials.append(mat_roof)
+    ob.data.update()
+
+
+def reconcile_west_railing_and_pa_zone(col_em: bpy.types.Collection, stats: dict[str, Any]) -> None:
+    """Ciclo 14: Unifica barandal frontal Oeste en Rojo Oxido y reconcilia zona Oeste de PA."""
+    import math
+    import bmesh
+    from mathutils import Euler, Matrix, Vector
+
+    mat_rojo = bpy.data.materials["Rojo_Oxido_Metal_2026"]
+    mat_roof = bpy.data.materials["Membrana_Azotea_Rojo_Terracota_PBR"]
+    mat_stucco = bpy.data.materials["Pared_Estuco_Azul_Aviacion"]
+    mat_piso = bpy.data.materials["Int_Terrazzo_PA_Crema"]
+    mat_techo = bpy.data.materials["Int_Techo_Blanco_Mate"]
+    mat_gris = bpy.data.materials["Int_Zocalo_Gris_Medio"]
+    mat_blanco = bpy.data.materials["Int_Pared_Blanca_Satin"]
+    mat_rod = bpy.data.materials["Int_Rodapie_Negro"]
+    mat_marco_osc = bpy.data.materials["Int_Metal_Oscuro"]
+    mat_inoX = bpy.data.materials["Int_Acero_Inox"]
+    mat_door_gris = _ensure_west_material("M1_Puerta_Ext_Gris", (0.31, 0.33, 0.36, 1.0), roughness=0.45, metallic=0.15)
+    mat_exit_green = _ensure_west_material(
+        "M1_Mat_Salida_Verde",
+        (0.05, 0.55, 0.18, 1.0),
+        roughness=0.25,
+        metallic=0.0,
+        emission_rgba=(0.08, 0.78, 0.25, 1.0),
+        emission_strength=1.8,
+    )
+
+    # 1A. Unify PB West front parapet railing in Rojo Oxido
+    guard_rail = bpy.data.objects.get("Guardia_Barandal_Azotea")
+    if guard_rail is not None:
+        _build_red_railing_mesh(
+            guard_rail,
+            [(-40.10, 9.75), (-40.10, 0.40), (-28.80, 0.40)],
+            mat_rojo,
+            skip_last_post=True,
+        )
+        guard_rail.hide_viewport = False
+        guard_rail.hide_render = False
+    terrace_rail = bpy.data.objects.get("PA_Oeste_Barandal_Terraza_Rojo")
+    if terrace_rail is not None:
+        _build_red_railing_mesh(
+            terrace_rail,
+            [(-28.80, 0.40), (-23.35, 0.40), (-23.35, 1.35)],
+            mat_rojo,
+            skip_last_post=False,
+        )
+        terrace_rail.hide_viewport = False
+        terrace_rail.hide_render = False
+
+    # 1B. Rebuild PA_Bloque_Curvo_Oeste, shift SE corner window, trim Murete_Divisor, hide Ventana_Jefatura_Fondo_1
+    _rebuild_curvo_oeste_shell(mat_roof, mat_stucco)
+    for cname in ("PA_Oeste_Esquina_Vent_Fondo", "PA_Oeste_Esquina_Vent_Reja_Marco", "PA_Oeste_Esquina_Vent_Reja_Vidrio"):
+        _translate_obj_verts(cname, dx=0.30, dy=-0.50, dz=0.0)
+    for mname, y_cut in (("Murete_Divisor_Gris_Oeste", 8.80), ("Murete_Divisor_Gris_Albardilla", 8.79)):
+        mob = bpy.data.objects.get(mname)
+        if mob is not None and mob.type == "MESH":
+            if mob.data.users > 1:
+                mob.data = mob.data.copy()
+            for v in mob.data.vertices:
+                if v.co.y < y_cut:
+                    v.co.y = y_cut
+            mob.data.update()
+    vf1 = bpy.data.objects.get("PA_Ventana_Jefatura_Fondo_1")
+    if vf1 is not None:
+        vf1.hide_viewport = True
+        vf1.hide_render = True
+
+    # 1C. Narrow & extend Int3B_Pasillo + shift Int3B_MuroS_* (+0.43 Y) + shift Puerta_Bano (+2.03 Y)
+    for pname in ("Int3B_Pasillo_Piso", "Int3B_Pasillo_Techo"):
+        pob = bpy.data.objects.get(pname)
+        if pob is not None and pob.type == "MESH":
+            if pob.data.users > 1:
+                pob.data = pob.data.copy()
+            for v in pob.data.vertices:
+                if v.co.x < -21.79:
+                    v.co.x = -27.80
+                if v.co.y < 2.26:
+                    v.co.y = 2.68
+            pob.data.update()
+
+    muros_s_names = [
+        "Int3B_MuroS_Gris",
+        "Int3B_MuroS_Blanco_Inf",
+        "Int3B_MuroS_Blanco_Sup",
+        "Int3B_MuroS_Rodapie",
+        "Int3B_MuroS_Pilar_1",
+        "Int3B_MuroS_Pilar_2",
+        "Int3B_MuroS_Pilar_3",
+        "Int3B_MuroS_Pilar_4",
+        "Int3B_MuroS_Pilar_Fin",
+        "Int3B_Puerta_Acceso_AB_Marco_L",
+        "Int3B_Puerta_Acceso_AB_Marco_R",
+        "Int3B_Puerta_Acceso_AB_Marco_T",
+        *(f"Int3B_MuroS_VanoFondo_{i}" for i in range(1, 5)),
+        *(f"Int3B_MuroS_VanoHead_{i}" for i in range(1, 5)),
+        *(f"Int3B_MuroS_VanoJ_L_{i}" for i in range(1, 5)),
+        *(f"Int3B_MuroS_VanoJ_R_{i}" for i in range(1, 5)),
+        *(f"Int3B_MuroS_VanoSill_{i}" for i in range(1, 5)),
+    ]
+    for sname in muros_s_names:
+        _translate_obj_verts(sname, dx=0.0, dy=0.43, dz=0.0)
+    for i in range(1, 5):
+        vf = bpy.data.objects.get(f"Int3B_MuroS_VanoFondo_{i}")
+        if vf is not None:
+            vf.hide_viewport = False
+            vf.hide_render = False
+        for wpfx in (
+            f"Int3B_MuroS_VanoFondo_{i}",
+            f"Int3B_MuroS_VanoHead_{i}",
+            f"Int3B_MuroS_VanoJ_L_{i}",
+            f"Int3B_MuroS_VanoJ_R_{i}",
+            f"Int3B_MuroS_VanoSill_{i}",
+            f"Int3B_MuroS_Pilar_{i}",
+        ):
+            _translate_obj_verts(wpfx, dx=0.0, dy=0.0, dz=0.58)
+    _translate_obj_verts("Int3B_MuroS_Pilar_Fin", dx=0.0, dy=0.0, dz=0.58)
+    win_inf = bpy.data.objects.get("Int3B_MuroS_Blanco_Inf")
+    if win_inf is not None and win_inf.type == "MESH":
+        for v in win_inf.data.vertices:
+            if v.co.z > 6.15:
+                v.co.z = 6.80
+        win_inf.data.update()
+    win_sup = bpy.data.objects.get("Int3B_MuroS_Blanco_Sup")
+    if win_sup is not None and win_sup.type == "MESH":
+        for v in win_sup.data.vertices:
+            if v.co.z < 7.20:
+                v.co.z = 7.56
+        win_sup.data.update()
+    for m_side in ("L", "R", "T"):
+        mob_ab = bpy.data.objects.get(f"Int3B_Puerta_Acceso_AB_Marco_{m_side}")
+        if mob_ab is not None and mob_ab.type == "MESH":
+            for v in mob_ab.data.vertices:
+                if v.co.y > 2.70:
+                    v.co.y = 2.702
+                elif v.co.y < 2.66:
+                    v.co.y = 2.600
+            mob_ab.data.update()
+
+    # Close PasAB throat (Y[2.16..2.60]), PA1/Int3B infill, and Int3A corner return
+    _mk_west_box(col_em, "M1_Int3B_AccesoAB_Throat_Piso", -13.45, -12.45, 2.25, 2.68, 4.380, 4.461, mat_piso)
+    _mk_west_box(col_em, "M1_Int3B_AccesoAB_Throat_L_Gris", -13.49, -13.41, 2.16, 2.60, 4.456, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_AccesoAB_Throat_L_Blanco", -13.49, -13.41, 2.16, 2.60, 6.050, 6.530, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_AccesoAB_Throat_R_Gris", -12.49, -12.41, 2.16, 2.60, 4.456, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_AccesoAB_Throat_R_Blanco", -12.49, -12.41, 2.16, 2.60, 6.050, 6.530, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_AccesoAB_Throat_Techo", -13.49, -12.41, 2.16, 2.60, 6.510, 6.585, mat_techo)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_Infill_PA1_O", -21.25, -13.49, 2.16, 2.46, 4.450, 7.600, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_Infill_PA1_E", -12.41, -6.00, 2.16, 2.46, 4.450, 7.600, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3A_Corner_Return_Gris", -6.06, -5.98, 2.16, 2.69, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3A_Corner_Return_Blanco", -6.06, -5.98, 2.16, 2.69, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3A_Corner_Return_Rodapie", -5.98, -5.96, 2.16, 2.69, 4.456, 4.536, mat_rod)
+
+    # Shift conduit & LED_01..05 (+0.215 Y -> 3.615) + extend conduit & clone LED_06, LED_07
+    c_ob = bpy.data.objects.get("Int3B_Conduit_Techo")
+    if c_ob is not None and c_ob.type == "MESH":
+        if c_ob.data.users > 1:
+            c_ob.data = c_ob.data.copy()
+        for v in c_ob.data.vertices:
+            v.co.y += 0.215
+            if v.co.x < -22.79:
+                v.co.x = -27.75
+        c_ob.data.update()
+    for idx in range(1, 6):
+        for suffix in ("Chasis", "Difusor", "Varillas", "Luz"):
+            _translate_obj_verts(f"Int3B_LED_{idx:02d}_{suffix}", dx=0.0, dy=0.215, dz=0.0)
+    for new_name, dx_shift in (("M1_Int3B_LED_06", -3.30), ("M1_Int3B_LED_07", -6.00)):
+        for suffix in ("Chasis", "Difusor", "Varillas", "Luz"):
+            src = bpy.data.objects.get(f"Int3B_LED_05_{suffix}")
+            if src is None:
+                continue
+            full_name = f"{new_name}_{suffix}"
+            old = bpy.data.objects.get(full_name)
+            if old is not None:
+                for c in list(old.users_collection):
+                    c.objects.unlink(old)
+                bpy.data.objects.remove(old, do_unlink=True)
+            dup = src.copy()
+            dup.name = full_name
+            if src.type == "MESH" and src.data is not None:
+                dup.data = src.data.copy()
+                for v in dup.data.vertices:
+                    v.co.x += dx_shift
+                dup.data.update()
+            else:
+                dup.location.x += dx_shift
+            col_em.objects.link(dup)
+
+    # Shift Puerta_Bano, Cartel, Celosia, Conduit_T (+2.03 Y -> Y~2.68)
+    bano_door_names = [
+        "Int3B_Puerta_Bano_Hoja",
+        "Int3B_Puerta_Bano_Manilla",
+        "Int3B_Puerta_Bano_Manilla_Placa",
+        "Int3B_Puerta_Bano_Marco_L",
+        "Int3B_Puerta_Bano_Marco_R",
+        "Int3B_Puerta_Bano_Marco_T",
+        "Int3B_Puerta_Bano_Rejilla_Baja",
+        "Int3B_Cartel_Bano",
+        "Int3B_Bano_Conduit_T",
+        "Int3B_Bano_Celosia_Derr_B",
+        "Int3B_Bano_Celosia_Derr_L",
+        "Int3B_Bano_Celosia_Derr_R",
+        "Int3B_Bano_Celosia_Derr_T",
+        "Int3B_Bano_Celosia_Marco",
+        *(f"Int3B_Bano_Celosia_Lama_{i}" for i in range(6)),
+    ]
+    for bname in bano_door_names:
+        _translate_obj_verts(bname, dx=0.0, dy=2.03, dz=0.0)
+
+    # Hide obsolete Int3B_Remate objects (keep Muro_E & Rodapie_E!) and reposition bounce light
+    for rname in (
+        "Int3B_Remate_Muro_O_Gris",
+        "Int3B_Remate_Muro_O_Blanco",
+        "Int3B_Remate_Muro_S_Gris",
+        "Int3B_Remate_Muro_S_Blanco",
+        "Int3B_Remate_Muro_ES_Gris",
+        "Int3B_Remate_Muro_ES_Blanco",
+        "Int3B_Remate_Piso",
+        "Int3B_Remate_Techo",
+        "Int3B_Remate_Rodapie_O",
+        "Int3B_Remate_Rodapie_S",
+        "Int3B_Remate_Rodapie_ES",
+        "Int3B_Remate_LED_Chasis",
+        "Int3B_Remate_LED_Difusor",
+        "Int3B_Remate_LED_Varillas",
+        "Int3B_Remate_LED_Luz",
+    ):
+        rob = bpy.data.objects.get(rname)
+        if rob is not None:
+            rob.hide_viewport = True
+            rob.hide_render = True
+    bounce = bpy.data.objects.get("Int3B_Remate_Sol_Bounce")
+    if bounce is not None:
+        bounce.location = Vector((-22.75, 4.55, 6.40))
+
+    # Build South & North liner walls for West extension of Pasillo Principal
+    _mk_west_box(col_em, "M1_Int3B_MuroS_BanoJoin_Gris", -22.10, -21.80, 2.60, 2.69, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_BanoJoin_Blanco", -22.10, -21.80, 2.60, 2.69, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_BanoJoin_Rodapie", -22.10, -21.80, 2.69, 2.71, 4.456, 4.536, mat_rod)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_BanoSill_Blanco", -23.05, -22.10, 2.60, 2.69, 6.500, 6.580, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_BanoTransom_Blanco", -23.12, -22.03, 2.60, 2.69, 7.150, 8.080, mat_blanco)
+
+    _mk_west_box(col_em, "M1_Int3B_MuroS_Mid_Gris", -24.55, -23.05, 2.60, 2.69, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_Mid_Blanco", -24.55, -23.05, 2.60, 2.69, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_Mid_Rodapie", -24.55, -23.05, 2.69, 2.71, 4.456, 4.536, mat_rod)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_JefHeader_Blanco", -25.40, -24.55, 2.60, 2.69, 6.550, 8.080, mat_blanco)
+
+    _mk_west_box(col_em, "M1_Int3B_MuroS_West_Gris", -27.82, -25.40, 2.60, 2.69, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_West_Blanco", -27.82, -25.40, 2.60, 2.69, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroS_West_Rodapie", -27.82, -25.40, 2.69, 2.71, 4.456, 4.536, mat_rod)
+
+    # Red fire box on South wall near SW corner
+    _mk_west_box(col_em, "M1_Int3B_Caja_Roja_Ext", -27.15, -26.60, 2.69, 2.78, 5.350, 6.050, mat_rojo)
+
+    # Curved SW corner fillet (tangential to X=-27.78 / Y=2.69 with r=0.22; baseboard r=0.20 at X=-27.76 / Y=2.71)
+    for cname_f, z_a, z_b, r_f, corner_pt, mat_f in (
+        ("M1_Int3B_Corner_Fillet_SW_Gris", 4.450, 6.050, 0.22, (-27.80, 2.68), mat_gris),
+        ("M1_Int3B_Corner_Fillet_SW_Blanco", 6.050, 8.080, 0.22, (-27.80, 2.68), mat_blanco),
+        ("M1_Int3B_Corner_Fillet_SW_Rodapie", 4.456, 4.536, 0.20, (-27.78, 2.69), mat_rod),
+    ):
+        old_f = bpy.data.objects.get(cname_f)
+        if old_f is not None:
+            for c in list(old_f.users_collection):
+                c.objects.unlink(old_f)
+            bpy.data.objects.remove(old_f, do_unlink=True)
+        me_f = bpy.data.meshes.new(cname_f)
+        bm_f = bmesh.new()
+        cx_f, cy_f = -27.56, 2.91
+        pts_f = [corner_pt]
+        for k in range(11):
+            ang = math.pi + 0.5 * math.pi * (k / 10.0)
+            pts_f.append((cx_f + r_f * math.cos(ang), cy_f + r_f * math.sin(ang)))
+        bf = bm_f.faces.new([bm_f.verts.new((px, py, z_a)) for (px, py) in pts_f])
+        ext_f = bmesh.ops.extrude_face_region(bm_f, geom=[bf])
+        for g in ext_f["geom"]:
+            if isinstance(g, bmesh.types.BMVert):
+                g.co.z = z_b
+        bmesh.ops.recalc_face_normals(bm_f, faces=bm_f.faces)
+        bm_f.to_mesh(me_f)
+        bm_f.free()
+        me_f.materials.append(mat_f)
+        ob_f = bpy.data.objects.new(cname_f, me_f)
+        col_em.objects.link(ob_f)
+
+    # North wall West of INT-4 opening (leaving X[-23.70, -21.80] open)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_East_Gris", -24.18, -23.70, 4.54, 4.64, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_East_Blanco", -24.18, -23.70, 4.54, 4.64, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_East_Rodapie", -24.18, -23.70, 4.52, 4.54, 4.456, 4.536, mat_rod)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_CoordHeader_Blanco", -25.08, -24.18, 4.54, 4.64, 6.550, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_West_Gris", -27.82, -25.08, 4.54, 4.64, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_West_Blanco", -27.82, -25.08, 4.54, 4.64, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroN_West_Rodapie", -27.82, -25.08, 4.52, 4.54, 4.456, 4.536, mat_rod)
+
+    # West end wall (X=-27.80) + Solid Grey Exterior Door cracked 12 deg outward + Exit sign
+    _mk_west_box(col_em, "M1_Int3B_MuroO_S_Gris", -27.85, -27.78, 2.68, 3.44, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroO_S_Blanco", -27.85, -27.78, 2.68, 3.44, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroO_S_Rodapie", -27.78, -27.76, 2.68, 3.44, 4.456, 4.536, mat_rod)
+    _mk_west_box(col_em, "M1_Int3B_MuroO_N_Gris", -27.85, -27.78, 4.42, 4.55, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int3B_MuroO_N_Blanco", -27.85, -27.78, 4.42, 4.55, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int3B_MuroO_N_Rodapie", -27.78, -27.76, 4.42, 4.55, 4.456, 4.536, mat_rod)
+    _mk_west_box(col_em, "M1_Int3B_MuroO_Dintel_Blanco", -27.85, -27.78, 3.44, 4.42, 6.550, 8.080, mat_blanco)
+
+    _mk_west_box(col_em, "M1_Int3B_Puerta_Ext_Gris_Marco_S", -27.96, -27.78, 3.40, 3.45, 4.456, 6.555, mat_marco_osc)
+    _mk_west_box(col_em, "M1_Int3B_Puerta_Ext_Gris_Marco_N", -27.96, -27.78, 4.40, 4.45, 4.456, 6.555, mat_marco_osc)
+    _mk_west_box(col_em, "M1_Int3B_Puerta_Ext_Gris_Marco_T", -27.96, -27.78, 3.45, 4.40, 6.505, 6.555, mat_marco_osc)
+
+    # Solid grey door leaf hinged at (-27.92, 3.46) rotated 12 deg outward (-X)
+    hinge = Vector((-27.92, 3.46, 0.0))
+    ang_rad = math.radians(12.0)
+    rot_m = Matrix.Translation(hinge) @ Matrix.Rotation(ang_rad, 4, "Z") @ Matrix.Translation(-hinge)
+    hoja = _mk_west_box(col_em, "M1_Int3B_Puerta_Ext_Gris_Hoja", -27.942, -27.898, 3.46, 4.39, 4.462, 6.500, mat_door_gris)
+    for v in hoja.data.vertices:
+        v.co = rot_m @ v.co
+    hoja.data.update()
+    man = _mk_west_box(col_em, "M1_Int3B_Puerta_Ext_Gris_Manilla", -27.985, -27.845, 4.21, 4.33, 5.44, 5.48, mat_inoX)
+    for v in man.data.vertices:
+        v.co = rot_m @ v.co
+    man.data.update()
+
+    # Exit sign above exterior grey door
+    _mk_west_box(col_em, "M1_Int3B_Exit_Sign_Caja", -27.79, -27.755, 3.70, 4.16, 6.64, 6.82, mat_marco_osc)
+    _mk_west_box(col_em, "M1_Int3B_Exit_Sign_Cara", -27.755, -27.745, 3.72, 4.14, 6.66, 6.80, mat_exit_green)
+
+    # 1E. Reconcile INT-4 vestibule (Y[4.55..8.80]) + colonnade (Y[8.80..14.18], Cols at Y=10.60, 12.40)
+    g_piso = bpy.data.objects.get("Int4_Galeria_Piso")
+    if g_piso is not None and g_piso.type == "MESH":
+        if g_piso.data.users > 1:
+            g_piso.data = g_piso.data.copy()
+        for v in g_piso.data.vertices:
+            if v.co.x < -23.71:
+                v.co.x = -23.70
+            if v.co.y < 6.21:
+                v.co.y = 4.55
+        g_piso.data.update()
+
+    for trim_name in ("Int4_Galeria_Techo", "PA_Galeria_Oeste_Cubierta", "PA_Galeria_Oeste_Piso"):
+        tob = bpy.data.objects.get(trim_name)
+        if tob is not None and tob.type == "MESH":
+            if tob.data.users > 1:
+                tob.data = tob.data.copy()
+            for v in tob.data.vertices:
+                if v.co.y < 8.80:
+                    v.co.y = 8.80
+                if trim_name == "PA_Galeria_Oeste_Piso" and v.co.x < -23.71:
+                    v.co.x = -23.70
+            tob.data.update()
+
+    _translate_obj_verts("PA_Galeria_Oeste_Col_01", dx=0.0, dy=2.20, dz=0.0)
+    _translate_obj_verts("PA_Galeria_Oeste_Col_02", dx=0.0, dy=0.80, dz=0.0)
+    for led_part in ("Chasis", "Difusor", "Varillas", "Luz"):
+        _translate_obj_verts(f"Int4_Galeria_LED_01_{led_part}", dx=0.0, dy=1.00, dz=0.0)
+        src_l = bpy.data.objects.get(f"Int4_Galeria_LED_01_{led_part}")
+        if src_l is not None:
+            v_name = f"M1_Int4_Vestibulo_LED_01_{led_part}"
+            old_v = bpy.data.objects.get(v_name)
+            if old_v is not None:
+                for c in list(old_v.users_collection):
+                    c.objects.unlink(old_v)
+                bpy.data.objects.remove(old_v, do_unlink=True)
+            dup_v = src_l.copy()
+            dup_v.name = v_name
+            if src_l.type == "MESH" and src_l.data is not None:
+                dup_v.data = src_l.data.copy()
+                for vv in dup_v.data.vertices:
+                    vv.co.y -= 2.95
+                    vv.co.z += 0.90
+                dup_v.data.update()
+            else:
+                dup_v.location.y -= 2.95
+                dup_v.location.z += 0.90
+            col_em.objects.link(dup_v)
+
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Muro_O_Gris", -23.70, -23.66, 4.54, 8.80, 4.450, 6.050, mat_gris)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Muro_O_Blanco", -23.70, -23.66, 4.54, 8.80, 6.050, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Muro_O_Rodapie", -23.659, -23.640, 4.54, 8.80, 4.456, 4.536, mat_rod)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Muro_E_Ext", -21.82, -21.65, 6.20, 8.80, 7.200, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Fascia_N_Int", -23.70, -21.65, 8.74, 8.800, 7.160, 8.080, mat_blanco)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Fascia_N", -23.70, -21.65, 8.800, 8.840, 7.225, 8.150, mat_stucco)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Techo", -23.70, -21.65, 4.55, 8.80, 8.060, 8.135, mat_techo)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Cubierta_N", -23.70, -21.65, 7.48, 8.84, 8.135, 8.250, mat_roof)
+    _mk_west_box(col_em, "M1_Int4_Vestibulo_Cubierta_O", -23.70, -23.34, 4.55, 7.50, 8.135, 8.250, mat_roof)
+
+    stats["west_pa_reconciled"] = True
+    print("[M1 WEST-PA] Barandales unificados Rojo Oxido, Curvo Oeste ampliado, Pasillo Oeste + Puerta Gris + INT-4 reconciliados.")
 
 
 # ---------------------------------------------------------------------------
@@ -1132,14 +2084,14 @@ PA_CAVITIES: dict[str, dict[str, Any]] = {
     "PA2": {
         "label": "Jefatura + Baño Uso Múltiple",
         "src": (-20.00, -14.45, -5.80, -3.15, 0.00, 3.20),
-        "dst": (-26.20, -23.36, 2.12, 6.08, 4.462, 7.412),
-        "clamp": (-26.30, -22.35, 2.04, 6.16, 4.430, 7.470),
+        "dst": (-26.40, -21.35, 0.56, 2.68, 4.462, 7.412),
+        "clamp": (-26.48, -21.25, 0.40, 3.15, 4.430, 7.470),
     },
     "PA3": {
         "label": "Coordinación + Zona Noroeste",
         "src": (-20.00, -15.50, 0.00, 13.00, 0.00, 3.20),
-        "dst": (-27.46, -22.92, 14.38, 23.34, 4.462, 7.462),
-        "clamp": (-27.66, -22.84, 14.30, 23.42, 4.430, 7.520),
+        "dst": (-27.80, -23.72, 4.65, 19.38, 4.462, 8.020),
+        "clamp": (-27.96, -23.68, 4.15, 19.45, 4.430, 8.100),
     },
     "PA4": {
         "label": "Aula Charlie",
@@ -2081,6 +3033,148 @@ def run_hard_assertions(stats: dict[str, Any]) -> None:
     }
 
 
+def reconcile_curved_tower_and_entrecalles(stats: dict[str, Any]) -> None:
+    """Pinta de azul exterior los derrames/pretil curvo de la torre y alinea entrecalles superiores."""
+    cx, cy, r_ext = -3.09, -1.80, 3.09
+    r_split = r_ext - 0.265  # 2.825 m: mitad del marco negro de ventanas curvas (2.78..2.87 m)
+    r_edge_thr = r_ext - 0.17
+
+    curved_targets = [
+        "Torre_Tambor_Superior_Curvo",
+        "Torre_Anillo_Base_Curvo",
+        "Torre_Anillo_N1_Curvo",
+        "Torre_Anillo_N2_Curvo",
+    ] + [
+        f"Torre_Pilastra_{idx:02d}_{lvl}"
+        for idx in range(1, 6)
+        for lvl in ("N1", "N2_Inf", "N2_Sup", "N3")
+    ]
+
+    shells_updated = 0
+    faces_recolored = 0
+    for name in curved_targets:
+        obj = bpy.data.objects.get(name)
+        if obj is None or obj.type != "MESH" or obj.data is None:
+            continue
+        ensure_unique_mesh(obj)
+        blue_idx = next(
+            (i for i, m in enumerate(obj.data.materials) if m is not None and m.name == "Pared_Estuco_Azul_Aviacion"),
+            None,
+        )
+        if blue_idx is None:
+            continue
+
+        mw = obj.matrix_world.copy()
+        mw3 = mw.to_3x3()
+        inv_mw = mw.inverted()
+
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        radial_edges = []
+        for e in bm.edges:
+            v0, v1 = e.verts[0], e.verts[1]
+            p0 = mw @ v0.co
+            p1 = mw @ v1.co
+            r0 = math.hypot(p0.x - cx, p0.y - cy)
+            r1 = math.hypot(p1.x - cx, p1.y - cy)
+            if (r0 < r_edge_thr < r1) or (r1 < r_edge_thr < r0):
+                radial_edges.append(e)
+
+        if radial_edges:
+            res = bmesh.ops.subdivide_edges(bm, edges=radial_edges, cuts=1, use_grid_fill=False)
+            for geom in res.get("geom_inner", []):
+                if isinstance(geom, bmesh.types.BMVert):
+                    wp = mw @ geom.co
+                    dx, dy = wp.x - cx, wp.y - cy
+                    cur_r = math.hypot(dx, dy)
+                    if cur_r > 1e-5:
+                        wp.x = cx + (dx / cur_r) * r_split
+                        wp.y = cy + (dy / cur_r) * r_split
+                        geom.co = inv_mw @ wp
+
+        bm.normal_update()
+        for f in bm.faces:
+            wc = mw @ f.calc_center_median()
+            wn = (mw3 @ f.normal).normalized()
+            rc = math.hypot(wc.x - cx, wc.y - cy)
+            dot_in = wn.x * (wc.x - cx) + wn.y * (wc.y - cy)
+            is_in = rc > 0.1 and (dot_in / rc) < -0.75
+
+            if name == "Torre_Tambor_Superior_Curvo" and wn.z > 0.7 and wc.z > 9.15:
+                if f.material_index != blue_idx:
+                    f.material_index = blue_idx
+                    faces_recolored += 1
+            elif not is_in and rc > r_split:
+                if f.material_index != blue_idx:
+                    f.material_index = blue_idx
+                    faces_recolored += 1
+
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+        shells_updated += 1
+
+    shift_specs = (
+        ("Torre_Entrecalle_7.05", +0.30, (7.336, 7.364)),
+        ("Torre_Entrecalle_FlancoDer_7.05", +0.30, None),
+        ("PA_Espina_Este_Entrecalle_7.05", +0.30, None),
+        ("PA_Charlie_Entrecalle_7.05", +0.30, None),
+        ("PA_Charlie_Entrecalle_E_7.05", +0.30, None),
+        ("Torre_Entrecalle_8.05", +0.20, (8.236, 8.264)),
+        ("Torre_Entrecalle_FlancoDer_8.05", +0.20, None),
+        ("PA_Espina_Este_Entrecalle_8.05", +0.20, None),
+        ("PA_Charlie_Entrecalle_8.05", +0.20, None),
+        ("PA_Charlie_Entrecalle_E_8.05", +0.20, None),
+    )
+    entrecalles_shifted = 0
+    for ename, dz, bridge_z in shift_specs:
+        ob = bpy.data.objects.get(ename)
+        if ob is None or ob.type != "MESH" or ob.data is None:
+            continue
+        ensure_unique_mesh(ob)
+        mw = ob.matrix_world.copy()
+        inv_mw = mw.inverted()
+        for v in ob.data.vertices:
+            wp = mw @ v.co
+            wp.z += dz
+            v.co = inv_mw @ wp
+        if bridge_z is not None:
+            bm_e = bmesh.new()
+            bm_e.from_mesh(ob.data)
+            b_verts = [
+                bm_e.verts.new(inv_mw @ Vector((vx, vy, vz)))
+                for vx in (-6.186, -6.178)
+                for vy in (-1.802, -1.698)
+                for vz in bridge_z
+            ]
+            # vértices: 0:(0,0,0) 1:(0,0,1) 2:(0,1,0) 3:(0,1,1) 4:(1,0,0) 5:(1,0,1) 6:(1,1,0) 7:(1,1,1)
+            for face_ids in (
+                (0, 2, 3, 1),  # -X
+                (4, 5, 7, 6),  # +X
+                (0, 1, 5, 4),  # -Y
+                (2, 6, 7, 3),  # +Y
+                (0, 4, 6, 2),  # -Z
+                (1, 3, 7, 5),  # +Z
+            ):
+                nf = bm_e.faces.new(tuple(b_verts[i] for i in face_ids))
+                nf.material_index = 0
+            bm_e.normal_update()
+            bm_e.to_mesh(ob.data)
+            bm_e.free()
+        ob.data.update()
+        entrecalles_shifted += 1
+
+    stats["curved_tower_reconcile"] = {
+        "curved_shells_updated": shells_updated,
+        "faces_recolored_blue": faces_recolored,
+        "entrecalles_shifted": entrecalles_shifted,
+    }
+    print(
+        f"[M1] Torre curva reconciliada: {shells_updated} cascarones ({faces_recolored} caras -> Azul), "
+        f"{entrecalles_shifted} entrecalles alineadas (7.35 / 8.25 m)."
+    )
+
+
 def main() -> int:
     ver = check_blender_36()
     print(f"[M1] Blender verificado: {ver}")
@@ -2112,22 +3206,12 @@ def main() -> int:
         "Tmp_Respaldo_Airside",
         "PA_Central_Trasero",
         *(f"PA_Central_Vent_Fondo_{i}" for i in range(1, 6)),
-        *(f"Int3B_MuroS_VanoFondo_{i}" for i in range(1, 5)),
         "Int3B_Puerta_Acceso_AB_Hoja",
         "Int3B_Puerta_Acceso_AB_Manilla",
         "Int3B_Puerta_Acceso_AB_Manilla_Placa",
         "Int3A_Puerta_Sec_Derecha_Hoja",
         "Int3A_Puerta_Sec_Derecha_Manilla",
         "Int3A_Puerta_Sec_Derecha_Manilla_Placa",
-        "Int4_GNB_Puerta_Fondo_Hoja_L",
-        "Int4_GNB_Puerta_Fondo_Hoja_R",
-        "Int4_GNB_Puerta_Fondo_Marco_L",
-        "Int4_GNB_Puerta_Fondo_Marco_R",
-        "Int4_GNB_Puerta_Fondo_Marco_T",
-        "Int4_GNB_Puerta_Fondo_PanelSup_L",
-        "Int4_GNB_Puerta_Fondo_PanelSup_R",
-        "Int4_GNB_Puerta_Fondo_Tirador_1",
-        "Int4_GNB_Puerta_Fondo_Tirador_2",
     ):
         o = bpy.data.objects.get(name)
         if o is not None:
@@ -2135,20 +3219,14 @@ def main() -> int:
             o.hide_render = True
             hidden_respaldos.append(name)
 
-    # Clamp Int3B_MuroS_Vano* trims to Y >= 2.13 (Y >= 2.165 so zero protrusion inside Alfa/PasAB/Bravo)
-    clamped_vanos = []
-    for vprefix in ("Int3B_MuroS_VanoJ_L_", "Int3B_MuroS_VanoJ_R_", "Int3B_MuroS_VanoSill_", "Int3B_MuroS_VanoHead_"):
-        for idx_v in range(1, 5):
-            vo = bpy.data.objects.get(f"{vprefix}{idx_v}")
-            if vo is not None and vo.type == "MESH":
-                if transform_mesh_vertices_world(vo, lambda x, y, z: (x, max(y, 2.165), z)):
-                    clamped_vanos.append(vo.name)
-
     stats["respaldo_cleanup"] = {
         "removed_tmp_twr": sorted(removed_twr),
         "hidden_backdrops": hidden_respaldos,
-        "clamped_int3b_vanos": clamped_vanos,
+        "clamped_int3b_vanos": [],
     }
+
+    # Step 2b: Ciclo 14 West railing unification & PA West reconciliation before cavity carving
+    reconcile_west_railing_and_pa_zone(col_em, stats)
 
     # Step 3: Carve cavities into Fachada 360 exterior/corridor shells
     carve_plan = [
@@ -2176,8 +3254,6 @@ def main() -> int:
             "PA_Bloque_GNB_Norte",
             [
                 (-27.54, -23.72, 14.32, 19.42, 4.44, 7.38),
-                (-27.50, -22.84, 19.46, 23.41, 4.44, 7.52),
-                (-27.648, -27.49, 20.42, 23.18, 5.68, 6.64),
             ],
         ),
         (
@@ -2194,8 +3270,7 @@ def main() -> int:
                 (-23.73, -23.63, 17.145, 18.005, 4.46, 6.455),
             ],
         ),
-        ("Int4_GNB_Muro_N_Gris", [(-23.78, -22.96, 19.37, 19.47, 4.45, 6.56)]),
-        ("Int4_GNB_Muro_N_Blanco", [(-23.78, -22.96, 19.37, 19.47, 4.45, 6.56)]),
+        # Int4_GNB_Muro_N_Gris / Blanco kept intact behind visible Int4_GNB_Puerta_Fondo doors
         (
             "PA_Airside_Aula_Eco",
             [
@@ -2216,34 +3291,9 @@ def main() -> int:
             ],
         ),
         ("Int7_PasilloP2_MuroO", [(-3.66, -3.58, 26.08, 26.89, 8.06, 10.05)]),
-        (
-            "Int3B_Remate_Muro_O_Gris",
-            [
-                (-23.31, -23.21, 2.28, 3.08, 4.45, 6.52),
-                (-23.31, -23.21, 4.20, 5.05, 4.45, 6.52),
-            ],
-        ),
-        (
-            "Int3B_Remate_Muro_O_Blanco",
-            [
-                (-23.31, -23.21, 2.28, 3.08, 4.45, 6.52),
-                (-23.31, -23.21, 2.28, 3.08, 6.68, 7.12),
-                (-23.31, -23.21, 4.20, 5.05, 4.45, 6.52),
-            ],
-        ),
-        (
-            "Int3B_Remate_Rodapie_O",
-            [
-                (-23.23, -23.19, 2.28, 3.08, 4.45, 4.55),
-                (-23.23, -23.19, 4.20, 5.05, 4.45, 4.55),
-            ],
-        ),
-        ("Int3B_MuroS_Gris", [(-13.43, -12.47, 2.15, 2.29, 4.46, 6.53)]),
-        ("Int3B_MuroS_Blanco_Inf", [(-13.43, -12.47, 2.15, 2.29, 4.46, 6.53)]),
-        ("Int3B_MuroS_Pilar_3", [(-13.43, -12.47, 2.15, 2.29, 6.20, 6.53)]),
-        ("Int3B_MuroS_VanoJ_L_2", [(-13.43, -12.47, 2.15, 2.29, 6.20, 6.53)]),
-        ("Int3B_MuroS_VanoSill_2", [(-13.43, -12.47, 2.15, 2.29, 6.18, 6.53)]),
-        ("Int3B_MuroS_Rodapie", [(-13.43, -12.47, 2.15, 2.29, 4.45, 4.56)]),
+        ("Int3B_MuroS_Gris", [(-13.43, -12.47, 2.58, 2.74, 4.46, 6.53)]),
+        ("Int3B_MuroS_Blanco_Inf", [(-13.43, -12.47, 2.58, 2.74, 4.46, 6.53)]),
+        ("Int3B_MuroS_Rodapie", [(-13.43, -12.47, 2.58, 2.74, 4.45, 4.56)]),
         ("Int5A_P12_MuroN_Fondo", [(-5.73, -4.23, 26.36, 26.46, 4.61, 6.68)]),
     ]
     for obj_name, cuts in carve_plan:
@@ -2255,6 +3305,17 @@ def main() -> int:
 
     curvo_bb = carve_curved_pa2_block(col_em)
     stats["carved"]["PA_Bloque_Curvo_Oeste"] = {"method": "BOOLEAN_EXACT", "final_bbox": [round(v, 3) for v in curvo_bb]}
+
+    retran_oeste_bb = carve_bool_exact(
+        bpy.data.objects["PA_Bloque_Retranqueado_Oeste"],
+        [
+            (-22.54, -21.56, 0.30, 0.60, 6.50, 6.98),
+            (-23.40, -21.75, 6.15, 7.55, 7.15, 8.13),
+        ],
+        col_em,
+        "PA2_RetranOeste",
+    )
+    stats["carved"]["PA_Bloque_Retranqueado_Oeste"] = {"method": "BOOLEAN_EXACT", "final_bbox": [round(v, 3) for v in retran_oeste_bb]}
 
     pb_losa_bb = carve_bool_exact(
         bpy.data.objects["PB_Losa_Cubierta_Principal"],
@@ -2286,10 +3347,13 @@ def main() -> int:
         fascia.data.update()
         stats["carved"]["Int2_Fascia_Llegada_Bot"] = {"adjusted_bbox": [round(v, 3) for v in (mesh_world_vert_bbox(fascia) or [])]}
 
+    reconcile_curved_tower_and_entrecalles(stats)
+
     # Steps 4, 5, 6, 7
     assemble_pb_ala_este(col_pb, stats)
     assemble_planta_alta(col_pa, stats)
     complete_piso2(col_p2, stats)
+    _fix_exterior_coplanar_and_curvo_materials(stats)
     build_thresholds_and_cameras(col_em, stats)
 
     # Set default active camera to Hero/QA_01 and native 1080p Filmic for Colab A100
@@ -2302,6 +3366,15 @@ def main() -> int:
 
     optimize_scene_memory_lossless(stats)
     stats["deduplication"] = deduplicate_identical_packed_images()
+    bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+
+    m1_dir = str(Path(__file__).resolve().parent)
+    if m1_dir not in sys.path:
+        sys.path.insert(0, m1_dir)
+    from optimize_textures_2k import optimize_textures_2k  # noqa: E402
+
+    optimize_textures_2k(stats)
+    stats["deduplication_post_2k"] = deduplicate_identical_packed_images()
     bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
     # Step 8: Hard assertions & save

@@ -37,6 +37,7 @@ ROOM = "eco"
 
 Z_FLOOR = 4.620
 Z_CEIL = 7.080
+X_DIV = -13.22
 WALL_T = 0.08
 DIV_WALL_T = 0.10
 BB_H = 0.10
@@ -202,12 +203,12 @@ def _add_north_equipment(
     mat_yellow = lib.mats["cabinet_yellow"]
     mat_crema = lib.mats["tabique_crema"]
 
-    # 1. Tablero eléctrico negro real (bk_electrical_panel) superior NW (X[-11.20, -10.65], Y[30.34, 30.418], Z[6.46, 6.80])
+    # 1. Tablero eléctrico negro real (bk_electrical_panel) superior NW (X[-12.95, -12.38], Y[30.34, 30.418], Z[6.46, 6.80])
     caja_eco = place_real_asset_mesh(
         col,
         "Eco_CajaElectrica_N",
         "bk_electrical_panel",
-        (-11.20, -10.65, 30.34, 30.418, 6.46, 6.80),
+        (-12.95, -12.38, 30.34, 30.418, 6.46, 6.80),
         rot_euler=(0.0, 0.0, 0.0),
         wing=WING,
         room=ROOM,
@@ -230,7 +231,7 @@ def _add_north_equipment(
         "Eco_PA6_SplitAC_N",
         lib,
         "PA_Tpl_Split_AC",
-        pos=(-9.85, 30.415, 6.60),
+        pos=(-10.50, 30.415, 6.60),
         rot_z=math.pi,
         wing=WING,
         room=ROOM,
@@ -243,7 +244,7 @@ def _add_north_equipment(
         add_box(
             col,
             "Eco_PA6_Termostato_N",
-            (-10.42, -10.30, 30.39, 30.418, 6.30, 6.42),
+            (-11.08, -10.96, 30.39, 30.418, 6.30, 6.42),
             lib.mats["pvc_white"],
             WING,
             ROOM,
@@ -258,7 +259,7 @@ def _add_north_equipment(
         lib,
         "Eco_PA6_Banner_IUAC",
         "Eco_Banner_IUAC",
-        target_center_xy=(-9.90, 30.408),
+        target_center_xy=(-10.55, 30.408),
         target_z0=5.82,
         wall_face_coord=30.42,
         wall_axis="Y",
@@ -356,14 +357,14 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         )
     )
     light_positions = [
-        ("Panel_L_PA6_Eco_P1", (-9.90, 27.00, Z_CEIL)),
-        ("Panel_L_PA6_Eco_P2", (-9.90, 29.20, Z_CEIL)),
-        ("Panel_L_PA6_Eco_P3", (-7.75, 27.00, Z_CEIL)),
-        ("Panel_L_PA6_Eco_P4", (-7.75, 29.20, Z_CEIL)),
-        ("Panel_L_PA6_Eco_A1", (-17.60, 27.00, Z_CEIL)),
-        ("Panel_L_PA6_Eco_A2", (-17.60, 29.20, Z_CEIL)),
-        ("Panel_L_PA6_Eco_A3", (-13.60, 27.00, Z_CEIL)),
-        ("Panel_L_PA6_Eco_A4", (-13.60, 29.20, Z_CEIL)),
+        ("Panel_L_PA6_Eco_P1", (-11.45, 27.00, Z_CEIL)),
+        ("Panel_L_PA6_Eco_P2", (-11.45, 29.20, Z_CEIL)),
+        ("Panel_L_PA6_Eco_P3", (-8.10, 27.00, Z_CEIL)),
+        ("Panel_L_PA6_Eco_P4", (-8.10, 29.20, Z_CEIL)),
+        ("Panel_L_PA6_Eco_A1", (-18.30, 27.00, Z_CEIL)),
+        ("Panel_L_PA6_Eco_A2", (-18.30, 29.20, Z_CEIL)),
+        ("Panel_L_PA6_Eco_A3", (-14.95, 27.00, Z_CEIL)),
+        ("Panel_L_PA6_Eco_A4", (-14.95, 29.20, Z_CEIL)),
     ]
     for lname, lpos in light_positions:
         created.extend(add_ceiling_light(col_pa, lname, lpos, "round_surface", 0.30, 0.30, 75.0, lib, WING, ROOM))
@@ -442,33 +443,49 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
             col_pa,
             "Eco_MuroDiv",
             "X",
-            -11.33,
+            X_DIV,
             DIV_WALL_T,
             25.74,
             30.46,
             Z_FLOOR,
             Z_CEIL,
             [{"s0": 25.92, "s1": 26.82, "z0": Z_FLOOR, "z1": 6.68, "tag": "DoorDiv", "skip_baseboard": True}],
-            mat_wall,
+            lib.mats["tabique_madera"],
             WING,
             ROOM,
+            role="partition",
+            wall_uv_tile=1.15,
         )
     )
 
-    # Rodapiés negros exactos en caras interiores sin invadir vanos ni muros perpendiculares
+    # Carpintería de nogal oscuro en ambas caras del tabique de madera (zócalo, corona y listones)
+    mat_div_trim = lib.mats["door_nogal"]
+    x_e0, x_e1 = X_DIV + 0.050, X_DIV + 0.062
+    x_w0, x_w1 = X_DIV - 0.062, X_DIV - 0.050
+    trim_specs = [
+        ("Eco_PA6_DivMad_ZocaloE", (x_e0, x_e1, 26.84, 30.405, Z_FLOOR, Z_FLOOR + 0.09)),
+        ("Eco_PA6_DivMad_ZocaloE_S", (x_e0, x_e1, 25.795, 25.90, Z_FLOOR, Z_FLOOR + 0.09)),
+        ("Eco_PA6_DivMad_CoronaE", (x_e0, x_e1, 25.795, 30.405, Z_CEIL - 0.06, Z_CEIL)),
+        ("Eco_PA6_DivMad_ZocaloW", (x_w0, x_w1, 26.84, 30.405, Z_FLOOR, Z_FLOOR + 0.09)),
+        ("Eco_PA6_DivMad_ZocaloW_S", (x_w0, x_w1, 25.795, 25.90, Z_FLOOR, Z_FLOOR + 0.09)),
+        ("Eco_PA6_DivMad_CoronaW", (x_w0, x_w1, 25.795, 30.405, Z_CEIL - 0.06, Z_CEIL)),
+    ]
+    for bi_m, by_m in enumerate((27.72, 28.62, 29.52), start=1):
+        trim_specs.append((f"Eco_PA6_DivMad_ListonE_{bi_m}", (x_e0, x_e1, by_m - 0.018, by_m + 0.018, Z_FLOOR + 0.092, Z_CEIL - 0.062)))
+        trim_specs.append((f"Eco_PA6_DivMad_ListonW_{bi_m}", (x_w0, x_w1, by_m - 0.018, by_m + 0.018, Z_FLOOR + 0.092, Z_CEIL - 0.062)))
+    for tname, tbnds in trim_specs:
+        created.append(add_box(col_pa, tname, tbnds, mat_div_trim, WING, ROOM, role="partition"))
+
+    # Rodapiés negros exactos en caras interiores perimetrales sin invadir vanos ni tabique de madera
     bb_z1 = Z_FLOOR + BB_H
     baseboards = [
-        ("Eco_Rod_P_S", (-11.28, -6.38, 25.78, 25.78 + BB_T, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_P_N", (-11.28, -6.38, 30.42 - BB_T, 30.42, Z_FLOOR, bb_z1)),
+        ("Eco_Rod_P_S", (-13.17, -6.38, 25.78, 25.78 + BB_T, Z_FLOOR, bb_z1)),
+        ("Eco_Rod_P_N", (-13.17, -6.38, 30.42 - BB_T, 30.42, Z_FLOOR, bb_z1)),
         ("Eco_Rod_P_E_S", (-6.38 - BB_T, -6.38, 25.78, 28.60, Z_FLOOR, bb_z1)),
         ("Eco_Rod_P_E_N", (-6.38 - BB_T, -6.38, 29.80, 30.42, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_Div_E_S", (-11.28, -11.28 + BB_T, 25.78, 25.92, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_Div_E_N", (-11.28, -11.28 + BB_T, 26.82, 30.42, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_A_S", (-19.98, -11.38, 25.78, 25.78 + BB_T, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_A_N", (-19.98, -11.38, 30.42 - BB_T, 30.42, Z_FLOOR, bb_z1)),
+        ("Eco_Rod_A_S", (-19.98, -13.27, 25.78, 25.78 + BB_T, Z_FLOOR, bb_z1)),
+        ("Eco_Rod_A_N", (-19.98, -13.27, 30.42 - BB_T, 30.42, Z_FLOOR, bb_z1)),
         ("Eco_Rod_A_O", (-19.98, -19.98 + BB_T, 25.78, 30.42, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_Div_O_S", (-11.38 - BB_T, -11.38, 25.78, 25.92, Z_FLOOR, bb_z1)),
-        ("Eco_Rod_Div_O_N", (-11.38 - BB_T, -11.38, 26.82, 30.42, Z_FLOOR, bb_z1)),
     ]
     for bname, bbnds in baseboards:
         created.append(add_box(col_pa, bname, bbnds, mat_bb, WING, ROOM, "baseboard"))
@@ -481,12 +498,12 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
             col_pa,
             "Eco_Puerta_Div",
             axis="X",
-            fixed_coord=-11.33,
+            fixed_coord=X_DIV,
             hinge_pos=25.92,
             width=0.90,
             z0=Z_FLOOR,
             z1=6.68,
-            open_deg=22.0,
+            open_deg=26.0,
             swing_sign=1,
             dir_sign=1,
             mat_leaf=lib.mats["door_nogal"],
@@ -505,9 +522,9 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         lib,
         "Eco_PA6_Mapa_Div1",
         "Eco_Mapa_Div1",
-        target_center_xy=(-11.266, 27.85),
+        target_center_xy=(-13.156, 27.27),
         target_z0=5.86,
-        wall_face_coord=-11.28,
+        wall_face_coord=X_DIV + 0.050,
         wall_axis="X",
         face_dir=1,
         created=created,
@@ -517,9 +534,9 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         lib,
         "Eco_PA6_LaminaAmarilla_Div2",
         "Eco_LaminaAmarilla_Div2",
-        target_center_xy=(-11.266, 28.975),
+        target_center_xy=(-13.156, 28.17),
         target_z0=5.71,
-        wall_face_coord=-11.28,
+        wall_face_coord=X_DIV + 0.050,
         wall_axis="X",
         face_dir=1,
         created=created,
@@ -529,9 +546,9 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         lib,
         "Eco_PA6_Mapa_Div3",
         "Eco_Mapa_Div1",
-        target_center_xy=(-11.266, 29.88),
+        target_center_xy=(-13.156, 29.07),
         target_z0=5.86,
-        wall_face_coord=-11.28,
+        wall_face_coord=X_DIV + 0.050,
         wall_axis="X",
         face_dir=1,
         created=created,
@@ -541,7 +558,7 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         add_whiteboard(
             col_pa,
             "Eco_Pizarra_Principal",
-            pos=(-8.85, 25.785, 6.16),
+            pos=(-9.95, 25.785, 6.16),
             normal_axis="+Y",
             w=2.20,
             h=1.10,
@@ -643,14 +660,14 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
     if carpeta_eco is not None:
         created.append(carpeta_eco)
 
-    # 9 pupitres en Eco Principal (3 cols × 3 filas mirando -Y hacia pizarra Sur, 1 blanco atrás-centro)
-    cols_p = [-10.35, -9.40, -8.45]
-    rows_p = [26.95, 27.92, 28.89]
+    # 12 pupitres en Eco Principal (4 cols × 3 filas mirando -Y hacia pizarra Sur, 1 blanco atrás-centro)
+    cols_p = [-11.95, -10.95, -9.95, -8.95]
+    rows_p = [27.10, 28.05, 29.00]
     idx_p = 0
     for ci, px in enumerate(cols_p):
         for ri, py in enumerate(rows_p):
             idx_p += 1
-            tpl_p = "PA_Tpl_Pupitre_white" if (ci == 1 and ri == 2) else "PA_Tpl_Pupitre_wood"
+            tpl_p = "PA_Tpl_Pupitre_white" if (ci == 2 and ri == 2) else "PA_Tpl_Pupitre_wood"
             ob_p = spawn_tpl(
                 col_pa,
                 f"Eco_Pupitre_P_{idx_p:02d}",
@@ -667,12 +684,12 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
             if ob_p is not None:
                 created.append(ob_p)
 
-    # 6. Eco Anexo (Oeste): pizarra Sur, mapa Oeste, Split A/C Norte y 12 pupitres
+    # 6. Eco Anexo (Oeste): pizarra Sur, mapa Oeste, Split A/C Norte y 9 pupitres
     created.extend(
         add_whiteboard(
             col_pa,
             "Eco_Pizarra_Anexo",
-            pos=(-15.70, 25.785, 6.16),
+            pos=(-16.60, 25.785, 6.16),
             normal_axis="+Y",
             w=1.80,
             h=1.06,
@@ -701,7 +718,7 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         "Eco_PA6_SplitAC_Anexo",
         lib,
         "PA_Tpl_Split_AC",
-        pos=(-15.70, 30.415, 6.78),
+        pos=(-16.60, 30.415, 6.78),
         rot_z=math.pi,
         wing=WING,
         room=ROOM,
@@ -711,7 +728,7 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
     if ac_a is not None:
         created.append(ac_a)
 
-    cols_a = [-18.40, -16.60, -14.80, -13.00]
+    cols_a = [-18.55, -16.85, -15.15]
     rows_a = [27.10, 28.15, 29.20]
     idx_a = 0
     for px in cols_a:
@@ -739,12 +756,12 @@ def build_eco(col_pa: bpy.types.Collection, lib: PAAssetLibrary, stats: dict[str
         "objects_created": len(created),
         "subspaces": {
             "eco_principal": {
-                "clear_bounds": [-11.28, -6.38, 25.78, 30.42, Z_FLOOR, Z_CEIL],
+                "clear_bounds": [-13.17, -6.38, 25.78, 30.42, Z_FLOOR, Z_CEIL],
                 "desks": idx_p,
                 "whiteboard": "Eco_Pizarra_Principal",
             },
             "eco_anexo": {
-                "clear_bounds": [-19.98, -11.38, 25.78, 30.42, Z_FLOOR, Z_CEIL],
+                "clear_bounds": [-19.98, -13.27, 25.78, 30.42, Z_FLOOR, Z_CEIL],
                 "desks": idx_a,
                 "whiteboard": "Eco_Pizarra_Anexo",
             },

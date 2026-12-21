@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,7 @@ from enriquecer_realismo_int_b import enrich_int_b_realism
 
 M4_BLEND = PROJECT_ROOT / "escenas" / "trabajo" / "M4_ecosistema_svbc" / "escena_aeropuerto_svbc_m4.blend"
 M3_BLEND = PROJECT_ROOT / "escenas" / "trabajo" / "M3_macro_zona_deportiva" / "escena_macro_zona_deportiva_m3.blend"
+INTB_VIALIDAD_BASE_BLEND = PROJECT_ROOT / "escenas" / "assets" / "models" / "int_b_m3_m4" / "int_b_vialidad_y_contexto_base.blend"
 M3_JSON_REPO = PROJECT_ROOT / "04_Trabajo en equipo" / "M3_Macro_Zona_Deportiva_Comedor" / "analisis_espacial_m3.json"
 M3_JSON_TMP = Path("/tmp/analisis_espacial_m3.json")
 CAL_JSON = PROJECT_ROOT / "04_Trabajo en equipo" / "00_Integracion_Final" / "calibracion_satelital_int_b.json"
@@ -544,6 +546,126 @@ def main() -> None:
                 excluded_removed.append(o.name)
                 _remove_obj(o)
 
+    # Detectar si M3 es la versión limpia (m3_iter_23+): reemplaza vías 2D planas con el paquete base 3D de INT_B
+    vial_base_info: dict[str, Any] = {"vial_base_appended": False}
+    m3_vial_col = bpy.data.collections.get("M3_Macro_Terreno_y_Vialidad")
+    m3_da4 = bpy.data.objects.get("M3_Av_Norte_DA_4_1")
+    m3_calz = bpy.data.objects.get("M3_Av_Aeropuerto_Calzada_Norte")
+    m3_uses_flat_road = bool(
+        m3_calz is not None
+        and m3_calz.type == "MESH"
+        and m3_calz.data
+        and any(m and m.name == "M3_Asfalto_Vial_Plano" for m in m3_calz.data.materials)
+    )
+    if m3_vial_col is not None and (m3_da4 is None or m3_uses_flat_road):
+        if not INTB_VIALIDAD_BASE_BLEND.is_file():
+            raise FileNotFoundError(
+                f"M3 es versión limpia (m3_iter_23+) pero falta el paquete base de vialidad INT_B: {INTB_VIALIDAD_BASE_BLEND}"
+            )
+        flat_removed: list[str] = []
+        for o in list(m3_vial_col.objects):
+            if o.name.startswith(("M3_Av_Aeropuerto_", "M3_Av_Interseccion_")):
+                flat_removed.append(o.name)
+                _remove_obj(o)
+        flat_mat = bpy.data.materials.get("M3_Asfalto_Vial_Plano")
+        if flat_mat is not None and flat_mat.users == 0:
+            bpy.data.materials.remove(flat_mat)
+
+        print(f"[INT_B] M3 limpio detectado (flat_removed={len(flat_removed)}). Anexando {INTB_VIALIDAD_BASE_BLEND}")
+        cols_v_before = set(bpy.data.collections)
+        objs_v_before = set(bpy.data.objects)
+        mats_v_before = set(bpy.data.materials)
+        with bpy.data.libraries.load(str(INTB_VIALIDAD_BASE_BLEND), link=False) as (data_from, data_to):
+            if "INTB_Base_Vialidad_y_Contexto" not in set(data_from.collections):
+                raise RuntimeError(f"Falta colección INTB_Base_Vialidad_y_Contexto en {INTB_VIALIDAD_BASE_BLEND}")
+            data_to.collections = ["INTB_Base_Vialidad_y_Contexto"]
+
+        vial_col = data_to.collections[0]
+        vial_col_name = vial_col.name
+        vial_objs = list(vial_col.objects)
+        for o in vial_objs:
+            if o.name not in m3_vial_col.objects:
+                m3_vial_col.objects.link(o)
+            if o.name in vial_col.objects:
+                vial_col.objects.unlink(o)
+        if vial_col_name in scene.collection.children:
+            scene.collection.children.unlink(vial_col)
+        vial_new_col_names = [c.name for c in bpy.data.collections if c not in cols_v_before and c != vial_col]
+        bpy.data.collections.remove(vial_col)
+
+        for vcn in vial_new_col_names:
+            vc = bpy.data.collections.get(vcn)
+            if vc is not None and vcn in scene.collection.children:
+                scene.collection.children.unlink(vc)
+
+        # Deduplicar colecciones plantilla .001 reutilizando las base de m3_iter_24
+        dup_tpl_names: set[str] = set()
+        tpl_dedup_count = 0
+        for o in vial_objs:
+            if o.instance_type == "COLLECTION" and o.instance_collection is not None:
+                ic = o.instance_collection
+                base_name = re.sub(r"\.\d{3}$", "", ic.name)
+                if base_name != ic.name:
+                    base_tc = bpy.data.collections.get(base_name)
+                    if base_tc is not None and base_tc != ic:
+                        o.instance_collection = base_tc
+                        dup_tpl_names.add(ic.name)
+                        tpl_dedup_count += 1
+        for dtn in dup_tpl_names:
+            dtc = bpy.data.collections.get(dtn)
+            if dtc is not None and dtc.users == 0:
+                for dobj in list(dtc.objects):
+                    if len(dobj.users_collection) == 1 and dobj.users_collection[0] == dtc:
+                        bpy.data.objects.remove(dobj, do_unlink=True)
+                    else:
+                        dtc.objects.unlink(dobj)
+                bpy.data.collections.remove(dtc)
+
+        kept_vial_tpls = [
+            bpy.data.collections[cn]
+            for cn in vial_new_col_names
+            if cn in bpy.data.collections and cn not in dup_tpl_names
+        ]
+        for tc in kept_vial_tpls:
+            if tc.name in scene.collection.children:
+                scene.collection.children.unlink(tc)
+            new_template_cols.append(tc)
+
+        # Deduplicar materiales .001 priorizando los materiales de m3_iter_24
+        check_mat_objs = set(o for o in bpy.data.objects if o not in objs_v_before)
+        for tc in kept_vial_tpls:
+            check_mat_objs.update(tc.all_objects)
+        mat_dedup_slots = 0
+        for mo in check_mat_objs:
+            if mo.type != "MESH" or mo.data is None:
+                continue
+            for ms in mo.material_slots:
+                m = ms.material
+                if m is None:
+                    continue
+                base_mn = re.sub(r"\.\d{3}$", "", m.name)
+                if base_mn != m.name:
+                    base_m = bpy.data.materials.get(base_mn)
+                    if base_m is not None and base_m != m:
+                        ms.material = base_m
+                        mat_dedup_slots += 1
+        mats_removed = 0
+        for nm_m in list(bpy.data.materials):
+            if nm_m not in mats_v_before and nm_m.users == 0:
+                bpy.data.materials.remove(nm_m)
+                mats_removed += 1
+
+        vial_base_info = {
+            "vial_base_appended": True,
+            "m3_clean_flat_roads_removed": len(flat_removed),
+            "vial_base_objs_appended": len(vial_objs),
+            "vial_base_tpl_dedup_reassigned": tpl_dedup_count,
+            "vial_base_tpl_kept": len(kept_vial_tpls),
+            "vial_base_mat_dedup_slots": mat_dedup_slots,
+            "vial_base_mats_removed": mats_removed,
+        }
+        print(f"[INT_B] Base vialidad/contexto fusionada: {vial_base_info}")
+
     # Reunir TODOS los objetos M3 dentro de 00_Slot_Macro_Zona_Deportiva_M3
     m3_objs: list[bpy.types.Object] = []
     seen_objs: set[str] = set()
@@ -775,6 +897,8 @@ def main() -> None:
         ("Cam_INTB_04_Corredor_AvAeropuerto_NivelBajo", (302.0, 148.0, 10.5), (276.0, 265.0, 2.5), {"lens": 28.0}),
         ("Cam_INTB_05_Terminal2_SENIAT_H2_Integridad", (285.0, -300.0, 58.0), (75.0, -108.0, 5.0), {"lens": 30.0}),
         ("Cam_INTB_06_Distribuidor_Oeste_Empalme_T2", (196.0, -142.0, 34.0), (118.0, -16.0, 1.5), {"lens": 30.0}),
+        ("Cam_INTB_07_Zona_Este_Aerocentro_Drapcom", (318.0, -2.0, 34.0), (475.0, 88.0, 6.0), {"lens": 28.0}),
+        ("Cam_INTB_08_Zona_Este_Contenedores_Galponcitos", (345.0, 225.0, 42.0), (460.0, 325.0, 4.0), {"lens": 32.0}),
     ]
     created_cams: list[str] = []
     for cname, cloc, ctgt, ckw in cam_specs:
@@ -834,6 +958,7 @@ def main() -> None:
         "m3_fill_lights_moved": lights_moved,
         "m3_template_collections_preserved": sum(1 for nm in new_template_col_names if nm in bpy.data.collections),
         "m3_template_collections_leaked_to_scene": tpl_leaked,
+        **vial_base_info,
         "skirts_clamped": skirts_clamped,
         **cal_info,
         "west_stub_clips": clip_report,

@@ -1140,60 +1140,16 @@ def compute_wild_meadow_vegetation_placements(contract: dict[str, Any]) -> dict[
         (146.0, -6.5, 8.7, "palm_a"),
         (225.0, 22.0, 8.6, "palm_a"),
         (268.0, 36.0, 8.8, "palm_a"),
-        (316.0, 52.0, 8.4, "palm_a"),
-        # Plaza Contemplativa JAA e islas viales con brocal (verificadas >= 4.4 m del asfalto y dentro de isla)
-        (23.5, -69.6, 6.8, "palm_a"),
-        (61.5, -60.5, 7.2, "palm_a"),
-        (49.5, -73.8, 7.0, "palm_a"),
-        (-198.0, -57.0, 6.6, "palm_a"),
-        (-400.0, 86.0, 7.2, "palm_a"),
-        (-378.0, 86.0, 6.8, "palm_a"),
-        (165.0, -162.5, 6.5, "palm_a"),
-        (215.0, -197.5, 6.5, "palm_a"),
-        (265.0, -233.5, 6.5, "palm_a"),
-        # Arboleda perimetral de horizonte (suaviza fondo en 02, 03, 05, 07; 0 MB extra RAM)
-        (235.0, -145.0, 11.5, "shade_a"),
-        (275.0, -125.0, 12.2, "shade_b"),
-        (315.0, -95.0, 10.8, "palm_a"),
-        (360.0, -65.0, 12.5, "shade_a"),
-        (405.0, -35.0, 11.2, "shade_b"),
-        (465.0, 52.0, 12.0, "shade_a"),
-        (495.0, 75.0, 10.5, "palm_a"),
-        (385.0, 105.0, 12.8, "shade_b"),
-        (320.0, 120.0, 11.5, "shade_a"),
-        (250.0, 118.0, 10.8, "palm_a"),
-        (170.0, 112.0, 12.4, "shade_a"),
-        (110.0, 110.0, 11.6, "shade_b"),
-        (-195.0, -205.0, 12.0, "shade_a"),
-        (-95.0, -210.0, 11.4, "shade_b"),
-        (15.0, -225.0, 12.6, "shade_a"),
-        (145.0, -228.0, 11.8, "shade_b"),
-        (240.0, -245.0, 11.0, "palm_a"),
-        (-285.0, -110.0, 11.5, "shade_a"),
     ]
     meadow_trees: list[dict[str, Any]] = []
     for idx, (tx, ty, th, kind) in enumerate(candidate_trees, start=1):
-        if any(_inside_rect(tx, ty, r) for r in excl_rects):
+        if ty > 46.5 or any(_inside_rect(tx, ty, r) for r in excl_rects):
             continue
-        # Permitir palmeras autorizadas dentro de Plaza JAA, islas viales y mediana SE
-        is_median_se_palm = 155.0 <= tx <= 275.0 and -240.0 <= ty <= -155.0 and kind == "palm_a"
-        is_curbed_island_palm = (
-            (18.0 <= tx <= 68.0 and -78.0 <= ty <= -56.0)
-            or (-408.0 <= tx <= -372.0 and 82.0 <= ty <= 92.0)
-        )
-        is_island_palm = is_curbed_island_palm or is_median_se_palm
-        if not is_island_palm and not _clear_of_roads(tx, ty):
+        if not _clear_of_roads(tx, ty):
             continue
         if any(math.hypot(tx - cx, ty - cy) < cr for cx, cy, cr in cam_clear_pts):
             continue
-        if is_median_se_palm:
-            zt = 0.08
-        elif is_curbed_island_palm:
-            zt = 0.01
-        elif tx >= -95.0 and ty >= _cn_north_y(tx) + 4.75 and ty <= 46.5:
-            zt = Z_MEADOW_TOP
-        else:
-            zt = Z_TERRAIN_TOP
+        zt = Z_MEADOW_TOP if (tx >= -95.0 and ty >= _cn_north_y(tx) + 4.75 and ty <= 46.5) else Z_TERRAIN_TOP
         meadow_trees.append(
             {
                 "x": tx,
@@ -1976,155 +1932,30 @@ def _make_wild_meadow_grass_mat(
     prefer_res: str = "1k",
 ) -> Any:
     """
-    Fina grama silvestre costera realista en espacio mundial (`Geometry.Position`,
-    BOX projection) usando `aerial_grass_rock` 1K dual-rotado SIN barro agrietado
-    (`dry_ground_01`). Permite continuidad exacta entre `Parcela_Cesped_80x40` y
-    `M3_Grama_Silvestre_*` sin costuras ni cambio de escala.
+    Usa exactamente la misma grama costera del ecosistema (`_make_wild_meadow_horizon_mat`)
+    en espacio mundial (`Geometry.Position`) para lograr continuidad total sin costuras
+    ni aspecto artificial entre el terreno exterior, la pradera, Food Kart y el interior
+    de la cancha (`Parcela_Cesped_80x40`, `Rotonda_Jardinera_Central`).
+    """
+    mat = _make_wild_meadow_horizon_mat(name=name, prefer_res=prefer_res)
+    print(f"[OK] {name} construido (World Space Position, grama de ecosistema unificada)", flush=True)
+    return mat
+
+
+def _make_wild_meadow_horizon_mat(
+    name: str = "M3_Grama_Contexto_Extendido",
+    prefer_res: str = "1k",
+) -> Any:
+    """
+    Sabana costera cohesiva SVBC unificada en espacio mundial (`Geometry.Position`)
+    SIN barro agrietado ni tiling cuadriculado. Calibrado a sRGB ~(89, 91, 69) (G/R=1.02)
+    con micro-relieve neutro de hoja seca para planos cerrados (`08`, `13`).
     """
     import bpy  # type: ignore
 
     p_diff = _find_pbr_map("aerial_grass_rock", "diff", prefer_res=prefer_res)
     p_rgh = _find_pbr_map("aerial_grass_rock", "rough", prefer_res=prefer_res)
     p_nor = _find_pbr_map("aerial_grass_rock", "nor_gl", prefer_res=prefer_res)
-    if p_diff is None:
-        return _make_pbr_mat(
-            name,
-            (0.031, 0.040, 0.014, 1.0),
-            roughness=0.92,
-            color_b=(0.046, 0.050, 0.022, 1.0),
-            noise_scale=0.065,
-            bump_strength=0.14,
-        )
-
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = get_bsdf(mat)
-    if bsdf is None:
-        raise RuntimeError(f"Material '{name}' no contiene nodo BSDF_PRINCIPLED.")
-
-    geom = nt.nodes.new("ShaderNodeNewGeometry")
-    mp1 = nt.nodes.new("ShaderNodeMapping")
-    mp1.inputs["Scale"].default_value = (0.38, 0.38, 0.38)
-    mp1.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(9.0))
-    mp2 = nt.nodes.new("ShaderNodeMapping")
-    mp2.inputs["Scale"].default_value = (0.14, 0.14, 0.14)
-    mp2.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(57.0))
-    nt.links.new(geom.outputs["Position"], mp1.inputs["Vector"])
-    nt.links.new(geom.outputs["Position"], mp2.inputs["Vector"])
-
-    def _tex(path: Path, cs: str, mp_node: Any):
-        tn = nt.nodes.new("ShaderNodeTexImage")
-        tn.image = _load_img_pbr(path, colorspace=cs)
-        tn.projection = "BOX"
-        tn.projection_blend = 0.28
-        nt.links.new(mp_node.outputs["Vector"], tn.inputs["Vector"])
-        return tn
-
-    d1, d2 = _tex(p_diff, "sRGB", mp1), _tex(p_diff, "sRGB", mp2)
-    n_mac = nt.nodes.new("ShaderNodeTexNoise")
-    n_mac.inputs["Scale"].default_value = 0.028
-    n_mac.inputs["Detail"].default_value = 6.0
-    n_mac.inputs["Roughness"].default_value = 0.62
-    nt.links.new(geom.outputs["Position"], n_mac.inputs["Vector"])
-
-    ramp_m = nt.nodes.new("ShaderNodeValToRGB")
-    ramp_m.color_ramp.elements[0].position = 0.22
-    ramp_m.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    ramp_m.color_ramp.elements[1].position = 0.78
-    ramp_m.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
-    nt.links.new(n_mac.outputs["Fac"], ramp_m.inputs["Fac"])
-
-    mx_d = nt.nodes.new("ShaderNodeMixRGB")
-    nt.links.new(ramp_m.outputs["Color"], mx_d.inputs["Fac"])
-    nt.links.new(d1.outputs["Color"], mx_d.inputs["Color1"])
-    nt.links.new(d2.outputs["Color"], mx_d.inputs["Color2"])
-
-    hsv_g = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv_g.inputs["Hue"].default_value = 0.548
-    hsv_g.inputs["Saturation"].default_value = 0.58
-    hsv_g.inputs["Value"].default_value = 0.27
-    nt.links.new(mx_d.outputs["Color"], hsv_g.inputs["Color"])
-
-    mx_t = nt.nodes.new("ShaderNodeMixRGB")
-    mx_t.blend_type = "MULTIPLY"
-    mx_t.inputs["Fac"].default_value = 0.68
-    mx_t.inputs["Color2"].default_value = (0.54, 0.82, 0.52, 1.0)
-    nt.links.new(hsv_g.outputs["Color"], mx_t.inputs["Color1"])
-
-    n_patch = nt.nodes.new("ShaderNodeTexNoise")
-    n_patch.inputs["Scale"].default_value = 0.018
-    n_patch.inputs["Detail"].default_value = 6.0
-    n_patch.inputs["Roughness"].default_value = 0.65
-    nt.links.new(geom.outputs["Position"], n_patch.inputs["Vector"])
-    r_patch = nt.nodes.new("ShaderNodeValToRGB")
-    r_patch.color_ramp.elements[0].position = 0.34
-    r_patch.color_ramp.elements[0].color = (0.86, 0.94, 0.82, 1.0)
-    r_patch.color_ramp.elements[1].position = 0.78
-    r_patch.color_ramp.elements[1].color = (1.06, 0.96, 0.78, 1.0)
-    nt.links.new(n_patch.outputs["Fac"], r_patch.inputs["Fac"])
-
-    mx_p = nt.nodes.new("ShaderNodeMixRGB")
-    mx_p.blend_type = "MULTIPLY"
-    mx_p.inputs["Fac"].default_value = 0.55
-    nt.links.new(mx_t.outputs["Color"], mx_p.inputs["Color1"])
-    nt.links.new(r_patch.outputs["Color"], mx_p.inputs["Color2"])
-    nt.links.new(mx_p.outputs["Color"], bsdf.inputs["Base Color"])
-
-    if p_rgh is not None:
-        r1 = _tex(p_rgh, "Non-Color", mp1)
-        m_r = nt.nodes.new("ShaderNodeMath")
-        m_r.operation = "MULTIPLY_ADD"
-        m_r.use_clamp = True
-        m_r.inputs[1].default_value = 0.08
-        m_r.inputs[2].default_value = 0.88
-        nt.links.new(r1.outputs["Color"], m_r.inputs[0])
-        nt.links.new(m_r.outputs["Value"], bsdf.inputs["Roughness"])
-    else:
-        bsdf.inputs["Roughness"].default_value = 0.92
-
-    if "Specular" in bsdf.inputs:
-        bsdf.inputs["Specular"].default_value = 0.09
-
-    normal_sock = None
-    if p_nor is not None:
-        n1, n2 = _tex(p_nor, "Non-Color", mp1), _tex(p_nor, "Non-Color", mp2)
-        mx_n = nt.nodes.new("ShaderNodeMixRGB")
-        nt.links.new(ramp_m.outputs["Color"], mx_n.inputs["Fac"])
-        nt.links.new(n1.outputs["Color"], mx_n.inputs["Color1"])
-        nt.links.new(n2.outputs["Color"], mx_n.inputs["Color2"])
-        nm = nt.nodes.new("ShaderNodeNormalMap")
-        nm.inputs["Strength"].default_value = 0.55
-        nt.links.new(mx_n.outputs["Color"], nm.inputs["Color"])
-        normal_sock = nm.outputs["Normal"]
-
-    n_micro = nt.nodes.new("ShaderNodeTexNoise")
-    n_micro.inputs["Scale"].default_value = 28.0
-    n_micro.inputs["Detail"].default_value = 8.0
-    n_micro.inputs["Roughness"].default_value = 0.70
-    nt.links.new(geom.outputs["Position"], n_micro.inputs["Vector"])
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.14
-    bump.inputs["Distance"].default_value = 0.02
-    nt.links.new(n_micro.outputs["Fac"], bump.inputs["Height"])
-    if normal_sock is not None:
-        nt.links.new(normal_sock, bump.inputs["Normal"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
-    print(f"[OK] {name} construido (World Space Position, fina grama silvestre sin costuras)", flush=True)
-    return mat
-
-
-def _make_wild_meadow_horizon_mat(name: str = "M3_Grama_Contexto_Extendido") -> Any:
-    """
-    Sabana costera cohesiva SVBC para el horizonte 3.6x3.2 km SIN barro agrietado
-    ni tiling cuadriculado. Calibrado matemáticamente a sRGB ~(89, 91, 69) (G/R=1.02).
-    """
-    import bpy  # type: ignore
-
-    p_diff = _find_pbr_map("aerial_grass_rock", "diff", prefer_res="1k")
-    p_rgh = _find_pbr_map("aerial_grass_rock", "rough", prefer_res="1k")
-    p_nor = _find_pbr_map("aerial_grass_rock", "nor_gl", prefer_res="1k")
     if p_diff is None:
         return _make_pbr_mat(
             name,
@@ -2142,15 +1973,15 @@ def _make_wild_meadow_horizon_mat(name: str = "M3_Grama_Contexto_Extendido") -> 
     if bsdf is None:
         raise RuntimeError(f"Material '{name}' no contiene nodo BSDF_PRINCIPLED.")
 
-    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
     mp1 = nt.nodes.new("ShaderNodeMapping")
     mp1.inputs["Scale"].default_value = (0.019, 0.019, 0.019)
     mp1.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(13.0))
     mp2 = nt.nodes.new("ShaderNodeMapping")
     mp2.inputs["Scale"].default_value = (0.0073, 0.0073, 0.0073)
     mp2.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(61.0))
-    nt.links.new(tc.outputs["Object"], mp1.inputs["Vector"])
-    nt.links.new(tc.outputs["Object"], mp2.inputs["Vector"])
+    nt.links.new(geom.outputs["Position"], mp1.inputs["Vector"])
+    nt.links.new(geom.outputs["Position"], mp2.inputs["Vector"])
 
     def _tex(path: Path, cs: str, mp_node: Any):
         tn = nt.nodes.new("ShaderNodeTexImage")
@@ -2165,7 +1996,7 @@ def _make_wild_meadow_horizon_mat(name: str = "M3_Grama_Contexto_Extendido") -> 
     n_mac.inputs["Scale"].default_value = 0.007
     n_mac.inputs["Detail"].default_value = 5.0
     n_mac.inputs["Roughness"].default_value = 0.62
-    nt.links.new(tc.outputs["Object"], n_mac.inputs["Vector"])
+    nt.links.new(geom.outputs["Position"], n_mac.inputs["Vector"])
 
     ramp_m = nt.nodes.new("ShaderNodeValToRGB")
     ramp_m.color_ramp.elements[0].position = 0.22
@@ -2195,7 +2026,7 @@ def _make_wild_meadow_horizon_mat(name: str = "M3_Grama_Contexto_Extendido") -> 
     n_patch.inputs["Scale"].default_value = 0.0028
     n_patch.inputs["Detail"].default_value = 5.0
     n_patch.inputs["Roughness"].default_value = 0.62
-    nt.links.new(tc.outputs["Object"], n_patch.inputs["Vector"])
+    nt.links.new(geom.outputs["Position"], n_patch.inputs["Vector"])
     r_patch = nt.nodes.new("ShaderNodeValToRGB")
     r_patch.color_ramp.elements[0].position = 0.25
     r_patch.color_ramp.elements[0].color = (0.78, 0.84, 0.72, 1.0)
@@ -2225,6 +2056,7 @@ def _make_wild_meadow_horizon_mat(name: str = "M3_Grama_Contexto_Extendido") -> 
     if "Specular" in bsdf.inputs:
         bsdf.inputs["Specular"].default_value = 0.08
 
+    normal_sock = None
     if p_nor is not None:
         n1, n2 = _tex(p_nor, "Non-Color", mp1), _tex(p_nor, "Non-Color", mp2)
         mx_n = nt.nodes.new("ShaderNodeMixRGB")
@@ -2234,8 +2066,40 @@ def _make_wild_meadow_horizon_mat(name: str = "M3_Grama_Contexto_Extendido") -> 
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nm.inputs["Strength"].default_value = 0.14
         nt.links.new(mx_n.outputs["Color"], nm.inputs["Color"])
-        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+        normal_sock = nm.outputs["Normal"]
 
+    n_micro = nt.nodes.new("ShaderNodeTexNoise")
+    n_micro.inputs["Scale"].default_value = 14.0
+    n_micro.inputs["Detail"].default_value = 8.0
+    n_micro.inputs["Roughness"].default_value = 0.68
+    nt.links.new(geom.outputs["Position"], n_micro.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.10
+    bump.inputs["Distance"].default_value = 0.015
+    nt.links.new(n_micro.outputs["Fac"], bump.inputs["Height"])
+    if normal_sock is not None:
+        nt.links.new(normal_sock, bump.inputs["Normal"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    return mat
+
+
+def _make_flat_road_guide_mat(name: str = "M3_Asfalto_Vial_Plano") -> Any:
+    """Material plano y uniforme para el trazo guía 2D de la carretera (sin textura, relieve ni reflejos)."""
+    import bpy  # type: ignore
+
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (0.10, 0.105, 0.112, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.92
+    if "Specular" in bsdf.inputs:
+        bsdf.inputs["Specular"].default_value = 0.05
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
 
 
@@ -2971,16 +2835,6 @@ def _load_m3_templates() -> dict[str, Any]:
 
     lamp_1k = MOD_M3_DIR / "street_lamp_01" / "street_lamp_01_1k.gltf"
     lamp_path = lamp_1k if lamp_1k.is_file() else (MOD_FACH_DIR / "ph_street_lamp_01" / "street_lamp_01_2k.gltf")
-    hw_lamp_raw = _load_template(
-        "bk_solar_street_light",
-        MOD_M3_DIR / "bk_solar_street_light" / "solar_street_light_1k.blend",
-        "blend",
-        base_center_z_band=0.45,
-        strip_subsurf=True,
-        bake_modifiers=True,
-    )
-    # Lamp_Head apunta estrictamente a +X (panel solar a -X); fijar arm_az_deg = 0.0 para evitar desvío del centroide.
-    hw_lamp = (hw_lamp_raw[0], hw_lamp_raw[1], hw_lamp_raw[2], hw_lamp_raw[3], 0.0) if hw_lamp_raw is not None else None
 
     tpls: dict[str, Any] = {
         "palm_a": palm_a,
@@ -2992,7 +2846,6 @@ def _load_m3_templates() -> dict[str, Any]:
         "shrub_b": shrub_b or shrub,
         "picnic_table": picnic_table,
         "street_lamp": _load_template("ph_street_lamp", lamp_path, "glb", base_center_z_band=0.45),
-        "highway_lamp": hw_lamp,
         "bench": _load_template("bench", MOD_M3_DIR / "modular_street_seating" / "modular_street_seating_1k.gltf", "glb"),
         "trash_bin": _load_template(
             "trash_bin",
@@ -3030,24 +2883,12 @@ def _load_m3_templates() -> dict[str, Any]:
             MOD_M3_DIR / "ph_planter_box_01" / "planter_box_01_1k.gltf",
             "glb",
         ),
+        "volleyball": _load_template(
+            "volleyball",
+            MOD_M3_DIR / "bk_mikasa_volleyball" / "mikasa_volleyball_1k.blend",
+            "blend",
+        ),
     }
-
-    # Contenedores marítimos reales de 40 pies (BlenderKit 1K) para el patio logístico MAERSK
-    tpl_cont = _load_template(
-        "cargo_container_40ft",
-        MOD_M3_DIR / "bk_shipping_container_40ft" / "shipping_container_40ft_1k.blend",
-        "blend",
-    )
-    cargo_variants: dict[str, Any] = {}
-    if tpl_cont is not None:
-        cargo_variants = {
-            "fk_coral": _clone_template_with_tint(tpl_cont, "cont_coral", (0.26, 0.024, 0.018), match_mat_substrings=("containerbody_painted",), tint_fac=0.88),
-            "fk_sky": _clone_template_with_tint(tpl_cont, "cont_sky", (0.020, 0.115, 0.30), match_mat_substrings=("containerbody_painted",), tint_fac=0.88),
-            "stucco_white": _clone_template_with_tint(tpl_cont, "cont_blanco", (0.52, 0.53, 0.50), match_mat_substrings=("containerbody_painted",), tint_fac=0.88),
-            "fk_charcoal": _clone_template_with_tint(tpl_cont, "cont_carbon", (0.038, 0.042, 0.048), match_mat_substrings=("containerbody_painted",), tint_fac=0.88),
-        }
-        _drop_base_tpl(tpl_cont)
-    tpls["cargo_container_variants"] = cargo_variants
 
     tpl_gb = tpls.get("grass_bermuda")
     if tpl_gb is not None:
@@ -3077,11 +2918,11 @@ def _load_m3_templates() -> dict[str, Any]:
                 mr_gb.inputs["To Max"].default_value = 1.0
                 ramp_gb = nt_gb.nodes.new("ShaderNodeValToRGB")
                 ramp_gb.color_ramp.elements[0].position = 0.0
-                ramp_gb.color_ramp.elements[0].color = (0.055, 0.072, 0.024, 1.0)
+                ramp_gb.color_ramp.elements[0].color = (0.036, 0.040, 0.018, 1.0)
                 mid_el = ramp_gb.color_ramp.elements.new(0.55)
-                mid_el.color = (0.115, 0.135, 0.048, 1.0)
+                mid_el.color = (0.072, 0.074, 0.036, 1.0)
                 ramp_gb.color_ramp.elements[1].position = 1.0
-                ramp_gb.color_ramp.elements[1].color = (0.175, 0.190, 0.078, 1.0)
+                ramp_gb.color_ramp.elements[1].color = (0.112, 0.108, 0.056, 1.0)
                 obj_info_gb = nt_gb.nodes.new("ShaderNodeObjectInfo")
                 vr_gb = nt_gb.nodes.new("ShaderNodeValToRGB")
                 vr_gb.color_ramp.elements[0].position = 0.0
@@ -3103,7 +2944,7 @@ def _load_m3_templates() -> dict[str, Any]:
                 bsdf_gb.inputs["Roughness"].default_value = 0.72
                 bsdf_gb.inputs["Specular"].default_value = 0.22
                 bsdf_gb.inputs["Subsurface"].default_value = 0.06
-                bsdf_gb.inputs["Subsurface Color"].default_value = (0.14, 0.18, 0.05, 1.0)
+                bsdf_gb.inputs["Subsurface Color"].default_value = (0.09, 0.10, 0.04, 1.0)
 
     tpl_car = _load_template(
         "car_coupe",
@@ -3176,7 +3017,6 @@ def _build_m3_real_props_and_vehicles(
 ) -> None:
     """Instancia vehículos (Coupé + SUV estacionados y en vía), mobiliario urbano, sombrillas Food Kart y vegetación silvestre."""
     props = compute_m3_prop_placements(contract)
-    polylines = compute_extended_highway_polylines(contract)
     meadow_veg = compute_wild_meadow_vegetation_placements(contract)
 
     # 1. Vehículos estacionados (16 autos mixtos Coupé + SUV compartiendo malla)
@@ -3190,17 +3030,6 @@ def _build_m3_real_props_and_vehicles(
                 col_estac,
                 pos=(vx, vy, Z_PARKING_TOP),
                 rot_deg=(0.0, 0.0, rdeg),
-                scale=sc_car,
-            )
-        # 1b. Vehículos en circulación sobre la red vial extendida Av. Aeropuerto
-        for idx, hv in enumerate(compute_highway_vehicle_placements(polylines), start=1):
-            vtag, tpl_car, sc_car = car_vars[(hv["variant_idx"] + idx) % len(car_vars)]
-            _spawn_instance(
-                f"M3_Vehiculo_Via_{idx:02d}_{vtag}",
-                tpl_car,
-                col_terreno,
-                pos=(hv["x"], hv["y"], hv["z"]),
-                rot_deg=(0.0, 0.0, hv["rot_z_deg"]),
                 scale=sc_car,
             )
 
@@ -3663,6 +3492,98 @@ def _create_extruded_ribbon(
     return obj
 
 
+def _create_flat_ribbon(
+    name: str,
+    pts_2d: Sequence[tuple[float, float]],
+    half_width: float,
+    z_plane: float,
+    mat: Any,
+    col: Any,
+    uv_scale: float = 6.0,
+) -> Any | None:
+    """Crea una cinta plana 2D sin espesor (solo cara superior +Z, sin sombras) para trazos guía M3<->M4."""
+    import bmesh  # type: ignore
+    import bpy  # type: ignore
+
+    verts_2d, faces_2d = build_ribbon_quads_2d(pts_2d, half_width=half_width)
+    if not verts_2d or not faces_2d:
+        return None
+
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    v_top = [bm.verts.new((float(x), float(y), float(z_plane))) for x, y in verts_2d]
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for a, b, c, d in faces_2d:
+        f = bm.faces.new([v_top[a], v_top[b], v_top[c], v_top[d]])
+        f.normal_update()
+        if f.normal.z < 0.0:
+            f.normal_flip()
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uv_layer].uv = (co.x / uv_scale, co.y / uv_scale)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat)
+    obj.visible_shadow = False
+    col.objects.link(obj)
+    return obj
+
+
+def _create_flat_poly(
+    name: str,
+    pts_2d: Sequence[tuple[float, float]],
+    z_plane: float,
+    mat: Any,
+    col: Any,
+    uv_scale: float = 6.0,
+) -> Any:
+    """Crea un polígono plano 2D sin espesor (convexo o cóncavo, normal +Z, sin sombras) para trazos guía."""
+    import bmesh  # type: ignore
+    import bpy  # type: ignore
+    import mathutils  # type: ignore
+    from mathutils.geometry import tessellate_polygon  # type: ignore
+
+    pts = [(float(x), float(y)) for x, y in pts_2d]
+    sa = 0.5 * sum(
+        pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+        for i in range(len(pts))
+    )
+    if sa < 0.0:
+        pts.reverse()
+
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    verts = [bm.verts.new((x, y, float(z_plane))) for x, y in pts]
+    tris = tessellate_polygon([[mathutils.Vector((x, y, 0.0)) for x, y in pts]])
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for a, b, c in tris:
+        pa, pb, pc = pts[a], pts[b], pts[c]
+        cr = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0])
+        if abs(cr) <= 1e-9:
+            continue
+        if cr < 0.0:
+            b, c = c, b
+        f = bm.faces.new([verts[a], verts[b], verts[c]])
+        f.normal_update()
+        if f.normal.z < 0.0:
+            f.normal_flip()
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uv_layer].uv = (co.x / uv_scale, co.y / uv_scale)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat)
+    obj.visible_shadow = False
+    col.objects.link(obj)
+    return obj
+
+
 def _add_fence_run(
     prefix: str,
     p0: tuple[float, float],
@@ -4050,144 +3971,15 @@ def _build_av_aeropuerto(
     tpls: dict[str, Any] | None = None,
 ) -> None:
     """
-    Construye la red vial de ingeniería civil calibrada sobre Google Satellite z=19/18:
-    hombrillos/bermas, 8 calzadas Catmull-Rom, losas unificadas de intersección,
-    demarcación recortada fuera de cruces, 5 pasos de cebra perpendiculares,
-    4 islas con brocal (incl. Plaza Contemplativa JAA real) y 2 medianas divididas.
+    Trazo vial plano 2D sin volumen (solo guía de posición georreferenciada M3<->M4):
+    14 planos de espesor cero en `M3_Asfalto_Vial_Plano`, sin sombras proyectadas ni
+    brocales, hombrillos, islas, demarcación, barandas, farolas ni vehículos viales.
     """
+    _ = tpls
     ext = compute_extended_highway_polylines(contract)
-    junction_disks = compute_highway_junction_disks()
-    islands = compute_highway_islands()
+    road_mat = mats["asphalt_road"]
 
-    n_pts = ext["calzada_norte"]["pts"]
-    n_hw = ext["calzada_norte"]["ancho_m"] * 0.5
-    s_pts = ext["calzada_sur"]["pts"]
-    s_hw = ext["calzada_sur"]["ancho_m"] * 0.5
-    se_pts = ext["calzada_se_troncal"]["pts"]
-    se_hw = ext["calzada_se_troncal"]["ancho_m"] * 0.5
-    r_dist_pts = ext["ramal_distribuidor"]["pts"]
-    r_dist_hw = ext["ramal_distribuidor"]["ancho_m"] * 0.5
-    r_so_pts = ext["ramal_suroeste"]["pts"]
-    r_so_hw = ext["ramal_suroeste"]["ancho_m"] * 0.5
-    nw_pts = ext["ramal_terminal_nw"]["pts"]
-    nw_hw = ext["ramal_terminal_nw"]["ancho_m"] * 0.5
-    wret_pts = ext["ramal_oeste_retorno"]["pts"]
-    wret_hw = ext["ramal_oeste_retorno"]["ancho_m"] * 0.5
-    wpark_pts = ext["ramal_oeste_parqueo"]["pts"]
-    wpark_hw = ext["ramal_oeste_parqueo"]["ancho_m"] * 0.5
-    i_pts = ext["isla_central"]["pts"]
-    i_hw = ext["isla_central"]["ancho_m"] * 0.5
-    ise_pts = ext["isla_central_se"]["pts"]
-    ise_hw = ext["isla_central_se"]["ancho_m"] * 0.5
-
-    # 1. Hombrillos / bermas compactadas bajo todas las calzadas (+1.25 m por lado)
-    # 1. Hombrillos / bermas compactadas estratificados (+1.25 m/lado, 0.5 mm entre sí, 0 Z-fighting)
-    for si, (k, r_dict) in enumerate(
-        (
-            ("Calzada_Norte", ext["calzada_norte"]),
-            ("Calzada_Sur", ext["calzada_sur"]),
-            ("Calzada_SE_Troncal", ext["calzada_se_troncal"]),
-            ("Ramal_Distribuidor", ext["ramal_distribuidor"]),
-            ("Ramal_SO", ext["ramal_suroeste"]),
-            ("Ramal_Terminal_NW", ext["ramal_terminal_nw"]),
-            ("Ramal_Oeste_Retorno", ext["ramal_oeste_retorno"]),
-            ("Ramal_Oeste_Parqueo", ext["ramal_oeste_parqueo"]),
-        )
-    ):
-        _create_extruded_ribbon(
-            f"M3_Av_Hombrillo_{k}",
-            r_dict["pts"],
-            r_dict["ancho_m"] * 0.5 + 1.25,
-            Z_ROAD_BOT,
-            Z_ROAD_TOP - 0.025 - si * 0.0005,
-            mats["road_shoulder"],
-            col,
-        )
-
-    # 2. Losas unificadas de intersección (asphalt_junction sin rampa UV.y, Z_ROAD_TOP - 0.005)
-    apron_jaa_pts = _smooth_chaikin_closed(
-        [(55.5, -87.2), (64.0, -84.2), (71.5, -85.5), (75.0, -96.5), (69.0, -100.0), (57.5, -93.5)],
-        passes=2,
-    )
-    _create_extruded_poly(
-        "M3_Av_Interseccion_PlazaJAA",
-        apron_jaa_pts,
-        Z_ROAD_BOT,
-        Z_ROAD_TOP - 0.005,
-        mats["asphalt_junction"],
-        col,
-        uv_scale=6.0,
-    )
-    yso_nose_curb = sample_catmull_rom_2d(
-        [(-173.78, -53.30), (-170.80, -54.50), (-169.80, -55.30), (-170.80, -56.20), (-173.47, -56.75)],
-        step_m=0.6,
-    )
-    _create_extruded_poly(
-        "M3_Av_Interseccion_Y_SO",
-        yso_nose_curb + [(-162.0, -56.5), (-162.0, -54.5)],
-        Z_ROAD_BOT,
-        Z_ROAD_TOP - 0.005,
-        mats["asphalt_junction"],
-        col,
-        uv_scale=6.0,
-    )
-    _create_extruded_ribbon("M3_Av_YSO_Nariz_Brocal", yso_nose_curb, 0.15, Z_ROAD_BOT, 0.02, mats["concrete_light"], col)
-    _create_extruded_poly(
-        "M3_Av_Interseccion_PlazaJAA_Oeste",
-        [(3.0, -67.6), (17.5, -64.0), (17.5, -73.0)],
-        Z_ROAD_BOT,
-        Z_ROAD_TOP - 0.005,
-        mats["asphalt_junction"],
-        col,
-        uv_scale=6.0,
-    )
-    _create_extruded_poly("M3_Av_Interseccion_Oeste_Hub", _disk_poly_2d(-482.0, 41.0, 10.5, 16), Z_ROAD_BOT, Z_ROAD_TOP - 0.005, mats["asphalt_junction"], col, uv_scale=6.0)
-    _create_extruded_poly("M3_Av_Interseccion_TermNW_Hub", _disk_poly_2d(-322.0, 44.0, 9.5, 16), Z_ROAD_BOT, Z_ROAD_TOP - 0.005, mats["asphalt_junction"], col, uv_scale=6.0)
-
-    # Embocadura curva abocinada de acceso al estacionamiento (triangulación exacta CCW con tessellate_polygon, 0 normales invertidas)
-    def _create_concave_extruded_poly(
-        name: str,
-        pts_2d: Sequence[tuple[float, float]],
-        z0: float,
-        z1: float,
-        mat: Any,
-        uv_scale: float = 5.0,
-    ) -> Any:
-        import bmesh  # type: ignore
-        import mathutils  # type: ignore
-        from mathutils.geometry import tessellate_polygon  # type: ignore
-
-        pts = [(float(x), float(y)) for x, y in pts_2d]
-        sa = 0.5 * sum(
-            pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
-            for i in range(len(pts))
-        )
-        if sa < 0.0:
-            pts.reverse()
-        bm = bmesh.new()
-        bot = [bm.verts.new((x, y, z0)) for x, y in pts]
-        top = [bm.verts.new((x, y, z1)) for x, y in pts]
-        n = len(pts)
-        tris = tessellate_polygon([[mathutils.Vector((x, y, 0.0)) for x, y in pts]])
-        for a, b, c in tris:
-            pa, pb, pc = pts[a], pts[b], pts[c]
-            cr = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0])
-            if cr < 0.0:
-                b, c = c, b
-            if abs(cr) > 1e-9:
-                bm.faces.new([top[a], top[b], top[c]])
-                bm.faces.new([bot[a], bot[c], bot[b]])
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new([bot[i], bot[j], top[j], top[i]])
-        bm.normal_update()
-        uv_layer = bm.loops.layers.uv.new("UVMap")
-        for f in bm.faces:
-            for lp in f.loops:
-                co = lp.vert.co
-                lp[uv_layer].uv = (co.x / uv_scale, co.y / uv_scale)
-        return _link_bmesh_obj(name, bm, mat, col)
-
+    # 1. Embocadura plana de acceso al estacionamiento (solapada bajo la losa Y=-31.0, sin brecha verde)
     w_flare = sample_catmull_rom_2d(
         [(-162.5, -32.8), (-162.7, -37.8), (-163.8, -42.0), (-166.5, -44.4), (-170.5, -44.4), (-174.74, -42.58)],
         step_m=0.8,
@@ -4196,257 +3988,46 @@ def _build_av_aeropuerto(
         [(-153.5, -32.8), (-153.2, -39.5), (-151.6, -45.5), (-148.5, -49.8), (-144.7, -53.0), (-140.00, -54.16)],
         step_m=0.8,
     )
-    acc_poly = list(w_flare) + [(-174.74, -47.0), (-140.00, -58.8)] + list(reversed(e_flare))
-    _create_concave_extruded_poly("M3_Av_Aeropuerto_Acceso_Estacionamiento", acc_poly, Z_PARKING_BOT, Z_ROAD_TOP - 0.006, mats["asphalt_junction"], uv_scale=5.0)
-    _create_extruded_ribbon("M3_Av_Acceso_Brocal_O", w_flare, 0.16, Z_ROAD_BOT, 0.02, mats["concrete_light"], col)
-    _create_extruded_ribbon("M3_Av_Acceso_Brocal_O_Franja", w_flare, 0.13, 0.02, 0.026, mats["yellow_paint"], col)
-    _create_extruded_ribbon("M3_Av_Acceso_Brocal_E", e_flare, 0.16, Z_ROAD_BOT, 0.02, mats["concrete_light"], col)
-    _create_extruded_ribbon("M3_Av_Acceso_Brocal_E_Franja", e_flare, 0.13, 0.02, 0.026, mats["yellow_paint"], col)
+    acc_poly = [(-162.5, -31.0)] + list(w_flare) + [(-174.74, -47.0), (-140.00, -58.8)] + list(reversed(e_flare)) + [(-153.5, -31.0)]
+    _create_flat_poly("M3_Av_Aeropuerto_Acceso_Estacionamiento", acc_poly, -0.2170, road_mat, col, uv_scale=6.0)
 
-    # 3. Estratificación Z estricta (separación >= 0.5 mm en todas las calzadas y ramales, 0 Z-fighting)
-    z_norte = Z_ROAD_TOP
-    z_sur = Z_ROAD_TOP - 0.001
-    z_se = Z_ROAD_TOP - 0.002
-    z_ram = Z_ROAD_TOP - 0.003
+    # 2. 5 almohadillas planas de intersección (z = -0.2164, sin solaparse entre sí en XY)
+    z_junc = -0.2164
+    apron_jaa_pts = _smooth_chaikin_closed(
+        [(55.5, -87.2), (64.0, -84.2), (71.5, -85.5), (75.0, -96.5), (69.0, -100.0), (57.5, -93.5)],
+        passes=2,
+    )
+    _create_flat_poly("M3_Av_Interseccion_PlazaJAA", apron_jaa_pts, z_junc, road_mat, col, uv_scale=6.0)
+    yso_nose = sample_catmull_rom_2d(
+        [(-173.78, -53.30), (-170.80, -54.50), (-169.80, -55.30), (-170.80, -56.20), (-173.47, -56.75)],
+        step_m=0.6,
+    )
+    _create_flat_poly("M3_Av_Interseccion_Y_SO", yso_nose + [(-162.0, -56.5), (-162.0, -54.5)], z_junc, road_mat, col, uv_scale=6.0)
+    _create_flat_poly("M3_Av_Interseccion_PlazaJAA_Oeste", [(3.0, -67.6), (17.5, -64.0), (17.5, -73.0)], z_junc, road_mat, col, uv_scale=6.0)
+    _create_flat_poly("M3_Av_Interseccion_Oeste_Hub", _disk_poly_2d(-482.0, 41.0, 10.5, 16), z_junc, road_mat, col, uv_scale=6.0)
+    _create_flat_poly("M3_Av_Interseccion_TermNW_Hub", _disk_poly_2d(-322.0, 44.0, 9.5, 16), z_junc, road_mat, col, uv_scale=6.0)
 
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Calzada_Norte", n_pts, n_hw, Z_ROAD_BOT, z_norte, mats["asphalt_road"], col)
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Calzada_Sur", s_pts, s_hw, Z_ROAD_BOT, z_sur, mats["asphalt_road"], col)
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Calzada_SE_Troncal", se_pts, se_hw, Z_ROAD_BOT, z_se, mats["asphalt_road"], col)
-
-    for k, r_dict, z_r in (
-        ("Ramal_Distribuidor", ext["ramal_distribuidor"], Z_ROAD_TOP - 0.0030),
-        ("Ramal_SO", ext["ramal_suroeste"], Z_ROAD_TOP - 0.0032),
-        ("Ramal_Oeste_Retorno", ext["ramal_oeste_retorno"], Z_ROAD_TOP - 0.0035),
-        ("Ramal_Oeste_Parqueo", ext["ramal_oeste_parqueo"], Z_ROAD_TOP - 0.0040),
-        ("Ramal_Terminal_NW", ext["ramal_terminal_nw"], Z_ROAD_TOP - 0.0045),
+    # 3. 8 cintas planas de calzada y ramales estratificadas 0.6 mm entre sí (0 Z-fighting)
+    for label, r_key, z_plane in (
+        ("Ramal_Terminal_NW", "ramal_terminal_nw", -0.2158),
+        ("Ramal_Oeste_Parqueo", "ramal_oeste_parqueo", -0.2152),
+        ("Ramal_Oeste_Retorno", "ramal_oeste_retorno", -0.2146),
+        ("Ramal_SO", "ramal_suroeste", -0.2140),
+        ("Ramal_Distribuidor", "ramal_distribuidor", -0.2134),
+        ("Calzada_SE_Troncal", "calzada_se_troncal", -0.2128),
+        ("Calzada_Sur", "calzada_sur", -0.2122),
+        ("Calzada_Norte", "calzada_norte", -0.2116),
     ):
-        _create_extruded_ribbon(f"M3_Av_Aeropuerto_{k}", r_dict["pts"], r_dict["ancho_m"] * 0.5, Z_ROAD_BOT, z_r, mats["asphalt_road"], col)
-
-    # 4. Demarcación vial por lado (bordes/brocales exteriores continuos en cruces en T)
-    all_road_ribbons = [
-        (n_pts, n_hw),
-        (s_pts, s_hw),
-        (se_pts, se_hw),
-        (r_dist_pts, r_dist_hw),
-        (r_so_pts, r_so_hw),
-        (nw_pts, nw_hw),
-        (wret_pts, wret_hw),
-        (wpark_pts, wpark_hw),
-    ]
-    crosswalk_disks = [
-        (-141.1, -58.8, 3.6),
-        (52.9, -90.2, 3.2),
-        (68.7, -80.1, 3.2),
-        (77.0, -103.2, 3.2),
-    ]
-
-    def _draw_markings(
-        tag: str,
-        pts: list[tuple[float, float]],
-        hw: float,
-        z_top: float,
-        center_mode: str,
-        disks_i: Sequence[tuple[float, float, float]],
-        disks_d: Sequence[tuple[float, float, float]],
-        disks_c: Sequence[tuple[float, float, float]],
-        skip_curbs: bool = False,
-    ) -> None:
-        edge_blockers = [(op, ohw - 0.10) for op, ohw in all_road_ribbons if op is not pts]
-        curb_blockers = [(op, ohw + 0.25) for op, ohw in all_road_ribbons if op is not pts]
-        for s_lbl, sgn, s_disks in (("I", 1.0, disks_i), ("D", -1.0, disks_d)):
-            edge_raw = offset_polyline_2d(pts, sgn * (hw - 0.35))
-            e_runs = _clip_polyline_outside_disks(edge_raw, s_disks) if s_disks else [edge_raw]
-            ei = 0
-            for e0 in e_runs:
-                for run in _trim_polyline_outside_ribbons(e0, edge_blockers):
-                    ei += 1
-                    _create_extruded_ribbon(f"M3_Av_{tag}_Borde_{s_lbl}_{ei:02d}", run, 0.065, z_top, z_top + 0.006, mats["white_paint"], col)
-            if not skip_curbs:
-                curb_raw = offset_polyline_2d(pts, sgn * (hw + 0.16))
-                c_runs = _clip_polyline_outside_disks(curb_raw, s_disks) if s_disks else [curb_raw]
-                ci = 0
-                for c0 in c_runs:
-                    for run in _trim_polyline_outside_ribbons(c0, curb_blockers):
-                        ci += 1
-                        _create_extruded_ribbon(f"M3_Av_{tag}_Brocal_{s_lbl}_{ci:02d}", run, 0.15, Z_ROAD_BOT, 0.02, mats["concrete_light"], col)
-
-        # Marcas centrales recortadas también fuera de pasos de cebra y líneas de pare
-        center_clip = list(disks_c) + crosswalk_disks
-        if center_mode == "dash_white":
-            for ri, run in enumerate(_clip_polyline_outside_disks(pts, center_clip), start=1):
-                for di, seg in enumerate(compute_road_dash_segments(run, dash_len=3.5, gap_len=5.5), start=1):
-                    _create_extruded_ribbon(f"M3_Av_{tag}_Dash_{ri}_{di:02d}", seg, 0.06, z_top, z_top + 0.006, mats["white_paint"], col)
-        elif center_mode == "double_yellow_then_dash":
-            bidir = [p for p in pts if p[0] <= 106.0]
-            dual = [p for p in pts if p[0] >= 118.0]
-            for ri, run in enumerate(_clip_polyline_outside_disks(bidir, center_clip), start=1):
-                for idx, off in enumerate((-0.14, 0.14), start=1):
-                    _create_extruded_ribbon(f"M3_Av_{tag}_DA_{ri}_{idx}", offset_polyline_2d(run, off), 0.055, z_top, z_top + 0.008, mats["yellow_paint"], col)
-            for ri, run in enumerate(_clip_polyline_outside_disks(dual, center_clip), start=1):
-                for di, seg in enumerate(compute_road_dash_segments(run, dash_len=3.5, gap_len=5.5), start=1):
-                    _create_extruded_ribbon(f"M3_Av_{tag}_Dash_{ri}_{di:02d}", seg, 0.06, z_top, z_top + 0.006, mats["white_paint"], col)
-        elif center_mode == "ramal_dist":
-            # Línea blanca continua últimos 32 m antes de Plaza JAA
-            cum = [0.0]
-            for a, b in zip(pts[:-1], pts[1:]):
-                cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
-            split_s = max(0.0, cum[-1] - 32.0)
-            dash_part = [p for p, cs in zip(pts, cum) if cs <= split_s + 2.5]
-            solid_part = [p for p, cs in zip(pts, cum) if cs >= split_s]
-            for ri, run in enumerate(_clip_polyline_outside_disks(dash_part, center_clip), start=1):
-                for di, seg in enumerate(compute_road_dash_segments(run, dash_len=3.5, gap_len=5.5), start=1):
-                    _create_extruded_ribbon(f"M3_Av_{tag}_Dash_{ri}_{di:02d}", seg, 0.06, z_top, z_top + 0.006, mats["white_paint"], col)
-            for ri, run in enumerate(_clip_polyline_outside_disks(solid_part, center_clip), start=1):
-                _create_extruded_ribbon(f"M3_Av_{tag}_Solid_{ri}", run, 0.07, z_top, z_top + 0.007, mats["white_paint"], col)
-        elif center_mode == "double_yellow":
-            for ri, run in enumerate(_clip_polyline_outside_disks(pts, center_clip), start=1):
-                for idx, off in enumerate((-0.14, 0.14), start=1):
-                    _create_extruded_ribbon(f"M3_Av_{tag}_DA_{ri}_{idx}", offset_polyline_2d(run, off), 0.055, z_top, z_top + 0.008, mats["yellow_paint"], col)
-
-    d = junction_disks
-    _draw_markings("Norte", n_pts, n_hw, z_norte, "double_yellow_then_dash", [d[4], d[5], d[6]], [d[1], d[2], d[3]], [d[1], d[2], d[3], d[5], d[6]])
-    _draw_markings("Sur", s_pts, s_hw, z_sur, "dash_white", [], [d[2]], [d[2]])
-    _draw_markings("SE", se_pts, se_hw, z_se, "dash_white", [d[0], d[1]], [d[1]], [d[0], d[1]])
-    _draw_markings("RDist", r_dist_pts, r_dist_hw, z_ram, "ramal_dist", [d[0], d[2]], [d[0], d[2]], [d[0], d[2]])
-    _draw_markings("RSO", r_so_pts, r_so_hw, z_ram, "double_yellow", [d[3]], [], [d[3]])
-    _draw_markings("RNW", nw_pts, nw_hw, z_ram, "dash_white", [d[5]], [d[5], d[7]], [d[5], d[7]])
-    _draw_markings("WRet", wret_pts, wret_hw, z_ram, "dash_white", [d[6], d[7]], [d[6], d[7]], [d[6], d[7]], skip_curbs=True)
-    _draw_markings("WPark", wpark_pts, wpark_hw, z_ram, "dash_white", [d[6]], [d[6]], [d[6]], skip_curbs=True)
-
-    # Chevron blanco de divergencia sobre la cuña asfaltada de Plaza JAA Oeste
-    def _add_gore_chevrons(
-        tag: str,
-        apex: tuple[float, float],
-        base_l: tuple[float, float],
-        base_r: tuple[float, float],
-        n_bars: int,
-        z_bot: float,
-        z_top: float,
-    ) -> None:
-        _create_extruded_ribbon(f"M3_Av_Gore_{tag}_L", [apex, base_l], 0.08, z_bot, z_top, mats["white_paint"], col)
-        _create_extruded_ribbon(f"M3_Av_Gore_{tag}_R", [apex, base_r], 0.08, z_bot, z_top, mats["white_paint"], col)
-        for bi in range(1, n_bars + 1):
-            t_l = bi / (n_bars + 0.8)
-            t_r = min(0.95, t_l + 0.14)
-            pl = (apex[0] + (base_l[0] - apex[0]) * t_l, apex[1] + (base_l[1] - apex[1]) * t_l)
-            pr = (apex[0] + (base_r[0] - apex[0]) * t_r, apex[1] + (base_r[1] - apex[1]) * t_r)
-            _create_extruded_ribbon(f"M3_Av_Gore_{tag}_C{bi}", [pl, pr], 0.14, z_bot, z_top, mats["white_paint"], col)
-
-    _add_gore_chevrons("PlazaJAA_Oeste", (4.0, -67.6), (13.5, -66.3), (13.5, -70.6), 3, z_se, Z_ROAD_TOP + 0.007)
-
-    # 5. 5 pasos de cebra perpendiculares reales + líneas de pare (0.40 m, 2.0 m antes de cada cebra)
-    def _add_stop_bar(name: str, cx: float, cy: float, yaw_rad: float, road_width_m: float, offset_along_m: float, z_bot: float, z_top: float) -> None:
-        import bmesh  # type: ignore
-        from mathutils import Matrix  # type: ignore
-
-        px = cx + math.cos(yaw_rad) * offset_along_m
-        py = cy + math.sin(yaw_rad) * offset_along_m
-        bm = bmesh.new()
-        bmesh.ops.create_cube(
-            bm,
-            size=1.0,
-            matrix=Matrix.Translation((px, py, 0.5 * (z_bot + z_top)))
-            @ Matrix.Rotation(yaw_rad, 4, "Z")
-            @ Matrix.Diagonal((0.40, max(2.0, road_width_m - 0.9), max(0.004, z_top - z_bot), 1.0)),
+        r_dict = ext[r_key]
+        _create_flat_ribbon(
+            f"M3_Av_Aeropuerto_{label}",
+            r_dict["pts"],
+            r_dict["ancho_m"] * 0.5,
+            z_plane,
+            road_mat,
+            col,
         )
-        _link_bmesh_obj(name, bm, mats["white_paint"], col)
 
-    _create_oriented_crosswalk("M3_Av_Cebra_Acceso", -158.0, -35.0, math.pi * 0.5, 9.2, 6, 2.2, Z_ROAD_TOP - 0.005, Z_ROAD_TOP + 0.006, mats["white_paint"], col)
-    _add_stop_bar("M3_Av_Acceso_Linea_Pare", -158.0, -35.0, math.pi * 0.5, 9.2, -2.0, Z_ROAD_TOP - 0.005, Z_ROAD_TOP + 0.006)
-
-    yaw_aerop = _polyline_yaw_near(n_pts, -141.1, -58.8)
-    _create_oriented_crosswalk("M3_Av_Cebra_AvAerop", -141.1, -58.8, yaw_aerop, 8.6, 6, 2.4, z_norte, z_norte + 0.008, mats["white_paint"], col)
-    _add_stop_bar("M3_Av_Linea_Pare_AvAerop", -141.1, -58.8, yaw_aerop, 8.6, 2.9, z_norte, z_norte + 0.008)
-
-    yaw_jaa_o = _polyline_yaw_near(se_pts, 52.9, -90.2)
-    _create_oriented_crosswalk("M3_Av_Cebra_JAA_Oeste", 52.9, -90.2, yaw_jaa_o, 7.4, 6, 2.2, z_se, Z_ROAD_TOP + 0.008, mats["white_paint"], col)
-    _add_stop_bar("M3_Av_Linea_Pare_JAA_Oeste", 52.9, -90.2, yaw_jaa_o, 7.4, -2.0, z_se, Z_ROAD_TOP + 0.008)
-
-    yaw_jaa_n = _polyline_yaw_near(r_dist_pts, 68.7, -80.1)
-    _create_oriented_crosswalk("M3_Av_Cebra_JAA_Norte", 68.7, -80.1, yaw_jaa_n, 7.4, 6, 2.2, z_ram, Z_ROAD_TOP + 0.008, mats["white_paint"], col)
-    _add_stop_bar("M3_Av_Linea_Pare_JAA_Norte", 68.7, -80.1, yaw_jaa_n, 7.4, -2.0, z_ram, Z_ROAD_TOP + 0.008)
-
-    yaw_jaa_se = _polyline_yaw_near(se_pts, 77.0, -103.2)
-    _create_oriented_crosswalk("M3_Av_Cebra_JAA_SE", 77.0, -103.2, yaw_jaa_se, 7.4, 6, 2.2, z_se, Z_ROAD_TOP + 0.008, mats["white_paint"], col)
-    _add_stop_bar("M3_Av_Linea_Pare_JAA_SE", 77.0, -103.2, yaw_jaa_se, 7.4, 2.0, z_se, Z_ROAD_TOP + 0.008)
-
-    # 6. 3 islas viales con brocal + 2 medianas divididas con remate semicircular ("nariz de toro")
-    _create_curbed_island("M3_Ctx_PlazaJAA", islands["plaza_jaa"], Z_ROAD_BOT, 0.04, mats["concrete_light"], mats["wild_meadow"], col, curb_w=0.28, smooth_passes=1)
-    agua_pts = [(25.5, -70.0), (46.5, -63.5), (41.0, -73.5)]
-    _create_extruded_poly("M3_Ctx_PlazaJAA_Agua", agua_pts, -0.05, 0.035, mats["plaza_water"], col, uv_scale=2.0)
-    _create_extruded_ribbon("M3_Ctx_PlazaJAA_Agua_Borde", agua_pts + [agua_pts[0]], 0.18, -0.05, 0.07, mats["concrete_light"], col)
-    _create_extruded_poly("M3_Ctx_PlazaJAA_Anden", [(44.5, -74.5), (64.0, -59.8), (55.5, -76.5)], -0.04, 0.045, mats["concrete_light"], col, uv_scale=3.0)
-    _create_extruded_poly("M3_Ctx_PlazaJAA_Isla", [(48.0, -72.8), (60.0, -63.5), (55.0, -74.8)], -0.02, 0.07, mats["terracotta_canopy"], col, uv_scale=2.0)
-    _create_box("M3_Ctx_PlazaJAA_Monumento", 54.2, 55.8, -71.2, -69.6, 0.07, 1.95, mats["white_paint"], col)
-
-    _create_curbed_island("M3_Isla_Gore_SE", islands["gore_se"], Z_ROAD_BOT, 0.04, mats["concrete_light"], mats["grass_median"], col, curb_w=0.24, smooth_passes=1)
-    _create_curbed_island("M3_Isla_Distribuidor_Oeste", islands["isla_west"], Z_ROAD_BOT, 0.04, mats["concrete_light"], mats["grass_median"], col, curb_w=0.24, smooth_passes=1)
-
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Isla_Central_Brocal", i_pts, i_hw, Z_ROAD_BOT, 0.08, mats["concrete_light"], col)
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Isla_Central_Cesped", i_pts, min(0.82, i_hw - 0.24), 0.08, 0.13, mats["grass_median"], col)
-    _create_extruded_poly("M3_Av_Aeropuerto_Isla_Central_Nariz_Brocal", _disk_poly_2d(118.0, -32.0, i_hw, 12), Z_ROAD_BOT, 0.079, mats["concrete_light"], col, uv_scale=3.0)
-    _create_extruded_poly("M3_Av_Aeropuerto_Isla_Central_Nariz_Cesped", _disk_poly_2d(118.0, -32.0, i_hw - 0.24, 12), 0.079, 0.129, mats["grass_median"], col, uv_scale=3.0)
-
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Isla_Central_SE_Brocal", ise_pts, ise_hw, Z_ROAD_BOT, 0.08, mats["concrete_light"], col)
-    _create_extruded_ribbon("M3_Av_Aeropuerto_Isla_Central_SE_Cesped", ise_pts, min(0.92, ise_hw - 0.24), 0.08, 0.13, mats["grass_median"], col)
-    _create_extruded_poly("M3_Av_Aeropuerto_Isla_Central_SE_Nariz_Brocal", _disk_poly_2d(109.0, -120.5, ise_hw, 12), Z_ROAD_BOT, 0.079, mats["concrete_light"], col, uv_scale=3.0)
-    _create_extruded_poly("M3_Av_Aeropuerto_Isla_Central_SE_Nariz_Cesped", _disk_poly_2d(109.0, -120.5, ise_hw - 0.24, 12), 0.079, 0.129, mats["grass_median"], col, uv_scale=3.0)
-
-    # 7. Defensa metálica galvanizada continua (X in [40, 260], lado norte) + cerca de postes blancos (X in [-94, 210])
-    guard_src = [p for p in n_pts if 40.0 <= p[0] <= 260.0]
-    if len(guard_src) >= 2:
-        guard_line = offset_polyline_2d(guard_src, n_hw + 0.65)
-        _create_extruded_ribbon("M3_Av_Aeropuerto_Defensa_Norte_1", guard_line, 0.06, 0.55, 0.80, mats["metal_galv"], col)
-        for gi, (gx, gy, _gyaw) in enumerate(compute_road_streetlight_poses(guard_line, spacing_m=4.5, lateral_offset_m=0.0), start=1):
-            _create_box(f"M3_Av_Defensa_Poste_1_{gi:02d}", gx - 0.05, gx + 0.05, gy - 0.05, gy + 0.05, Z_TERRAIN_TOP, 0.85, mats["metal_galv"], col)
-
-    wf_src = [p for p in n_pts if -94.0 <= p[0] <= 210.0]
-    if len(wf_src) >= 2:
-        wf_line = offset_polyline_2d(wf_src, n_hw + 2.0)
-        for wi, (wx, wy, _wyaw) in enumerate(compute_road_streetlight_poses(wf_line, spacing_m=5.2, lateral_offset_m=0.0), start=1):
-            _create_box(f"M3_Cerca_Blanca_Poste_{wi:02d}", wx - 0.08, wx + 0.08, wy - 0.08, wy + 0.08, Z_MEADOW_TOP, 1.55, mats["white_paint"], col)
-
-    # 8. Postes de alumbrado público reales (estrictamente fuera de discos de intersección y calzadas secundarias)
-    def _lamp_dist_to_seg(px: float, py: float, a: tuple[float, float], b: tuple[float, float]) -> float:
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        d2 = dx * dx + dy * dy
-        t = 0.0 if d2 < 1e-12 else max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / d2))
-        return math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy))
-
-    tpl_lamp = (tpls.get("highway_lamp") or tpls.get("street_lamp")) if tpls else None
-    north_lamp_src = [p for p in n_pts if -440.0 <= p[0] <= 105.0]
-    for li, (lx, ly, lyaw) in enumerate(compute_road_streetlight_poses(north_lamp_src, spacing_m=42.0, lateral_offset_m=n_hw + 0.90), start=1):
-        if any(math.hypot(lx - dx, ly - dy) < r + 1.0 for dx, dy, r in junction_disks):
-            continue
-        if any(
-            _lamp_dist_to_seg(lx, ly, opts[i], opts[i + 1]) < ohw + 0.85
-            for opts, ohw in all_road_ribbons[1:]
-            for i in range(len(opts) - 1)
-        ):
-            continue
-        z_lamp = Z_MEADOW_TOP if (-97.0 <= lx <= 290.0 and ly <= 46.5) else (Z_ROAD_TOP - 0.025)
-        if tpl_lamp is not None:
-            lamp_h = max(0.5, float(tpl_lamp[2].z - tpl_lamp[1].z))
-            arm_az = math.degrees(lyaw) - 90.0 - float(tpl_lamp[4])
-            _spawn_instance(f"M3_Av_Luminaria_Norte_{li:02d}", tpl_lamp, col, pos=(lx, ly, z_lamp), rot_deg=(0.0, 0.0, arm_az), scale=8.2 / lamp_h)
-        else:
-            _add_streetlight(f"M3_Av_Luminaria_Norte_{li:02d}", lx, ly, lyaw, z_lamp, False, mats["metal_galv"], mats["lamp_led"], col)
-
-    for mtag, mpts in (("Este", i_pts), ("SE", ise_pts)):
-        for li, (lx, ly, lyaw) in enumerate(compute_road_streetlight_poses(mpts, spacing_m=46.0, lateral_offset_m=0.0), start=1):
-            if any(math.hypot(lx - dx, ly - dy) < r + 1.0 for dx, dy, r in junction_disks):
-                continue
-            if tpl_lamp is not None:
-                lamp_h = max(0.5, float(tpl_lamp[2].z - tpl_lamp[1].z))
-                for suf, ddeg, sgn in (("A", -90.0, -1.0), ("B", 90.0, 1.0)):
-                    lx_s = lx + sgn * 1.15 * math.cos(lyaw)
-                    ly_s = ly + sgn * 1.15 * math.sin(lyaw)
-                    if any(math.hypot(lx_s - dx, ly_s - dy) < r + 1.0 for dx, dy, r in junction_disks):
-                        continue
-                    arm_az = math.degrees(lyaw) + ddeg - float(tpl_lamp[4])
-                    _spawn_instance(f"M3_Av_Luminaria_{mtag}_{li:02d}_{suf}", tpl_lamp, col, pos=(lx_s, ly_s, 0.13), rot_deg=(0.0, 0.0, arm_az), scale=8.2 / lamp_h)
-            else:
-                _add_streetlight(f"M3_Av_Luminaria_{mtag}_{li:02d}", lx, ly, lyaw, 0.13, True, mats["metal_galv"], mats["lamp_led"], col)
 
 
 def _build_galeria_comercial(
@@ -4767,6 +4348,168 @@ def _build_surrounding_airport_context(
             _create_box(f"M3_Ctx_Maersk_Cont_{ci:02d}", x0, x1, y0, y1, -0.14, -0.14 + ch, mats[mk], col, uv_scale=2.5)
 
 
+def _build_court_volleyball_net(
+    col_dep: Any,
+    mats: dict[str, Any],
+    tpls: dict[str, Any] | None = None,
+) -> None:
+    """Construye una malla reglamentaria FIVB de voleibol (2.43 m) centrada en Cancha_Losa_FIBA."""
+    import bmesh  # type: ignore
+    import bpy  # type: ignore
+    from mathutils import Matrix, Vector  # type: ignore
+
+    x_net = -55.500
+    y_side_s = -11.950
+    y_side_n = 1.950
+    y_net_s = -12.150
+    y_net_n = 2.150
+    y_pole_s = -12.550
+    y_pole_n = 2.550
+    z_floor = 0.100
+    z_net_bot = 1.530
+    z_net_top = 2.530
+    z_pole_top = 2.650
+
+    def _finish_bm(bm: Any, name: str, mat: Any) -> Any:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new(name)
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.use_auto_smooth = True
+        mesh.auto_smooth_angle = math.radians(35.0)
+        obj = bpy.data.objects.new(name, mesh)
+        obj.data.materials.append(mat)
+        col_dep.objects.link(obj)
+        return obj
+
+    def _add_box(bm: Any, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> None:
+        cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+        m = Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1.0))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+
+    def _add_cyl_z(bm: Any, x: float, y: float, z0: float, z1: float, r: float, segs: int = 16) -> None:
+        h = z1 - z0
+        m = Matrix.Translation((x, y, z0 + 0.5 * h))
+        bmesh.ops.create_cone(
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=segs,
+            radius1=r,
+            radius2=r,
+            depth=h,
+            matrix=m,
+        )
+
+    def _add_segment(bm: Any, p0: tuple[float, float, float], p1: tuple[float, float, float], r: float, segs: int = 4) -> None:
+        v0 = Vector(p0)
+        v1 = Vector(p1)
+        dv = v1 - v0
+        length = dv.length
+        if length < 1e-6:
+            return
+        mid = 0.5 * (v0 + v1)
+        rot = Vector((0.0, 0.0, 1.0)).rotation_difference(dv.normalized()).to_matrix().to_4x4()
+        bmesh.ops.create_cone(
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=segs,
+            radius1=r,
+            radius2=r,
+            depth=length,
+            matrix=Matrix.Translation(mid) @ rot,
+        )
+
+    # 1. Postes metálicos galvanizados, collarines en piso, poleas, malacate y cables de tensión
+    bm_poles = bmesh.new()
+    for yp in (y_pole_s, y_pole_n):
+        _add_cyl_z(bm_poles, x_net, yp, z_floor, z_pole_top, 0.045, segs=16)
+        _add_cyl_z(bm_poles, x_net, yp, z_floor, z_floor + 0.018, 0.095, segs=16)
+        # Tapa superior y carcasa de polea
+        _add_cyl_z(bm_poles, x_net, yp, z_pole_top, z_pole_top + 0.014, 0.052, segs=16)
+        _add_box(bm_poles, x_net - 0.022, x_net + 0.022, yp - 0.062, yp + 0.062, 2.495, 2.555)
+        # Brazos de anclaje inferior/medio para amarres laterales
+        for zs in (1.555, 1.86, 2.20):
+            y_end = y_net_s if yp < -5.0 else y_net_n
+            _add_segment(bm_poles, (x_net, yp, zs), (x_net, y_end, zs), 0.0035, segs=6)
+    # Cable superior e inferior continuos
+    _add_segment(bm_poles, (x_net, y_pole_s, 2.505), (x_net, y_pole_n, 2.505), 0.0045, segs=6)
+    _add_segment(bm_poles, (x_net, y_pole_s, 1.555), (x_net, y_pole_n, 1.555), 0.0038, segs=6)
+    # Malacate y manivela en poste sur (cara -Y)
+    _add_box(bm_poles, x_net - 0.048, x_net + 0.048, y_pole_s - 0.145, y_pole_s - 0.045, 1.255, 1.385)
+    _add_segment(bm_poles, (x_net, y_pole_s - 0.11, 1.32), (x_net, y_pole_s - 0.055, 2.505), 0.0038, segs=6)
+    _add_segment(bm_poles, (x_net + 0.048, y_pole_s - 0.115, 1.32), (x_net + 0.125, y_pole_s - 0.115, 1.32), 0.009, segs=8)
+    _add_segment(bm_poles, (x_net + 0.125, y_pole_s - 0.115, 1.32), (x_net + 0.125, y_pole_s - 0.115, 1.48), 0.009, segs=8)
+    _add_segment(bm_poles, (x_net + 0.125, y_pole_s - 0.115, 1.48), (x_net + 0.195, y_pole_s - 0.115, 1.48), 0.011, segs=8)
+    _finish_bm(bm_poles, "M3_Cancha_Voleibol_Postes", mats["metal_galv"])
+
+    # 2. Protectores acolchados azules
+    bm_pads = bmesh.new()
+    for yp in (y_pole_s, y_pole_n):
+        _add_cyl_z(bm_pads, x_net, yp, 0.135, 2.050, 0.082, segs=16)
+    _finish_bm(bm_pads, "M3_Cancha_Voleibol_Protectores", mats["volley_pad_blue"])
+
+    # 3. Correas de velcro negras y varillas/fundas laterales
+    bm_straps = bmesh.new()
+    for yp in (y_pole_s, y_pole_n):
+        for zs in (0.30, 0.85, 1.40, 1.92):
+            _add_cyl_z(bm_straps, x_net, yp, zs - 0.0175, zs + 0.0175, 0.085, segs=16)
+    _add_box(bm_straps, x_net - 0.012, x_net + 0.012, y_net_s - 0.022, y_net_s - 0.002, z_net_bot, z_net_top)
+    _add_box(bm_straps, x_net - 0.012, x_net + 0.012, y_net_n + 0.002, y_net_n + 0.022, z_net_bot, z_net_top)
+    _add_segment(bm_straps, (x_net + 0.125, y_pole_s - 0.115, 1.48), (x_net + 0.205, y_pole_s - 0.115, 1.48), 0.014, segs=8)
+    _finish_bm(bm_straps, "M3_Cancha_Voleibol_Correas_Protector", mats["metal_black"])
+
+    # 4. Bandas blancas (superior 7 cm, inferior 5 cm y 2 bandas laterales de 5 cm sobre líneas 9.00 m)
+    bm_tapes = bmesh.new()
+    _add_box(bm_tapes, x_net - 0.010, x_net + 0.010, y_net_s, y_net_n, z_net_top - 0.070, z_net_top)
+    _add_box(bm_tapes, x_net - 0.008, x_net + 0.008, y_net_s, y_net_n, z_net_bot, z_net_bot + 0.050)
+    for ys in (y_side_s, y_side_n):
+        _add_box(bm_tapes, x_net - 0.012, x_net + 0.012, ys - 0.025, ys + 0.025, z_net_bot, z_net_top)
+    _finish_bm(bm_tapes, "M3_Cancha_Voleibol_Bandas_Blancas", mats["volley_tape_white"])
+
+    # 5. Red real 3D de cuadros 10 x 10 cm (97 cuerdas verticales + 8 horizontales)
+    bm_net = bmesh.new()
+    z_m0 = z_net_bot + 0.050
+    z_m1 = z_net_top - 0.070
+    r_cord = 0.0030
+    for iy in range(144):
+        yv = y_net_s + iy * 0.10
+        _add_segment(bm_net, (x_net, yv, z_m0), (x_net, yv, z_m1), r_cord, segs=4)
+    n_hz = 8
+    for iz in range(1, n_hz + 1):
+        zv = z_m0 + iz * ((z_m1 - z_m0) / (n_hz + 1))
+        _add_segment(bm_net, (x_net, y_net_s, zv), (x_net, y_net_n, zv), r_cord, segs=4)
+    _finish_bm(bm_net, "M3_Cancha_Voleibol_Red_Malla", mats["volley_net_cord"])
+
+    # 6. Antenas oficiales de fibra de vidrio (18 franjas de 10 cm: Z = 1.530..3.330, +0.80 m sobre banda)
+    bm_ant_r = bmesh.new()
+    bm_ant_w = bmesh.new()
+    x_ant = x_net - 0.018
+    for ys in (y_side_s, y_side_n):
+        for s_idx in range(18):
+            za0 = z_net_bot + s_idx * 0.10
+            za1 = za0 + 0.10
+            bm_tgt = bm_ant_r if (s_idx % 2 == 0) else bm_ant_w
+            _add_cyl_z(bm_tgt, x_ant, ys, za0, za1, 0.006, segs=8)
+    _finish_bm(bm_ant_r, "M3_Cancha_Voleibol_Antenas_Rojo", mats["volley_antenna_red"])
+    _finish_bm(bm_ant_w, "M3_Cancha_Voleibol_Antenas_Blanco", mats["volley_tape_white"])
+
+    # 7. Balón Mikasa oficial (0.21 m) apoyado en la cancha junto al centro
+    tpl_vb = tpls.get("volleyball") if tpls else None
+    if tpl_vb is not None:
+        vb_h = max(0.05, float(tpl_vb[2].z - tpl_vb[1].z))
+        _spawn_instance(
+            "M3_Cancha_Voleibol_Balon",
+            tpl_vb,
+            col_dep,
+            pos=(-57.60, -4.10, z_floor),
+            rot_deg=(0.0, 0.0, 35.0),
+            scale=0.21 / vb_h,
+        )
+    print(f"[OK] Malla reglamentaria FIVB de voleibol construida en X={x_net:.2f}, Z_top={z_net_top:.2f} (balon={'OK' if tpl_vb else 'omitido'})", flush=True)
+
+
 def _build_macro_terrain_and_roads(
     contract: dict[str, Any],
     col: Any,
@@ -4822,10 +4565,9 @@ def _build_macro_terrain_and_roads(
     _add_fence_run("M3_Valla_Negra_Norte", (porton_x, porton_y1), (porton_x, 45.0), 2.15, 4.0, Z_PARKING_TOP, mats["metal_black"], col)
     _add_fence_run("M3_Cerca_Aeropuerto_Norte", (-206.0, 46.5), (200.0, 46.5), 2.60, 6.0, Z_TERRAIN_TOP, mats["metal_galv"], col)
 
-    # Galería comercial con 7 locales reales + Food Kart + Contexto aeroportuario ampliado
+    # Galería comercial con 7 locales reales + Food Kart (hangares, galpones y MAERSK provienen de M4)
     _build_galeria_comercial(contract, col, mats, tpls=tpls)
     _build_foodkart_plaza(contract, col, mats)
-    _build_surrounding_airport_context(col, mats, tpls=tpls)
 
     # Cobertizo blanco norte (pabellón de servicios rodeado de grama silvestre)
     sx0, sx1, sy0, sy1 = contract["edificios_contexto_existentes_m"]["cobertizo_blanco_norte"]["bbox_m3"]
@@ -5140,6 +4882,8 @@ def build_scene(
             prefer_res="1k",
         ) or _make_pbr_mat(mname, (*tint, 1.0), roughness=0.56, metallic=0.48)
 
+    flat_road_mat = _make_flat_road_guide_mat("M3_Asfalto_Vial_Plano")
+
     mats: dict[str, Any] = {
         "ortho_terrain": _make_ortho_with_pbr_mat(
             "M3_Ortofoto_Terreno",
@@ -5151,25 +4895,8 @@ def build_scene(
             prefer_res="1k",
         ),
         "horizon_meadow": _make_wild_meadow_horizon_mat("M3_Grama_Contexto_Extendido"),
-        "asphalt_road": _make_highway_asphalt_mat("M3_Asfalto_Vial_PBR"),
-        "asphalt_junction": _make_junction_asphalt_mat("M3_Asfalto_Interseccion_PBR"),
-        "road_shoulder": _make_texset_pbr_mat(
-            "M3_Hombrillo_Grava",
-            "aerial_grass_rock",
-            uv_scale=(0.65, 0.65, 0.65),
-            tint=(0.82, 0.78, 0.70),
-            tint_fac=0.55,
-            sat_mult=0.28,
-            val_mult=0.34,
-            normal_strength=0.95,
-            rough_mult=0.12,
-            rough_add=0.84,
-            specular_val=0.10,
-            ao_fac=0.0,
-            macro_scale=0.08,
-            macro_fac=0.40,
-            prefer_res="1k",
-        ) or _make_pbr_mat("M3_Hombrillo_Grava", (0.045, 0.042, 0.036, 1.0), roughness=0.92),
+        "asphalt_road": flat_road_mat,
+        "asphalt_junction": flat_road_mat,
         "concrete_parking": _make_weathered_parking_concrete_mat("M3_Concreto_Estacionamiento"),
         "concrete_light": _make_texset_pbr_mat(
             "M3_Concreto_Claro",
@@ -5296,19 +5023,6 @@ def build_scene(
             macro_fac=0.20,
             prefer_res="1k",
         ) or _make_pbr_mat("M3_Friso_Azul_Servicios", (0.04, 0.11, 0.24, 1.0), roughness=0.76),
-        "stucco_warm": _make_texset_pbr_mat(
-            "M3_Friso_Hangar_Beige",
-            "painted_plaster_wall",
-            uv_scale=(0.32, 0.32, 0.32),
-            tint=(0.86, 0.74, 0.60),
-            tint_fac=0.65,
-            val_mult=0.82,
-            normal_strength=0.70,
-            ao_fac=0.0,
-            macro_scale=0.08,
-            macro_fac=0.34,
-            prefer_res="1k",
-        ) or _make_pbr_mat("M3_Friso_Hangar_Beige", (0.50, 0.42, 0.33, 1.0), roughness=0.86),
         "terracotta_canopy": _make_texset_pbr_mat(
             "M3_Alero_Terracota",
             "corrugated_steel_009",
@@ -5394,7 +5108,6 @@ def build_scene(
             emission_color=(1.0, 0.76, 0.42, 1.0),
             emission_strength=0.45,
         ),
-        "plaza_water": _make_plaza_water_mat("M3_PlazaJAA_Agua"),
         "fk_charcoal": _fk_mat("M3_FK_Cont_Carbon", (0.12, 0.13, 0.15), val=0.37, sat=0.20),
         "fk_cyan": _fk_mat("M3_FK_Cont_Cian", (0.18, 0.62, 0.78), val=0.78, sat=0.84),
         "fk_mint": _fk_mat("M3_FK_Cont_Menta", (0.28, 0.74, 0.56), val=0.78, sat=0.80),
@@ -5402,23 +5115,6 @@ def build_scene(
         "fk_mustard": _fk_mat("M3_FK_Cont_Mostaza", (0.90, 0.66, 0.14), val=0.79, sat=0.88),
         "fk_sky": _fk_mat("M3_FK_Cont_AzulCielo", (0.30, 0.52, 0.88), val=0.77, sat=0.82),
         "fk_rust": _fk_mat("M3_FK_Muro_Oxido", (0.36, 0.18, 0.10), val=0.34, sat=0.78),
-        "hangar_door_dark": _make_texset_pbr_mat(
-            "M3_Hangar_Porton_Oscuro",
-            "corrugated_iron",
-            uv_scale=(0.55, 0.55, 0.55),
-            tint=(0.16, 0.17, 0.19),
-            tint_fac=0.85,
-            val_mult=0.36,
-            sat_mult=0.25,
-            normal_strength=1.15,
-            rough_mult=0.78,
-            rough_add=0.14,
-            specular_val=0.32,
-            ao_fac=0.0,
-            use_metal_map=False,
-            metallic_fallback=0.58,
-            prefer_res="1k",
-        ) or _make_pbr_mat("M3_Hangar_Porton_Oscuro", (0.04, 0.045, 0.05, 1.0), roughness=0.55, metallic=0.58),
         "white_roof": _make_texset_pbr_mat(
             "M3_Cobertizo_Blanco",
             "corrugated_iron",
@@ -5499,7 +5195,6 @@ def build_scene(
             noise_scale=1.8,
             bump_strength=0.12,
         ),
-        "grass_median": _make_wild_meadow_grass_mat("M3_Cesped_Mediana"),
         "lamp_led": _make_pbr_mat(
             "M3_Luminaria_LED",
             (0.95, 0.96, 0.98, 1.0),
@@ -5507,6 +5202,10 @@ def build_scene(
             emission_color=(1.0, 0.96, 0.86, 1.0),
             emission_strength=2.5,
         ),
+        "volley_net_cord": _make_pbr_mat("M3_Voleibol_Red_Cuerda", (0.032, 0.034, 0.038, 1.0), roughness=0.82, metallic=0.0),
+        "volley_tape_white": _make_pbr_mat("M3_Voleibol_Banda_Blanca", (0.84, 0.84, 0.82, 1.0), roughness=0.72, metallic=0.0),
+        "volley_pad_blue": _make_pbr_mat("M3_Voleibol_Protector_Azul", (0.035, 0.115, 0.340, 1.0), roughness=0.48, metallic=0.0),
+        "volley_antenna_red": _make_pbr_mat("M3_Voleibol_Antena_Roja", (0.62, 0.028, 0.025, 1.0), roughness=0.38, metallic=0.0),
     }
 
     for sign_fn in (
@@ -5570,6 +5269,8 @@ def build_scene(
 
     tpls: dict[str, Any] = {} if args.skip_append else _load_m3_templates()
     _log_mem("tras_cargar_templates_m3")
+    if not args.skip_append:
+        _build_court_volleyball_net(cols["M3_Area_Deportiva_Integrada"], mats, tpls=tpls)
 
     _build_macro_terrain_and_roads(contract, cols["M3_Macro_Terreno_y_Vialidad"], mats, tpls=tpls)
     _build_parking_and_track(contract, cols["M3_Estacionamiento_y_Pista_Ovalo"], mats, tpls=tpls)

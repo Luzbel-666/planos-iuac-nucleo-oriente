@@ -1,0 +1,83 @@
+{
+  "blender_version": "3.6.23",
+  "blend_path": "/home/antigravity/planos-iuac-nucleo-oriente/escenas/trabajo/M6_auditoria_rao_pb/escena_rao_pb_m6.blend",
+  "blend_size_bytes": 420505089,
+  "blend_size_mb": 420.51,
+  "blend_size_mib": 401.02,
+  "V01_entorno_colecciones_tamano": {
+    "pass": true,
+    "root_collections": [
+      "M6_Base_Contexto_Fachada_PB",
+      "M6_PB_RAO_Corregido"
+    ],
+    "pb_object_count": 3578,
+    "ctx_object_count": 176,
+    "broken_instances": [],
+    "resolution": [
+      1920,
+      1080,
+      100
+    ],
+    "size_mb": 420.51,
+    "size_under_450mb": true
+  },
+  "V02_fronteras_estrictas_m1": {
+    "pass": true,
+    "boundary_errors_count": 0,
+    "boundary_errors": [],
+    "recepcion_outside_count": 0,
+    "recepcion_outside": [],
+    "stair_intrusions": [],
+    "roof_bottom_ref_z": 3.6
+  },
+  "V03_integridad_fisica_flotantes_aplastados_zfighting": {
+    "pass": true,
+    "crushed_pb": [],
+    "bad_scales_count": 0,
+    "bad_scales": [],
+    "floating_or_sunk_count": 0,
+    "floating_or_sunk": [],
+    "zfight_count": 0,
+    "zfight_pairs": []
+  },
+  "V04_colisiones_aabb_bvh": {
+    "pass": true,
+    "furniture_instances_checked": 414,
+    "furniture_collisions_count": 0,
+    "furniture_collisions": [],
+    "ctx_facade_collisions_count": 0,
+    "ctx_facade_collisions": []
+  },
+  "V05_puertas_y_senaletica": {
+    "pass": true,
+    "mirrored_or_flipped_objects": []
+  },
+  "V06_pbr_texturas_empaquetado": {
+    "pass": true,
+    "packed_images_total": 932,
+    "unpacked_count": 0,
+    "unpacked": [],
+    "webp_count": 0,
+    "webp": [],
+    "oversized_2k_count": 0,
+    "oversized_2k": [],
+    "broken_tex_links_count": 0,
+    "broken_tex_links": [],
+    "bad_colorspace_count": 0,
+    "bad_colorspace": [],
+    "byte_duplicates_count": 0,
+    "byte_duplicates_sample": [],
+    "bad_mat_nodes_count": 0,
+    "bad_mat_nodes": []
+  },
+  "V07_iluminacion_y_camaras_qa": {
+    "pass": true,
+    "pb_light_count": 42,
+    "lights_out_of_bounds": []
+  },
+  "summary": {
+    "passed": 7,
+    "total": 7,
+    "all_pass": true
+  }
+}

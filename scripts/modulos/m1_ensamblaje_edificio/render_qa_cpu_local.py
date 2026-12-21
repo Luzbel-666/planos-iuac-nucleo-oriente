@@ -7,7 +7,7 @@ de la RAM entre cámaras y evitar OOM (código 137), sin modificar el `.blend` e
 
 Uso:
     python3 scripts/modulos/m1_ensamblaje_edificio/render_qa_cpu_local.py \
-      --views pa_rooms --width 960 --height 540 --samples 24 --noise-threshold 0.05
+      --views pa_rooms --width 854 --height 480 --samples 18 --noise-threshold 0.06
 """
 from __future__ import annotations
 
@@ -66,15 +66,35 @@ VIEW_META: dict[int, tuple[str, str]] = {
     37: ("Cam_M1_PB_37_BanosPB", "pb_08_banos_pb.png"),
     38: ("Cam_M1_PB_38_PasilloCentral", "pb_09_pasillo_central_pb.png"),
     39: ("Cam_M1_PB_39_VestibuloPB", "pb_10_vestibulo_pb.png"),
+    40: ("Cam_M1_PB_40_AulaFoxtrot", "pb_11_aula_foxtrot.png"),
+    41: ("Cam_M1_PB_41_Cafeteria", "pb_12_cafeteria.png"),
+    42: ("Cam_M1_PB_42_AulaGolf", "pb_13_aula_golf.png"),
+    43: ("Cam_M1_PB_43_JefaturaDespacho", "pb_14_jefatura_despacho.png"),
+    44: ("Cam_M1_PB_44_BanoJefatura", "pb_15_bano_jefatura.png"),
+    45: ("Cam_M1_PB_45_AulaIndia", "pb_16_aula_india.png"),
+    46: ("Cam_M1_PB_46_AulaNovember", "pb_17_aula_november.png"),
+    47: ("Cam_M1_PB_47_HallSurAvion", "pb_18_hall_sur_aula_avion.png"),
+    48: ("Cam_M1_PB_48_BanoDamas", "pb_19_bano_damas_pb.png"),
+    49: ("Cam_M1_PB_49_AulaLima", "pb_20_aula_lima.png"),
+    50: ("Cam_M1_PB_50_AulaMikeComp", "pb_21_aula_mike_computacion.png"),
+    51: ("Cam_M1_PB_51_CuartoServicio", "pb_22_cuarto_servicio.png"),
+    52: ("Cam_M1_PB_52_BanosDuchasNorte", "pb_23_banos_duchas_norte.png"),
+    53: ("Cam_M1_PB_53_BanosNWAuditorio", "pb_24_banos_nw_auditorio.png"),
+    54: ("Cam_M1_PB_54_HallCafAud", "pb_25_hall_cafeteria_auditorio.png"),
+    55: ("Cam_M1_PB_55_CoordOficPriv", "pb_26_coord_oficina_privada.png"),
+    56: ("Cam_M1_PB_56_CorredorNorte", "pb_27_corredor_norte_aulas.png"),
+    57: ("Cam_M1_PB_57_AreaCMA", "pb_28_area_cma.png"),
 }
 
 PRESETS: dict[str, list[int]] = {
     "pa_rooms": list(range(11, 24)),
-    "pb_rooms": list(range(30, 40)),
+    "pb_rooms": list(range(30, 58)),
+    "pb_new": list(range(40, 58)),
     "facades": [3, 7, 8, 10],
     "core_qa": list(range(1, 11)),
     "all29": list(range(1, 30)),
     "all39": list(range(1, 40)),
+    "all57": list(range(1, 58)),
 }
 
 
@@ -95,7 +115,7 @@ def resolve_views(spec: str) -> list[int]:
         else:
             idx = int(tok)
             if idx not in VIEW_META:
-                raise ValueError(f"Vista desconocida: {idx} (válidas 1..39)")
+                raise ValueError(f"Vista desconocida: {idx} (válidas 1..57)")
             if idx not in out:
                 out.append(idx)
     if not out:
@@ -106,10 +126,10 @@ def resolve_views(spec: str) -> list[int]:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Renderizado QA local M1 en Cycles CPU (1 vista por subproceso).")
     p.add_argument("--views", default="pa_rooms", help="Lista CSV o preset: pa_rooms, facades, core_qa, all29.")
-    p.add_argument("--width", type=int, default=960)
-    p.add_argument("--height", type=int, default=540)
-    p.add_argument("--samples", type=int, default=24)
-    p.add_argument("--noise-threshold", type=float, default=0.05)
+    p.add_argument("--width", type=int, default=854)
+    p.add_argument("--height", type=int, default=480)
+    p.add_argument("--samples", type=int, default=18)
+    p.add_argument("--noise-threshold", type=float, default=0.06)
     p.add_argument("--skip-existing", action="store_true")
     p.add_argument("--blend", default=str(BLEND_DEFAULT))
     p.add_argument("--out-dir", default=str(OUT_DIR_DEFAULT))

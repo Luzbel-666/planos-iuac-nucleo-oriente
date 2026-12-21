@@ -103,13 +103,18 @@ def _apply_jefatura_notice_textures() -> None:
         bm = bmesh.new()
         bm.from_mesh(me)
         xs = [v.co.x for v in bm.verts]
+        ys = [v.co.y for v in bm.verts]
         zs = [v.co.z for v in bm.verts]
-        x0, x1 = min(xs), max(xs)
+        dx = max(xs) - min(xs)
+        dy = max(ys) - min(ys)
+        u_vals = ys if dy >= dx else xs
+        u0, u1 = min(u_vals), max(u_vals)
         z0, z1 = min(zs), max(zs)
         uv_l = bm.loops.layers.uv.verify()
         for f in bm.faces:
             for lp in f.loops:
-                lp[uv_l].uv = ((lp.vert.co.x - x0) / max(1e-6, x1 - x0), (lp.vert.co.z - z0) / max(1e-6, z1 - z0))
+                u_coord = lp.vert.co.y if dy >= dx else lp.vert.co.x
+                lp[uv_l].uv = ((u_coord - u0) / max(1e-6, u1 - u0), (lp.vert.co.z - z0) / max(1e-6, z1 - z0))
         bm.to_mesh(me)
         bm.free()
         me.materials.clear()

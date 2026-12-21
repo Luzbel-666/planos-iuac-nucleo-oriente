@@ -57,8 +57,8 @@ TWR_INTERIOR_BOX = (-5.03, -1.07, 28.37, 32.28, 13.18, 15.88)
 
 PA_CLAMP_BOUNDS: dict[str, tuple[float, float, float, float, float, float]] = {
     "PA1": (-19.88, -6.45, -1.38, 2.18, 4.420, 7.020),
-    "PA2": (-26.30, -22.35, 2.04, 6.16, 4.430, 7.470),
-    "PA3": (-27.66, -22.84, 14.30, 23.42, 4.430, 7.520),
+    "PA2": (-26.48, -21.25, 0.40, 3.15, 4.430, 7.470),
+    "PA3": (-27.96, -23.68, 4.15, 19.45, 4.430, 8.100),
     "PA4": (-3.86, 4.45, 4.52, 8.29, 4.430, 7.120),
     "PA5A": (-3.70, 0.18, 19.26, 23.34, 4.590, 7.730),
     "PA5B": (-5.81, -1.46, 26.36, 31.50, 4.590, 7.360),
@@ -226,7 +226,6 @@ def run_all_checks() -> dict[str, Any]:
         "Tmp_Respaldo_Airside",
         "PA_Central_Trasero",
         *(f"PA_Central_Vent_Fondo_{i}" for i in range(1, 6)),
-        *(f"Int3B_MuroS_VanoFondo_{i}" for i in range(1, 5)),
     ]
     not_hidden = []
     for n in expected_hidden:
@@ -349,7 +348,7 @@ def run_all_checks() -> dict[str, Any]:
         "PA_Bloque_GNB_Norte": (-27.65, -21.8, 14.2, 23.5, 3.75, 7.6),
         "PA_Airside_Aula_Eco": (-20.18, -6.18, 25.6, 30.6, 4.45, 7.95),
         "Torre_Antigua_Nucleo_Int": (-6.0, -0.18, 23.4, 33.3, 3.75, 11.55),
-        "PA_Bloque_Curvo_Oeste": (-27.2, -23.35, 1.85, 6.2, 4.45, 7.65),
+        "PA_Bloque_Curvo_Oeste": (-27.95, -23.35, 0.52, 8.80, 4.45, 8.15),
     }
     shell_errs = []
     for name, exp in carved_targets.items():
@@ -378,14 +377,19 @@ def run_all_checks() -> dict[str, Any]:
         "Int3B_MuroS_Pilar_3",
         "Int3B_MuroS_VanoJ_L_2",
         "Int3B_MuroS_VanoSill_2",
+        "Int3B_MuroS_VanoFondo_2",
         "Int3B_MuroS_Rodapie",
         "Int5A_P12_MuroN_Fondo",
         "PA_Bloque_Curvo_Oeste",
+        "PA_Bloque_Retranqueado_Oeste",
     }
     doorway_probes = [
         ("INT3A_to_PA4_Charlie", Vector((-2.95, 4.25, 5.40)), Vector((-2.95, 5.30, 5.40))),
-        ("INT3B_to_PA1_Alfa", Vector((-12.95, 2.38, 5.40)), Vector((-12.95, 1.75, 5.40))),
-        ("INT3B_to_PA2_Jef", Vector((-22.95, 4.25, 5.40)), Vector((-23.70, 4.25, 5.40))),
+        ("INT3B_to_PA1_Alfa", Vector((-12.95, 2.85, 5.40)), Vector((-12.95, 1.75, 5.40))),
+        ("INT3B_to_PA2_Jef", Vector((-24.98, 2.95, 5.40)), Vector((-24.98, 2.15, 5.40))),
+        ("INT3B_to_PA3_Coord", Vector((-24.63, 4.45, 5.40)), Vector((-24.63, 4.68, 5.40))),
+        ("INT3B_to_INT4_Vestibulo", Vector((-22.75, 4.10, 5.40)), Vector((-22.75, 8.95, 5.40))),
+        ("INT3B_to_West_Terrace_ExtDoor", Vector((-27.40, 3.92, 5.40)), Vector((-28.35, 3.92, 5.40))),
         ("INT5A_to_PA5B_Delta", Vector((-4.95, 26.15, 5.50)), Vector((-4.95, 27.60, 5.50))),
         ("INT7_to_BanoP2", Vector((-3.35, 26.50, 9.00)), Vector((-4.05, 26.50, 9.00))),
         ("APP_to_Mirador_D6", Vector((-4.90, 32.85, 9.00)), Vector((-4.90, 33.65, 9.00))),
@@ -399,10 +403,133 @@ def run_all_checks() -> dict[str, Any]:
         hit, _loc, _dist, hit_name = raycast_ignoring_glass(depsgraph, p0, dv, dv.length)
         if hit and hit_name in blocked_shells:
             door_blocks.append((label, hit_name))
+
+    # Regresión Ciclo 14: 0 bordes blancos exteriores en torre curva y entrecalles superiores niveladas
+    cx_t, cy_t, r_t = -3.09, -1.80, 3.09
+    r_guard = r_t - 0.25
+    curved_shells = [
+        "Torre_Tambor_Superior_Curvo",
+        "Torre_Anillo_Base_Curvo",
+        "Torre_Anillo_N1_Curvo",
+        "Torre_Anillo_N2_Curvo",
+    ] + [
+        f"Torre_Pilastra_{idx:02d}_{lvl}"
+        for idx in range(1, 6)
+        for lvl in ("N1", "N2_Inf", "N2_Sup", "N3")
+    ]
+    curved_white_ext = []
+    for cname in curved_shells:
+        ob = bpy.data.objects.get(cname)
+        if ob is None or ob.type != "MESH" or ob.data is None:
+            curved_white_ext.append((cname, "missing"))
+            continue
+        mw = ob.matrix_world
+        mw3 = mw.to_3x3()
+        mats = ob.data.materials
+        bad_faces = 0
+        for poly in ob.data.polygons:
+            mat_n = mats[poly.material_index].name if poly.material_index < len(mats) and mats[poly.material_index] else ""
+            if mat_n == "Pared_Estuco_Azul_Aviacion":
+                continue
+            wc = mw @ poly.center
+            wn = (mw3 @ poly.normal).normalized()
+            rc = math.hypot(wc.x - cx_t, wc.y - cy_t)
+            dot_in = wn.x * (wc.x - cx_t) + wn.y * (wc.y - cy_t)
+            is_in = rc > 0.1 and (dot_in / rc) < -0.75
+            if cname == "Torre_Tambor_Superior_Curvo" and wn.z > 0.7 and wc.z > 9.15:
+                bad_faces += 1
+            elif not is_in and rc > r_guard:
+                bad_faces += 1
+        if bad_faces > 0:
+            curved_white_ext.append((cname, bad_faces))
+
+    entrecalles_expected = {
+        "Torre_Entrecalle_7.05": 7.35,
+        "Torre_Entrecalle_FlancoDer_7.05": 7.35,
+        "PA_Espina_Este_Entrecalle_7.05": 7.35,
+        "PA_Charlie_Entrecalle_7.05": 7.35,
+        "PA_Central_Entrecalle_735": 7.35,
+        "Torre_Entrecalle_8.05": 8.25,
+        "Torre_Entrecalle_FlancoDer_8.05": 8.25,
+        "PA_Espina_Este_Entrecalle_8.05": 8.25,
+        "PA_Charlie_Entrecalle_8.05": 8.25,
+        "PA_Central_Entrecalle_825": 8.25,
+    }
+    entrecalles_misaligned = []
+    for ename, z_exp in entrecalles_expected.items():
+        ob = bpy.data.objects.get(ename)
+        bb = world_bbox(ob) if ob is not None else None
+        if bb is None:
+            entrecalles_misaligned.append((ename, "missing", z_exp))
+            continue
+        zc = 0.5 * (bb[4] + bb[5])
+        if abs(zc - z_exp) >= 0.005:
+            entrecalles_misaligned.append((ename, round(zc, 4), z_exp))
+
+    # Regresión Ciclo 14 Oeste PA: barandal rojo unificado, puerta exterior gris, puerta GNB N, murete y Coordinación
+    west_pa_errs = []
+    for rname in ("Guardia_Barandal_Azotea", "PA_Oeste_Barandal_Terraza_Rojo"):
+        rob = bpy.data.objects.get(rname)
+        if rob is None or rob.hide_render:
+            west_pa_errs.append((rname, "missing_or_hidden"))
+        else:
+            rmats = [m.name if m else None for m in rob.data.materials]
+            if rmats != ["Rojo_Oxido_Metal_2026"]:
+                west_pa_errs.append((rname, "bad_mats", rmats))
+    ext_door = bpy.data.objects.get("M1_Int3B_Puerta_Ext_Gris_Hoja")
+    ext_bb = world_bbox(ext_door) if ext_door is not None else None
+    if ext_door is None or ext_door.hide_render or ext_bb is None or ext_bb[0] >= -27.75:
+        west_pa_errs.append(("M1_Int3B_Puerta_Ext_Gris_Hoja", ext_bb))
+    for gname in ("Int4_GNB_Puerta_Fondo_Hoja_L", "Int4_GNB_Puerta_Fondo_Hoja_R"):
+        gob = bpy.data.objects.get(gname)
+        if gob is None or gob.hide_render:
+            west_pa_errs.append((gname, "hidden_or_missing"))
+    mur_o = bpy.data.objects.get("Murete_Divisor_Gris_Oeste")
+    mur_bb = world_bbox(mur_o) if mur_o is not None else None
+    if mur_bb is None or mur_bb[2] < 8.75:
+        west_pa_errs.append(("Murete_Divisor_Gris_Oeste", mur_bb))
+    for co in bpy.data.collections["M1_PA_Planta_Alta_Integrada"].objects:
+        if co.get("m1_room") == "coordinacion" and co.name != "PA3_Coord_Reja_Ext":
+            cbb = world_bbox(co)
+            if cbb is not None and (cbb[2] < 4.55 or cbb[3] > 8.80):
+                west_pa_errs.append((co.name, "coord_y_out_of_bounds", [round(v, 3) for v in cbb]))
+    dg_v06 = bpy.context.evaluated_depsgraph_get()
+    hit_pas_z, _, _, obj_pas_z = raycast_ignoring_glass(
+        dg_v06, Vector((-26.0, 3.62, 5.20)), Vector((0.0, 0.0, -1.0)), max_dist=2.0
+    )
+    if not hit_pas_z or obj_pas_z != "Int3B_Pasillo_Piso":
+        west_pa_errs.append(("Int3B_Pasillo_Floor_Ray", hit_pas_z, obj_pas_z))
+    hit_fsc_y, _, _, obj_fsc_y = raycast_ignoring_glass(
+        dg_v06, Vector((-22.75, 6.20, 7.60)), Vector((0.0, 1.0, 0.0)), max_dist=5.0
+    )
+    if not hit_fsc_y or obj_fsc_y != "M1_Int4_Vestibulo_Fascia_N_Int":
+        west_pa_errs.append(("Int4_Fascia_N_Int_Ray", hit_fsc_y, obj_fsc_y))
+    sill2 = bpy.data.objects.get("Int3B_MuroS_VanoSill_2")
+    sill2_bb = world_bbox(sill2) if sill2 is not None else None
+    if sill2_bb is None or sill2_bb[4] < 6.75:
+        west_pa_errs.append(("Int3B_MuroS_VanoSill_2_Z", sill2_bb))
+    for old_cr in ("M1_Int4_Vestibulo_CornerReturn_SE_Gris", "M1_Int4_Vestibulo_CornerReturn_SE_Blanco"):
+        if bpy.data.objects.get(old_cr) is not None:
+            west_pa_errs.append((old_cr, "should_be_removed"))
+    fsc_ext = bpy.data.objects.get("M1_Int4_Vestibulo_Fascia_N")
+    fsc_ext_bb = world_bbox(fsc_ext) if fsc_ext is not None else None
+    if fsc_ext_bb is None or fsc_ext_bb[4] < 7.22:
+        west_pa_errs.append(("M1_Int4_Vestibulo_Fascia_N_Z", fsc_ext_bb))
+
     results["V06_cavidades_y_puertas"] = {
-        "pass": (not shell_errs and not door_blocks),
+        "pass": (
+            not shell_errs
+            and not door_blocks
+            and not curved_white_ext
+            and not entrecalles_misaligned
+            and not west_pa_errs
+        ),
         "carved_shells_errors": shell_errs,
         "doorway_blocks": door_blocks,
+        "curved_tower_white_ext_faces": sum(v for _, v in curved_white_ext if isinstance(v, int)),
+        "curved_tower_errors": curved_white_ext,
+        "entrecalles_misaligned": entrecalles_misaligned,
+        "west_pa_errors": west_pa_errs,
     }
 
     # --- V07: Piso 2 Completeness & Non-Collision ---
@@ -633,14 +760,37 @@ def run_all_checks() -> dict[str, Any]:
         if o.type == "EMPTY" and o.instance_collection is not None:
             if len(o.instance_collection.objects) == 0:
                 empty_tpls.append(f"{o.name}->{o.instance_collection.name}")
+    double_grid_ceilings: list[str] = []
+    for o in col_pa.objects:
+        if (
+            o.type == "MESH"
+            and o.get("m1_role") == "ceiling"
+            and o.name.endswith("_Losa")
+            and col_pa.objects.get(f"{o.name[:-5]}_Grid") is not None
+        ):
+            for ms in o.material_slots:
+                mt = ms.material
+                if mt and mt.use_nodes and mt.node_tree:
+                    bad_nodes = [
+                        nd.type for nd in mt.node_tree.nodes if nd.type in ("TEX_BRICK", "TEX_CHECKER")
+                    ]
+                    if bad_nodes:
+                        double_grid_ceilings.append(f"{o.name}:{mt.name}({','.join(bad_nodes)})")
     missing_rooms = [r for r, cnt in room_counts.items() if cnt == 0]
     results["V11_pa_room_coverage_y_tags"] = {
-        "pass": (not missing_rooms and not missing_tags and not empty_tpls and not dot_suffixes),
+        "pass": (
+            not missing_rooms
+            and not missing_tags
+            and not empty_tpls
+            and not dot_suffixes
+            and not double_grid_ceilings
+        ),
         "room_counts": room_counts,
         "missing_rooms": missing_rooms,
         "missing_tags": missing_tags[:15],
         "empty_instance_collections": empty_tpls[:15],
         "dot_numeric_suffixes": dot_suffixes[:15],
+        "double_grid_ceilings": double_grid_ceilings,
     }
 
     # --- V12: Cero colisiones AABB en las 11 salas PA y cero solapes estructurales entre salas ---
@@ -689,9 +839,9 @@ def run_all_checks() -> dict[str, Any]:
         ("alfa", Vector((-17.00, 0.42, 5.75))),
         ("pasillo_ab", Vector((-13.22, 0.42, 5.75))),
         ("bravo", Vector((-9.30, 0.42, 5.75))),
-        ("jefatura", Vector((-24.80, 5.08, 5.65))),
-        ("bano", Vector((-24.65, 3.07, 5.85))),
-        ("coordinacion", Vector((-25.15, 21.40, 5.95))),
+        ("jefatura", Vector((-25.40, 1.60, 5.65))),
+        ("bano", Vector((-22.30, 1.58, 5.85))),
+        ("coordinacion", Vector((-25.80, 6.67, 5.95))),
         ("zona_noroeste", Vector((-25.60, 16.87, 5.85))),
         ("charlie", Vector((0.30, 6.60, 5.75))),
         ("dep1", Vector((-1.80, 20.26, 6.00))),
@@ -781,9 +931,16 @@ def run_all_checks() -> dict[str, Any]:
         "has_dep1_black_ceiling": has_dep1_black_ceil,
     }
 
-    # --- V15: Aula Eco paredes blancas lisas, rodapié negro, gabinete amarillo ---
+    # --- V15: Aula Eco paredes blancas perimetrales + tabique divisorio madera laminada + puerta + gabinete amarillo ---
     eco_objs = [o for o in col_pa.objects if o.get("m1_room") == "eco"]
-    eco_divmad = [o.name for o in eco_objs if "divmad" in o.name.lower()]
+    eco_has_wood_div = any(
+        o.type == "MESH"
+        and o.name.startswith("Eco_MuroDiv")
+        and any(m and ("Madera" in m.name) for m in o.data.materials)
+        for o in eco_objs
+    )
+    eco_divmad_trim_cnt = sum(1 for o in eco_objs if "divmad" in o.name.lower())
+    eco_has_div_door = any(o.name == "Eco_Puerta_Div_Hoja" for o in eco_objs)
     eco_has_yellow = any(
         o.type == "MESH" and any(m and ("Amarillo" in m.name or "Cabinet_Yellow" in m.name) for m in o.data.materials)
         for o in eco_objs
@@ -794,9 +951,18 @@ def run_all_checks() -> dict[str, Any]:
     )
     eco_desks = sum(1 for o in eco_objs if o.type == "EMPTY" and o.instance_collection and "Pupitre" in o.instance_collection.name)
     results["V15_pa_eco_liso_y_gabinete_amarillo"] = {
-        "pass": (not eco_divmad and eco_has_yellow and eco_has_nogal and eco_desks >= 18),
+        "pass": (
+            eco_has_wood_div
+            and eco_divmad_trim_cnt >= 6
+            and eco_has_div_door
+            and eco_has_yellow
+            and eco_has_nogal
+            and eco_desks >= 18
+        ),
         "eco_count": len(eco_objs),
-        "eco_divmad_forbidden": eco_divmad,
+        "eco_has_wood_div": eco_has_wood_div,
+        "eco_divmad_trim_cnt": eco_divmad_trim_cnt,
+        "eco_has_div_door": eco_has_div_door,
         "eco_has_yellow_cabinet": eco_has_yellow,
         "eco_has_walnut_doors": eco_has_nogal,
         "eco_desks": eco_desks,
@@ -872,6 +1038,8 @@ def run_all_checks() -> dict[str, Any]:
     znw_objs = [o for o in col_pa.objects if o.get("m1_room") == "zona_noroeste"]
     coord_niches = sum(1 for o in coord_objs if "NichoFondo" in o.name)
     coord_grille = any("Reja" in o.name for o in coord_objs)
+    coord_desks = sum(1 for o in coord_objs if o.name.startswith("PA3_Coord_Desk"))
+    coord_chairs = sum(1 for o in coord_objs if o.name.startswith("PA3_Coord_Silla"))
     import qa_render_m1  # noqa: E402
     int_los_checks = []
     int_los_fails = []
@@ -883,8 +1051,18 @@ def run_all_checks() -> dict[str, Any]:
         if dist < 0.70:
             int_los_fails.append((cname, round(dist, 3), hname))
     results["V20_pa_coordinacion_y_camaras_interiores"] = {
-        "pass": (len(coord_objs) >= 80 and len(znw_objs) >= 20 and coord_niches >= 3 and coord_grille and not int_los_fails),
+        "pass": (
+            len(coord_objs) >= 80
+            and len(znw_objs) >= 20
+            and coord_niches >= 3
+            and coord_grille
+            and coord_desks >= 4
+            and coord_chairs >= 4
+            and not int_los_fails
+        ),
         "coordinacion_count": len(coord_objs),
+        "coordinacion_desks": coord_desks,
+        "coordinacion_chairs": coord_chairs,
         "zona_noroeste_count": len(znw_objs),
         "coord_recessed_niches": coord_niches,
         "coord_has_grille": coord_grille,

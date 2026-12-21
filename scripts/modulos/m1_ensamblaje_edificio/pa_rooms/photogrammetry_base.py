@@ -166,9 +166,11 @@ class PAAssetLibrary:
                 ("PA_Techo_Modular_Acustico_BK", "M1_PA_Ceiling_Acoustic"),
                 lambda: make_pbr_mat("M1_PA_Ceiling_Acoustic", (0.86, 0.86, 0.85, 1.0), roughness=0.80),
             ),
-            "ceiling_grid": get_or_reuse_mat(
-                ("PA_Marco_Aluminio_Plata", "M1_PA_Ceiling_Grid"),
-                lambda: make_pbr_mat("M1_PA_Ceiling_Grid", (0.72, 0.73, 0.74, 1.0), roughness=0.35, metallic=0.6),
+            "ceiling_grid": make_pbr_mat(
+                "M1_PA_Ceiling_Grid_White",
+                (0.86, 0.87, 0.88, 1.0),
+                roughness=0.45,
+                metallic=0.08,
             ),
             "ceiling_smooth": get_or_reuse_mat(
                 ("RecP_Techo_Blanco_Mate", "Pared_Pintura_Blanca_Cepillada", "M1_PA_Ceiling_Smooth"),
@@ -212,6 +214,10 @@ class PAAssetLibrary:
                 lambda: make_pbr_mat("M1_PA_Baseboard_Red", (0.50, 0.04, 0.04, 1.0), roughness=0.50),
             ),
             "tabique_crema": make_pbr_mat("M1_PA_Tabique_Crema", (0.79, 0.72, 0.49, 1.0), roughness=0.52),
+            "tabique_madera": get_or_reuse_mat(
+                ("Puerta_BK_Madera_2K", "M1_PA_Tabique_Madera"),
+                lambda: make_pbr_mat("M1_PA_Tabique_Madera", (0.62, 0.44, 0.26, 1.0), roughness=0.48),
+            ),
             "alu_silver": get_or_reuse_mat(
                 ("PA_Marco_Aluminio_Plata", "M1_PA_Alu_Silver"),
                 lambda: make_pbr_mat("M1_PA_Alu_Silver", (0.76, 0.77, 0.79, 1.0), roughness=0.28, metallic=0.85),
@@ -321,6 +327,50 @@ class PAAssetLibrary:
                             thr_in.default_value = -99.0
                         elif lk.from_socket.name == "Y":
                             thr_in.default_value = 99.0
+
+        # Eliminar Brick Texture duplicado en PA_Techo_Modular_Acustico_BK:
+        # la retícula T-bar ya se modela en 3D en add_modular_ceiling (*_Grid),
+        # por lo que la losa solo conserva la textura acústica fibrosa continua.
+        m_ceil = self.mats.get("ceiling_tile")
+        if m_ceil and m_ceil.use_nodes and m_ceil.node_tree:
+            nt = m_ceil.node_tree
+            tex_img = next(
+                (n.image for n in nt.nodes if n.type == "TEX_IMAGE" and n.image is not None),
+                None,
+            )
+            if tex_img is not None:
+                tex_img.colorspace_settings.name = "sRGB"
+                nt.nodes.clear()
+                out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+                bsdf_n = nt.nodes.new("ShaderNodeBsdfPrincipled")
+                _set_bsdf_input(bsdf_n, ("Roughness",), 0.85)
+                _set_bsdf_input(bsdf_n, ("Metallic",), 0.0)
+                _set_bsdf_input(bsdf_n, ("Specular", "Specular IOR Level"), 0.20)
+
+                tc_n = nt.nodes.new("ShaderNodeTexCoord")
+                map_n = nt.nodes.new("ShaderNodeMapping")
+                map_n.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
+
+                img_n = nt.nodes.new("ShaderNodeTexImage")
+                img_n.image = tex_img
+
+                ramp_n = nt.nodes.new("ShaderNodeValToRGB")
+                ramp_n.color_ramp.elements[0].position = 0.0
+                ramp_n.color_ramp.elements[0].color = (0.72, 0.72, 0.71, 1.0)
+                ramp_n.color_ramp.elements[1].position = 1.0
+                ramp_n.color_ramp.elements[1].color = (0.94, 0.94, 0.93, 1.0)
+
+                bump_n = nt.nodes.new("ShaderNodeBump")
+                bump_n.inputs["Strength"].default_value = 0.18
+                bump_n.inputs["Distance"].default_value = 0.012
+
+                nt.links.new(tc_n.outputs["UV"], map_n.inputs["Vector"])
+                nt.links.new(map_n.outputs["Vector"], img_n.inputs["Vector"])
+                nt.links.new(img_n.outputs["Color"], ramp_n.inputs["Fac"])
+                nt.links.new(ramp_n.outputs["Color"], bsdf_n.inputs["Base Color"])
+                nt.links.new(img_n.outputs["Color"], bump_n.inputs["Height"])
+                nt.links.new(bump_n.outputs["Normal"], bsdf_n.inputs["Normal"])
+                nt.links.new(bsdf_n.outputs["BSDF"], out_n.inputs["Surface"])
 
     def get_obj(self, name: str) -> bpy.types.Object | None:
         return self.staged_objs.get(name) or bpy.data.objects.get(name)
@@ -657,6 +707,8 @@ def add_modular_ceiling(
     bar_w = 0.024
     bar_h = 0.016
     bar_zc = z - 0.004
+    cross_h = 0.014
+    cross_zc = z - 0.003
 
     x = x0 + tile_x
     while x < x1 - 0.05:
@@ -666,7 +718,7 @@ def add_modular_ceiling(
 
     y = y0 + tile_y
     while y < y1 - 0.05:
-        m = Matrix.Translation((0.5 * (x0 + x1), y, bar_zc)) @ Matrix.Diagonal((max(x1 - x0, 0.05), bar_w, bar_h, 1.0))
+        m = Matrix.Translation((0.5 * (x0 + x1), y, cross_zc)) @ Matrix.Diagonal((max(x1 - x0, 0.05), bar_w, cross_h, 1.0))
         bmesh.ops.create_cube(bm, size=1.0, matrix=m)
         y += tile_y
 

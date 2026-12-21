@@ -65,24 +65,24 @@ INTERIOR_VIEWS: list[
     (12, "Cam_M1_INT_12_Aula_Bravo", "pa_02_aula_bravo.png", (-11.75, 1.60, 6.05), (-6.70, 0.25, 5.45), 18.0, "PA1", False),
     (13, "Cam_M1_INT_13_Aula_Charlie", "pa_03_aula_charlie.png", (3.90, 6.60, 6.05), (-3.40, 6.60, 5.45), 18.0, "PA4", False),
     (14, "Cam_M1_INT_14_Aula_Delta", "pa_04_aula_delta.png", (-5.15, 31.10, 6.15), (-2.55, 27.60, 5.60), 18.0, "PA5B", False),
-    (15, "Cam_M1_INT_15_Aula_Eco_Este", "pa_05_aula_eco_este.png", (-10.75, 26.05, 5.95), (-8.15, 29.85, 5.62), 14.5, "PA6", False),
-    (16, "Cam_M1_INT_16_Aula_Eco_Oeste", "pa_06_aula_eco_oeste.png", (-12.00, 29.85, 6.05), (-17.80, 26.30, 5.50), 16.5, "PA6", False),
+    (15, "Cam_M1_INT_15_Aula_Eco_Este", "pa_05_aula_eco_este.png", (-12.55, 26.15, 5.95), (-8.35, 29.85, 5.60), 14.5, "PA6", False),
+    (16, "Cam_M1_INT_16_Aula_Eco_Oeste", "pa_06_aula_eco_oeste.png", (-19.30, 29.85, 6.00), (-13.22, 26.95, 5.55), 16.0, "PA6", False),
     (17, "Cam_M1_INT_17_Pasillo_AB", "pa_07_pasillo_ab.png", (-12.70, 1.90, 5.92), (-13.45, -1.10, 5.45), 15.5, "PA1", True),
-    (18, "Cam_M1_INT_18_Jefatura", "pa_08_jefatura.png", (-24.12, 4.32, 5.94), (-25.65, 5.28, 5.28), 13.0, "PA2", False),
-    (19, "Cam_M1_INT_19_Bano_PA", "pa_09_bano_pa.png", (-23.60, 2.55, 5.92), (-25.80, 2.72, 5.32), 15.0, "PA2", True),
-    (20, "Cam_M1_INT_20_Coordinacion", "pa_10_coordinacion.png", (-23.04, 19.65, 6.20), (-26.60, 22.15, 5.25), 14.5, "PA3", False),
+    (18, "Cam_M1_INT_18_Jefatura", "pa_08_jefatura.png", (-25.00, 2.48, 5.90), (-25.60, 0.90, 5.22), 13.5, "PA2", False),
+    (19, "Cam_M1_INT_19_Bano_PA", "pa_09_bano_pa.png", (-22.58, 2.46, 5.88), (-22.05, 0.90, 5.25), 15.0, "PA2", True),
+    (20, "Cam_M1_INT_20_Coordinacion", "pa_10_coordinacion.png", (-25.10, 4.92, 6.25), (-25.85, 7.55, 5.22), 14.0, "PA3", False),
     (21, "Cam_M1_INT_21_Zona_Noroeste", "pa_11_zona_noroeste.png", (-24.10, 14.80, 6.00), (-26.80, 18.60, 5.20), 16.0, "PA3", False),
     (22, "Cam_M1_INT_22_Deposito_1", "pa_12_deposito_1.png", (-3.55, 19.88, 6.08), (-0.15, 20.42, 5.56), 14.5, "PA5A", True),
     (23, "Cam_M1_INT_23_Deposito_2", "pa_13_deposito_2.png", (-3.52, 22.58, 5.96), (-0.15, 22.18, 5.50), 15.0, "PA5A", True),
-    (24, "Cam_M1_INT_24_Pasillo_Principal", "pa_14_pasillo_principal_int3b.png", (-6.80, 3.40, 6.00), (-21.00, 3.40, 5.80), 22.0, "CORR", False),
-    (25, "Cam_M1_INT_25_Galeria_Oeste", "pa_15_galeria_int4.png", (-22.75, 6.80, 5.95), (-22.75, 18.00, 5.75), 20.0, "CORR", False),
+    (24, "Cam_M1_INT_24_Pasillo_Principal", "pa_14_pasillo_principal_int3b.png", (-7.20, 3.62, 6.00), (-27.70, 3.62, 5.70), 22.0, "CORR", False),
+    (25, "Cam_M1_INT_25_Galeria_Oeste", "pa_15_galeria_int4.png", (-22.75, 5.60, 5.95), (-22.75, 18.80, 5.75), 20.0, "CORR", False),
     (26, "Cam_M1_INT_26_Pasillo_12", "pa_16_pasillo_12_int5a.png", (-4.95, 5.20, 5.95), (-4.95, 23.00, 5.80), 22.0, "CORR", False),
     (27, "Cam_M1_INT_27_Pasillo_Banca", "pa_17_pasillo_banca_int5b.png", (-6.80, 24.50, 6.05), (-19.00, 24.50, 5.80), 22.0, "CORR", False),
     (28, "Cam_M1_INT_28_Piso2_Sala_APP", "pa_18_piso2_sala_app.png", (-0.80, 27.90, 9.65), (-4.20, 32.30, 9.00), 18.0, "P2", False),
     (29, "Cam_M1_INT_29_Piso2_Bano", "pa_19_piso2_bano.png", (-3.95, 26.15, 9.55), (-5.70, 26.65, 8.95), 16.0, "P2", True),
 ]
 
-# Vistas interiores efímeras de Planta Baja Ala Este (índices 30..39)
+# Vistas interiores efímeras de Planta Baja Ala Este (índices 30..57)
 PB_INTERIOR_VIEWS: list[
     tuple[int, str, str, tuple[float, float, float], tuple[float, float, float], float, str | None, bool]
 ] = [
@@ -96,6 +96,24 @@ PB_INTERIOR_VIEWS: list[
     (37, "Cam_M1_PB_37_BanosPB", "pb_08_banos_pb.png", (23.60, 10.60, 1.65), (25.40, 13.80, 1.15), 18.0, "PB", True),
     (38, "Cam_M1_PB_38_PasilloCentral", "pb_09_pasillo_central_pb.png", (8.60, 15.80, 1.65), (22.50, 15.80, 1.50), 22.0, "PB", True),
     (39, "Cam_M1_PB_39_VestibuloPB", "pb_10_vestibulo_pb.png", (4.50, 6.80, 1.70), (4.50, 19.00, 1.45), 20.0, "PB", False),
+    (40, "Cam_M1_PB_40_AulaFoxtrot", "pb_11_aula_foxtrot.png", (2.85, 12.15, 1.70), (-1.20, 17.80, 1.25), 18.0, "PB", True),
+    (41, "Cam_M1_PB_41_Cafeteria", "pb_12_cafeteria.png", (0.60, 21.05, 1.65), (-2.30, 23.30, 1.15), 15.0, "PB", True),
+    (42, "Cam_M1_PB_42_AulaGolf", "pb_13_aula_golf.png", (14.85, 11.55, 1.85), (8.50, 13.10, 1.40), 18.0, "PB", True),
+    (43, "Cam_M1_PB_43_JefaturaDespacho", "pb_14_jefatura_despacho.png", (10.35, 6.45, 1.85), (10.38, 1.40, 1.25), 18.0, "PB", False),
+    (44, "Cam_M1_PB_44_BanoJefatura", "pb_15_bano_jefatura.png", (10.48, 7.45, 1.68), (11.68, 7.95, 1.00), 14.0, "PB", True),
+    (45, "Cam_M1_PB_45_AulaIndia", "pb_16_aula_india.png", (12.85, 6.05, 1.78), (13.10, 0.80, 1.20), 16.0, "PB", False),
+    (46, "Cam_M1_PB_46_AulaNovember", "pb_17_aula_november.png", (25.85, 5.85, 1.75), (20.60, 2.20, 1.25), 18.0, "PB", True),
+    (47, "Cam_M1_PB_47_HallSurAvion", "pb_18_hall_sur_aula_avion.png", (13.65, 10.60, 1.90), (19.60, 6.40, 1.50), 18.0, "PB", True),
+    (48, "Cam_M1_PB_48_BanoDamas", "pb_19_bano_damas_pb.png", (21.40, 13.95, 1.65), (20.40, 10.40, 1.15), 16.0, "PB", True),
+    (49, "Cam_M1_PB_49_AulaLima", "pb_20_aula_lima.png", (17.10, 18.20, 1.70), (20.10, 24.80, 1.30), 18.0, "PB", True),
+    (50, "Cam_M1_PB_50_AulaMikeComp", "pb_21_aula_mike_computacion.png", (25.45, 25.80, 1.70), (21.60, 21.50, 1.20), 18.0, "PB", True),
+    (51, "Cam_M1_PB_51_CuartoServicio", "pb_22_cuarto_servicio.png", (24.62, 15.10, 1.62), (25.68, 15.82, 0.98), 14.0, "PB", True),
+    (52, "Cam_M1_PB_52_BanosDuchasNorte", "pb_23_banos_duchas_norte.png", (19.60, 28.55, 1.65), (18.30, 33.80, 1.20), 16.0, "PB", True),
+    (53, "Cam_M1_PB_53_BanosNWAuditorio", "pb_24_banos_nw_auditorio.png", (0.55, 28.45, 1.75), (-2.30, 25.40, 1.05), 16.0, "PB", True),
+    (54, "Cam_M1_PB_54_HallCafAud", "pb_25_hall_cafeteria_auditorio.png", (2.25, 21.10, 1.70), (2.25, 28.60, 1.45), 18.0, "PB", True),
+    (55, "Cam_M1_PB_55_CoordOficPriv", "pb_26_coord_oficina_privada.png", (10.15, 21.05, 1.60), (8.45, 22.85, 1.10), 15.0, "PB", True),
+    (56, "Cam_M1_PB_56_CorredorNorte", "pb_27_corredor_norte_aulas.png", (16.00, 18.20, 1.65), (16.00, 27.50, 1.45), 20.0, "PB", True),
+    (57, "Cam_M1_PB_57_AreaCMA", "pb_28_area_cma.png", (-2.40, 10.75, 1.70), (3.45, 7.20, 1.25), 18.0, "PB", True),
 ]
 
 PB_ROOM_XY: dict[int, tuple[float, float, float, float]] = {
@@ -109,6 +127,24 @@ PB_ROOM_XY: dict[int, tuple[float, float, float, float]] = {
     37: (18.5, 28.0, 9.0, 17.0),    # Banos PB
     38: (4.0, 25.5, 14.0, 17.3),    # Pasillo Central PB (excluye cuartos tras muros)
     39: (-3.5, 7.6, 5.2, 29.5),     # Vestibulo PB (excluye RecP detras de cam y oficinas X>7.6)
+    40: (-3.5, 5.5, 10.5, 20.0),    # Aula Foxtrot
+    41: (-3.5, 3.5, 19.5, 25.5),    # Cafeteria
+    42: (7.5, 16.5, 10.5, 15.5),    # Aula Golf
+    43: (7.5, 12.8, -0.5, 9.2),     # Despacho Jefatura / Dir. Academica
+    44: (9.5, 12.5, 6.2, 9.8),      # Bano Privado Jefatura
+    45: (11.5, 14.5, -0.5, 7.2),    # Aula India
+    46: (19.5, 27.0, -0.5, 7.2),    # Aula November
+    47: (11.5, 23.5, 5.8, 15.2),    # Hall Sur / Aula Avion
+    48: (18.8, 23.0, 9.5, 15.2),    # Bano Damas Central
+    49: (16.0, 21.5, 17.0, 26.2),   # Aula Lima
+    50: (20.5, 26.5, 20.0, 27.0),   # Aula Mike (Computacion)
+    51: (23.5, 26.5, 14.0, 17.2),   # Cuarto de Servicio
+    52: (16.5, 21.0, 27.2, 35.6),   # Banos y Duchas Norte
+    53: (-3.5, 1.8, 24.0, 29.5),    # Banos Noroeste Auditorio
+    54: (-0.5, 8.5, 19.5, 29.8),    # Hall / Pasillo Cafeteria-Auditorio
+    55: (7.5, 11.2, 20.0, 24.0),    # Oficina Privada Coordinacion PB
+    56: (15.0, 21.5, 16.5, 29.0),   # Corredor Norte Aulas
+    57: (-3.5, 4.5, 4.0, 12.0),     # Area CMA
 }
 
 PB_STRUCT_PREFIXES: tuple[str, ...] = (
@@ -492,13 +528,20 @@ def _hide_objects_for_mode(
                 hide(o)
         pa_shell_caps = (
             "PA_Central_Superior",
+            "PA_Central_Entrecalle_735",
+            "PA_Central_Entrecalle_825",
+            "PA_Central_Entrecalle_O_735",
+            "PA_Central_Entrecalle_O_825",
             "PA_Central_Transicion_Losa",
             "PA_Bloque_Retranqueado_Oeste",
+            "PA_Bloque_Oeste_Entrecalle",
             "PA_Bloque_Curvo_Oeste",
             "PA_Bloque_GNB_Norte",
             "PA_Bloque_GNB_NW_Ventanas",
             "PA_Airside_Aula_Eco",
             "PA_Este_Aula_Charlie_Cuerpo",
+            "PA_Charlie_Entrecalle_E_7.05",
+            "PA_Charlie_Entrecalle_E_8.05",
             "PA_Espina_Central",
             "PA_Espina_Este_Norte_Charlie",
             "Piso2_Base_Bloque",
@@ -515,6 +558,15 @@ def _hide_objects_for_mode(
             "Int3A_Vestibulo_Techo",
             "Int3B_Pasillo_Techo",
             "Int3B_Remate_Techo",
+            "Int4_Galeria_Techo",
+            "Int4_GNB_Corr_Techo",
+            "M1_Int4_Vestibulo_Techo",
+            "M1_Int4_Vestibulo_Cubierta",
+            "M1_Int4_Vestibulo_Fascia",
+            "M1_Int4_Vestibulo_LED",
+            "M1_Int3B_AccesoAB_Throat_Techo",
+            "PA_Oeste_Esquina_Vent_",
+            "PA_Ventana_Jefatura_",
             "Int5A_Pasillo12_Techo_",
             "Int5B_Banca_Techo",
             "Int2_Torre_Techo_Atrio",
@@ -717,7 +769,7 @@ def _hide_objects_for_mode(
             if pa_col is not None:
                 for o in list(pa_col.all_objects):
                     bb = _fast_world_bbox(o)
-                    if o.get("m1_wing") != "PA1" or bb[2] >= 4.5 or bb[5] <= 5.2 or _is_micro_prop(o):
+                    if o.get("m1_wing") not in ("PA1", "PA2") or bb[2] >= 4.5 or bb[5] <= 5.2 or _is_micro_prop(o):
                         hide(o)
             int_col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto")
             if int_col is not None:
@@ -898,6 +950,20 @@ def main() -> int:
     skip_existing = bool(args.skip_existing)
     if not skip_existing and bool(req_data.get("skip_existing", False)):
         skip_existing = True
+
+    argv_tail = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    req_preset = str(req_data.get("res_preset", "")).lower()
+    if "--width" not in argv_tail and "--height" not in argv_tail:
+        if "720" in req_preset:
+            args.width, args.height = 1280, 720
+        elif "1080" in req_preset:
+            args.width, args.height = 1920, 1080
+    if "--res-percent" not in argv_tail and req_data.get("res_percent"):
+        args.res_percent = max(1, min(100, int(req_data["res_percent"])))
+    if "--samples" not in argv_tail and req_data.get("samples"):
+        args.samples = max(1, int(req_data["samples"]))
+    if "--noise-threshold" not in argv_tail and req_data.get("noise_threshold"):
+        args.noise_threshold = max(0.0001, float(req_data["noise_threshold"]))
 
     scene = bpy.context.scene
     backend, gpus, low_ram, low_ram_reason = setup_render(scene, args)

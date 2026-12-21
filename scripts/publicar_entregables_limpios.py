@@ -28,6 +28,19 @@ def fmt_mtime(ts: float) -> str:
     return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
 
 
+def resolve_drive_source(drive_root: Path, rel_str: str) -> Path | None:
+    rel = Path(rel_str)
+    candidates = [
+        drive_root / rel,
+        drive_root / rel.parent.with_name(f"{rel.parent.name} (1)") / rel.name,
+        drive_root / rel.parent.with_name(f"{rel.parent.name} (2)") / rel.name,
+    ]
+    existing = [p for p in candidates if p.is_file()]
+    if not existing:
+        return None
+    return max(existing, key=lambda p: p.stat().st_mtime)
+
+
 def needs_copy(src: Path, dst: Path) -> bool:
     if not dst.is_file():
         return True
@@ -80,12 +93,12 @@ def main() -> int:
     missing = 0
 
     for entry in catalog["entradas"]:
-        src = args.drive_root / Path(entry["ruta_tecnica_blend"])
+        src = resolve_drive_source(args.drive_root, entry["ruta_tecnica_blend"])
         dst = out_dir / entry["archivo_limpio"]
         code = entry["codigo_interno"]
         clean_name = entry["archivo_limpio"]
 
-        if not src.is_file():
+        if src is None:
             missing += 1
             rows.append(
                 {

@@ -30,6 +30,7 @@ BLEND_INT_B = PROJECT_ROOT / "escenas" / "trabajo" / "00_integracion_final" / "e
 BASE_M4_BLEND = PROJECT_ROOT / "escenas" / "trabajo" / "M4_ecosistema_svbc" / "escena_aeropuerto_svbc_m4.blend"
 BASE_M3_BLEND = PROJECT_ROOT / "escenas" / "trabajo" / "M3_macro_zona_deportiva" / "escena_macro_zona_deportiva_m3.blend"
 BASE_SVBC_BLEND = PROJECT_ROOT / "escenas" / "escena_aeropuerto_svbc.blend"
+INTB_VIALIDAD_BASE_BLEND = PROJECT_ROOT / "escenas" / "assets" / "models" / "int_b_m3_m4" / "int_b_vialidad_y_contexto_base.blend"
 QA_DIR = PROJECT_ROOT / "renders" / "trabajo" / "00_int_b_m3_m4_qa"
 OUT_JSON = Path("/tmp/verificacion_int_b_m3_m4.json")
 
@@ -44,8 +45,10 @@ DRIVE_CHECK_TARGETS: dict[str, tuple[str, list[str]]] = {
         [
             "estudio_satelital_empalme_m3_m4.py",
             "calibracion_satelital_int_b.py",
+            "extraer_base_vialidad_int_b.py",
             "fusionar_m3_m4.py",
             "descargar_assets_int_b.py",
+            "construir_zona_este_int_b.py",
             "enriquecer_realismo_int_b.py",
             "verificar_m3_m4.py",
             "qa_render_m3_m4.py",
@@ -72,6 +75,8 @@ DRIVE_CHECK_TARGETS: dict[str, tuple[str, list[str]]] = {
             "06_int_b_distribuidor_oeste_t2.png",
             "07_int_b_validacion_oclusion_15_modelos.png",
             "08_int_b_comparativa_antes_despues_satelital.png",
+            "09_int_b_zona_este_aerocentro_drapcom.png",
+            "10_int_b_zona_este_contenedores.png",
             "qa_render_summary.json",
         ],
     ),
@@ -115,6 +120,8 @@ QA_EXPECTED_PNGS = [
     "06_int_b_distribuidor_oeste_t2.png",
     "07_int_b_validacion_oclusion_15_modelos.png",
     "08_int_b_comparativa_antes_despues_satelital.png",
+    "09_int_b_zona_este_aerocentro_drapcom.png",
+    "10_int_b_zona_este_contenedores.png",
 ]
 
 EXPECTED_CAMS = [
@@ -124,6 +131,8 @@ EXPECTED_CAMS = [
     "Cam_INTB_04_Corredor_AvAeropuerto_NivelBajo",
     "Cam_INTB_05_Terminal2_SENIAT_H2_Integridad",
     "Cam_INTB_06_Distribuidor_Oeste_Empalme_T2",
+    "Cam_INTB_07_Zona_Este_Aerocentro_Drapcom",
+    "Cam_INTB_08_Zona_Este_Contenedores_Galponcitos",
 ]
 
 
@@ -201,11 +210,12 @@ def main() -> None:
     branch = subprocess.check_output(["git", "-C", str(PROJECT_ROOT), "branch", "--show-current"], text=True).strip()
     base_bytes = BASE_SVBC_BLEND.stat().st_size if BASE_SVBC_BLEND.is_file() else 0
     m4_ok = BASE_M4_BLEND.is_file() and BASE_M4_BLEND.stat().st_size == 423521745
-    m3_ok = BASE_M3_BLEND.is_file() and BASE_M3_BLEND.stat().st_size == 331434783
-    i1_ok = tuple(bpy.app.version[:3]) == (3, 6, 23) and base_bytes == 94546536 and m4_ok and m3_ok and BLEND_INT_B.is_file()
+    m3_ok = BASE_M3_BLEND.is_file() and BASE_M3_BLEND.stat().st_size == 336203316
+    vial_base_ok = INTB_VIALIDAD_BASE_BLEND.is_file() and INTB_VIALIDAD_BASE_BLEND.stat().st_size > 1_000_000
+    i1_ok = tuple(bpy.app.version[:3]) == (3, 6, 23) and base_bytes == 94546536 and m4_ok and m3_ok and vial_base_ok and BLEND_INT_B.is_file()
     _rec(
         results, "I1", "Entorno y Entradas Inmutables", i1_ok,
-        f"Blender={'.'.join(map(str, bpy.app.version[:3]))}, branch={branch}, base_svbc={base_bytes}, m4_intact={m4_ok}, m3_intact={m3_ok}, int_b_exists={BLEND_INT_B.is_file()}",
+        f"Blender={'.'.join(map(str, bpy.app.version[:3]))}, branch={branch}, base_svbc={base_bytes}, m4_intact={m4_ok}, m3_iter24_intact={m3_ok}, vial_base_ok={vial_base_ok}, int_b_exists={BLEND_INT_B.is_file()}",
     )
 
     bpy.ops.wm.open_mainfile(filepath=str(BLEND_INT_B))
@@ -236,18 +246,25 @@ def main() -> None:
     excl_leaks = [o.name for o in bpy.data.objects if any(o.name.startswith(p) for p in EXCLUDED_M3_PREFIXES)]
     tpl_leaks = [c.name for c in scene.collection.children if "Tpl_" in c.name]
     m3_all_objs = list(slot_m3.all_objects) if slot_m3 else []
+    m3_all_names = {o.name for o in m3_all_objs}
+    voley_ok = {"M3_Cancha_Voleibol_Red_Malla", "M3_Cancha_Voleibol_Balon"}.issubset(m3_all_names)
+    flat_road_users = [
+        o.name
+        for o in bpy.data.objects
+        if o.type == "MESH" and o.data and any(m and m.name == "M3_Asfalto_Vial_Plano" for m in o.data.materials)
+    ]
     real_col = bpy.data.collections.get("INT_B_Realismo_BK_PBR")
     real_inst = (
         sum(1 for o in real_col.objects if o.instance_type == "COLLECTION" and o.instance_collection is not None)
         if real_col else 0
     )
     _rec(
-        results, "I3", "Slot M3 Completo, Realismo BK y 0 Duplicados/Plantillas",
-        (len(missing_sub) == 0 and len(excl_leaks) == 0 and len(tpl_leaks) == 0 and len(m3_all_objs) >= 1800 and real_inst >= 80),
-        f"m3_objs={len(m3_all_objs)}, real_inst={real_inst}, missing_sub={missing_sub}, excl_leaks={excl_leaks[:5]}, tpl_leaks={tpl_leaks}",
+        results, "I3", "Slot M3 Completo, Voleibol, Realismo BK y 0 Duplicados",
+        (len(missing_sub) == 0 and len(excl_leaks) == 0 and len(tpl_leaks) == 0 and len(m3_all_objs) >= 1800 and real_inst >= 80 and voley_ok and len(flat_road_users) == 0),
+        f"m3_objs={len(m3_all_objs)}, real_inst={real_inst}, voley_ok={voley_ok}, flat_road_users={flat_road_users}, missing_sub={missing_sub}, excl_leaks={excl_leaks[:5]}, tpl_leaks={tpl_leaks}",
     )
 
-    # I4 — Empaquetado, compresión zstd, SHA-256, 0 rotas, 0 SUBSURF > 1
+    # I4 — Empaquetado, compresión zstd, SHA-256, 0 rotas, 0 SUBSURF > 1, < 950 MB
     with open(BLEND_INT_B, "rb") as fb:
         magic = fb.read(4)
     is_zstd = magic == b"\x28\xb5\x2f\xfd"
@@ -271,12 +288,12 @@ def main() -> None:
         if m.type == "SUBSURF" and (m.levels > 1 or m.render_levels > 1)
     ]
     _rec(
-        results, "I4", "Empaquetado, zstd, 0 Rotas, 0 SHA Dups y RAM",
-        is_zstd and len(unpacked) == 0 and len(broken) == 0 and sha_dups == 0 and len(subsurf_gt1) == 0,
+        results, "I4", "Empaquetado, zstd, <950MB, 0 Rotas, 0 SHA Dups y RAM",
+        is_zstd and size_mb < 950.0 and len(unpacked) == 0 and len(broken) == 0 and sha_dups == 0 and len(subsurf_gt1) == 0,
         f"zstd={is_zstd}, size={size_mb:.2f}MB, imgs={len(imgs)}, unpacked={len(unpacked)}, broken={len(broken)}, sha_dups={sha_dups}, subsurf_gt1={len(subsurf_gt1)}",
     )
 
-    # I5 — Cumplimiento PBR Blender 3.6 + World M4
+    # I5 — Cumplimiento PBR Blender 3.6 + World M4 + Pasto World Space M3 iter_24
     pbr_errors: list[str] = []
     for mn in (
         "Mat_Pista_Asfalto_SVBC",
@@ -301,6 +318,15 @@ def main() -> None:
                     pbr_errors.append(f"{mn}/{n.image.name}:{cs}")
                 if any(k in nm for k in ("_diff", "_color", "ortho_z")) and cs != "sRGB":
                     pbr_errors.append(f"{mn}/{n.image.name}:{cs}")
+    mg = bpy.data.materials.get("M3_Grama_Silvestre")
+    mg_ws_ok = bool(
+        mg is not None
+        and mg.use_nodes
+        and any(n.type == "NEW_GEOMETRY" for n in mg.node_tree.nodes)
+        and any(n.type == "TEX_IMAGE" and n.image and n.image.name == "Grass004_2K-JPG_Color.jpg" for n in mg.node_tree.nodes)
+    )
+    pc = bpy.data.objects.get("Parcela_Cesped_80x40")
+    pc_grass_ok = bool(pc is not None and pc.data and any(m and m.name == "M3_Grama_Silvestre" for m in pc.data.materials))
     w_nodes = scene.world.node_tree.nodes if scene.world and scene.world.use_nodes else []
     has_lp = any(n.type == "LIGHT_PATH" for n in w_nodes)
     hdri_lin = any(n.type == "TEX_ENVIRONMENT" and n.image and n.image.colorspace_settings.name == "Linear" for n in w_nodes)
@@ -310,9 +336,9 @@ def main() -> None:
         b = get_bsdf(m_lights)
         if "Emission Strength" in b.inputs and b.inputs["Emission Strength"].default_value > 1e-4:
             lights_no_emit = False
-    _rec(results, "I5", "Cumplimiento PBR Blender 3.6 y World M4",
-         len(pbr_errors) == 0 and has_lp and hdri_lin and lights_no_emit,
-         f"pbr_errors={pbr_errors}, lightpath={has_lp}, hdri_linear={hdri_lin}, lights1_no_emit={lights_no_emit}")
+    _rec(results, "I5", "Cumplimiento PBR Blender 3.6, World M4 y Pasto M3 WS",
+         len(pbr_errors) == 0 and has_lp and hdri_lin and lights_no_emit and mg_ws_ok and pc_grass_ok,
+         f"pbr_errors={pbr_errors}, lightpath={has_lp}, hdri_linear={hdri_lin}, lights1_no_emit={lights_no_emit}, m3_grass_ws={mg_ws_ok}, parcela_grass_ok={pc_grass_ok}")
 
     # I6 — Anclaje exacto M3->SVBC y cotas Z sin Z-fighting
     a_area = bpy.data.objects.get("M3_Anchor_Area_Deportiva")
@@ -443,7 +469,13 @@ def main() -> None:
         box_faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (0, 3, 7, 4), (1, 2, 6, 5)]
         ground_prefixes = (
             "INTB_Maersk_Cont_Real_",
+            "INTB_Cont_",
             "INTB_Truck_Real_",
+            "INTB_Inv4am_Truck_",
+            "INTB_Drapcom_Truck_",
+            "INTB_Drapcom_IBC_",
+            "INTB_Aero_Sur_Truck_",
+            "INTB_Guardhouse_",
             "INTB_Forklift_Real_",
             "INTB_Pallet_Real_",
             "INTB_Sign_",

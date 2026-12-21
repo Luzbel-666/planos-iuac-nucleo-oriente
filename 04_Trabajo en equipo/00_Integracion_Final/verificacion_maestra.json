@@ -1,0 +1,173 @@
+{
+  "mision": "INT_FINAL",
+  "passed": 10,
+  "total": 10,
+  "all_pass": true,
+  "checks": [
+    {
+      "id": "F01",
+      "title": "Blender 3.6.23, entradas inmutables, 1080p nativa y zstd",
+      "pass": true,
+      "detail": {
+        "blender": "3.6.23",
+        "sources_ok": true,
+        "src_sizes": {
+          "int_b": 807063128,
+          "m1": 740098903,
+          "m2": 153314423,
+          "m5": 151448662
+        },
+        "zstd": {
+          "int_a": true,
+          "completa": true,
+          "linked": true
+        },
+        "res": [
+          1920,
+          1080,
+          100
+        ],
+        "sizes_mb": {
+          "int_a": 834.63,
+          "completa": 1482.55,
+          "linked": 0.1
+        }
+      }
+    },
+    {
+      "id": "F02",
+      "title": "0 árboles/props M4 dentro del edificio y Terminal_2/Ant_1 ocultos",
+      "pass": true,
+      "detail": {
+        "intb_hidden_ok": {
+          "Terminal_2": true,
+          "Ant_1": true,
+          "4ltclstr": true,
+          "4ltclstr_01": true,
+          "4ltclstr_03": true,
+          "AM_US_Navy_Flag_01": true
+        },
+        "m4_intrusions": []
+      }
+    },
+    {
+      "id": "F03",
+      "title": "Separación Z sin coplanaridad (0 Z-fighting suelo/acera/apron)",
+      "pass": true,
+      "detail": {
+        "surfaces_top_z": {
+          "M4_Terreno_Ortofoto_IUAC_z19": -0.086,
+          "SVBC_Plataformas_Aprons": -0.046,
+          "Asfalto_Explanada_Frontal_Este": -0.035,
+          "Asfalto_Explanada_Guardia_Oeste": -0.037,
+          "Asfalto_Lotes_Oeste_y_Perimetral": -0.039,
+          "Acera_Frontal_IUAC": 0.105,
+          "Acera_Frontal_Guardia": 0.105,
+          "Acera_Acceso_BAER": 0.105,
+          "INT_FINAL_Zocalo_Fundacion": 0.103
+        },
+        "z_conflicts": []
+      }
+    },
+    {
+      "id": "F04",
+      "title": "Sol único, World INT_B y Fill_Cabina_TWR apagado",
+      "pass": true,
+      "detail": {
+        "active_suns": [
+          "Sol_SVBC_Barcelona"
+        ],
+        "world": "SVBC_Daylight_World",
+        "legacy_twr_fill_off": true
+      }
+    },
+    {
+      "id": "F05",
+      "title": "126 excluidos M5 ocultos + colecciones M5/PB completas sin clones",
+      "pass": true,
+      "detail": {
+        "excl_checked": 126,
+        "visible_excl": [],
+        "lit_excl": [],
+        "m5_counts": [
+          109,
+          395,
+          21
+        ],
+        "clones_absent": true,
+        "pb_collection": "M6_PB_RAO_Corregido",
+        "pb_objs": 3578
+      }
+    },
+    {
+      "id": "F06",
+      "title": "PBR 3.6, 0 WebP, 0 rotas/sin empaquetar y 0 dup SHA-256+colorspace",
+      "pass": true,
+      "detail": {
+        "imgs_total": 2315,
+        "unpacked": 0,
+        "broken": 0,
+        "webp": [],
+        "sha_dups": 0,
+        "sha_dups_sample": [],
+        "cs_errors": []
+      }
+    },
+    {
+      "id": "F07",
+      "title": "Toggle dual TWR funcional y ventana Oeste M5 sellada (25/25)",
+      "pass": true,
+      "detail": {
+        "real_ok": true,
+        "sim_ok": true,
+        "m5_patch_present": true,
+        "m5_seal_raycast_hits": "25/25"
+      }
+    },
+    {
+      "id": "F08",
+      "title": "Integridad M3 (m3_iter_24), pasto PBR 2K WS, voleibol, H1/H2/SENIAT",
+      "pass": true,
+      "detail": {
+        "m3_objs": 3227,
+        "grass_ws_ok": true,
+        "voley_ok": true,
+        "h1_h2_seniat": [
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "F09",
+      "title": "clip_end >= 2500 m en todas las cámaras y >=9 cámaras INT_FINAL",
+      "pass": true,
+      "detail": {
+        "qa_cam_count": 10,
+        "short_clip_cams": []
+      }
+    },
+    {
+      "id": "F10",
+      "title": "Escala positiva, apertura linked.blend y respaldo Drive",
+      "pass": true,
+      "detail": {
+        "vm_peak_mb": 11587.7,
+        "root_scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "linked_ok": true,
+        "linked_libs": [
+          "//escena_edificio_iuac_m1_m2.blend",
+          "//escena_mapa_svbc_m3_m4.blend"
+        ],
+        "linked_overrides_ok": true,
+        "drive_checked": true,
+        "drive_missing": []
+      }
+    }
+  ]
+}
