@@ -34,6 +34,7 @@ VIDEO_SPECS: dict[str, dict[str, Any]] = {
     "1": {
         "subdir": "video1_institucional",
         "output_name": "01_IUAC_SVBC_Institucional_720p.mp4",
+        "expected_range": (1, 1560),
         "title": "INAC | IUAC — Núcleo Oriente (SVBC)",
         "subtitle": "Video Institucional · Aeropuerto Internacional Gral. José Antonio Anzoátegui",
         "outro_subtitle": "Barcelona, Edo. Anzoátegui · Maqueta Digital 3D Integrada",
@@ -53,6 +54,7 @@ VIDEO_SPECS: dict[str, dict[str, Any]] = {
     "2": {
         "subdir": "video2_walkthrough",
         "output_name": "02_IUAC_SVBC_Walkthrough_Drone_720p.mp4",
+        "expected_range": (2001, 6680),
         "title": "INAC | IUAC — Núcleo Oriente (SVBC)",
         "subtitle": "Recorrido Completo Walking-Drone · Edificio IUAC, Airside y Zona Deportiva",
         "outro_subtitle": "Barcelona, Edo. Anzoátegui · Maqueta Digital 3D Integrada",
@@ -79,11 +81,15 @@ def _load_font(size: int, bold: bool = False):
         [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "C:/Windows/Fonts/segoeuib.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
         ]
         if bold
         else [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
         ]
     )
     for fp in candidates:
@@ -211,7 +217,7 @@ def encode_card_segment(
         "-crf",
         str(crf),
         "-preset",
-        "medium",
+        "fast",
         "-pix_fmt",
         "yuv420p",
         "-movflags",
@@ -241,7 +247,8 @@ def compile_single_video(
 
     nums = [f[0] for f in frames]
     present = set(nums)
-    missing = [n for n in range(min(nums), max(nums) + 1) if n not in present]
+    exp_lo, exp_hi = spec.get("expected_range", (min(nums), max(nums)))
+    missing = [n for n in range(min(exp_lo, min(nums)), max(exp_hi, max(nums)) + 1) if n not in present]
     if missing and not args.allow_gaps:
         preview = ", ".join(str(x) for x in missing[:10])
         raise RuntimeError(
@@ -258,68 +265,77 @@ def compile_single_video(
     with tempfile.TemporaryDirectory(prefix=f"iuac_compile_v{key}_") as tmp_str:
         tmp = Path(tmp_str)
 
-        # 1) Secuencia base (opcionalmente con rótulos discretos PNG)
-        frames_to_concat = frames
-        if not args.no_labels:
-            # Mapear cada frame a su label si aplica
-            lbl_cache: dict[str, Path] = {}
-            labeled_dir = tmp / "labeled"
-            labeled_dir.mkdir()
-            from PIL import Image
+        # 1) Secuencia base + rótulos discretos vía FFmpeg filter_complex (sin re-codificar PNGs con Pillow)
+        concat_txt = tmp / "frames_concat.txt"
+        lines = []
+        for _, fp in frames:
+            esc = fp.resolve().as_posix().replace("'", "'\\''")
+            lines.append(f"file '{esc}'")
+            lines.append(f"duration {1.0 / args.fps:.6f}")
+        # FFmpeg concat demuxer requiere repetir el último frame para respetar duration
+        last_esc = frames[-1][1].resolve().as_posix().replace("'", "'\\''")
+        lines.append(f"file '{last_esc}'")
+        concat_txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-            new_frames: list[tuple[int, Path]] = []
-            for fnum, fpath in frames:
+        ffmpeg_inputs: list[str] = ["-f", "concat", "-safe", "0", "-i", str(concat_txt)]
+        filter_args: list[str] = []
+
+        if args.no_labels:
+            filter_args = ["-vf", f"scale={width}:{height},fps={args.fps},format=yuv420p"]
+        else:
+            # Calcular rangos continuos de índice de salida (0..len(frames)-1) por rótulo
+            active_spans: list[tuple[int, int, str]] = []
+            for idx, (fnum, _) in enumerate(frames):
                 active_label = None
                 for ls, le, ltxt in spec["labels"]:
                     if ls <= fnum <= le:
                         active_label = ltxt
                         break
                 if active_label is None:
-                    new_frames.append((fnum, fpath))
                     continue
-                if active_label not in lbl_cache:
-                    lp = tmp / f"lbl_{len(lbl_cache):02d}.png"
-                    render_label_overlay_png(lp, width, height, active_label)
-                    lbl_cache[active_label] = lp
-                out_f = labeled_dir / fpath.name
-                with Image.open(fpath).convert("RGBA") as base_im, Image.open(lbl_cache[active_label]).convert("RGBA") as ov:
-                    if base_im.size != (width, height):
-                        base_im = base_im.resize((width, height))
-                    comp = Image.alpha_composite(base_im, ov).convert("RGB")
-                    comp.save(out_f, format="PNG")
-                new_frames.append((fnum, out_f))
-            frames_to_concat = new_frames
+                if active_spans and active_spans[-1][2] == active_label and active_spans[-1][1] == idx - 1:
+                    s0, _, txt = active_spans[-1]
+                    active_spans[-1] = (s0, idx, txt)
+                else:
+                    active_spans.append((idx, idx, active_label))
 
-        concat_txt = tmp / "frames_concat.txt"
-        lines = []
-        for _, fp in frames_to_concat:
-            esc = fp.resolve().as_posix().replace("'", "'\\''")
-            lines.append(f"file '{esc}'")
-            lines.append(f"duration {1.0 / args.fps:.6f}")
-        # FFmpeg concat demuxer requiere repetir el último frame para respetar duration
-        last_esc = frames_to_concat[-1][1].resolve().as_posix().replace("'", "'\\''")
-        lines.append(f"file '{last_esc}'")
-        concat_txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            if not active_spans:
+                filter_args = ["-vf", f"scale={width}:{height},fps={args.fps},format=yuv420p"]
+            else:
+                lbl_idx_map: dict[str, int] = {}
+                for _, _, ltxt in active_spans:
+                    if ltxt not in lbl_idx_map:
+                        inp_idx = 1 + len(lbl_idx_map)
+                        lp = tmp / f"lbl_{len(lbl_idx_map):02d}.png"
+                        render_label_overlay_png(lp, width, height, ltxt)
+                        ffmpeg_inputs.extend(["-i", str(lp)])
+                        lbl_idx_map[ltxt] = inp_idx
+
+                fc_parts = [f"[0:v]scale={width}:{height},fps={args.fps},format=rgba[v0]"]
+                cur = "v0"
+                for step_i, (s0, s1, ltxt) in enumerate(active_spans, start=1):
+                    in_i = lbl_idx_map[ltxt]
+                    nxt = f"v{step_i}"
+                    fc_parts.append(
+                        f"[{cur}][{in_i}:v]overlay=0:0:eof_action=repeat:enable='between(n,{s0},{s1})'[{nxt}]"
+                    )
+                    cur = nxt
+                fc_parts.append(f"[{cur}]format=yuv420p[vout]")
+                filter_args = ["-filter_complex", ";".join(fc_parts), "-map", "[vout]"]
 
         body_mp4 = tmp / "body.mp4"
         run_ffmpeg(
             [
                 ffmpeg_bin,
                 "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                str(concat_txt),
-                "-vf",
-                f"scale={width}:{height},fps={args.fps},format=yuv420p",
+                *ffmpeg_inputs,
+                *filter_args,
                 "-c:v",
                 "libx264",
                 "-crf",
                 str(args.crf),
                 "-preset",
-                "medium",
+                "fast",
                 "-pix_fmt",
                 "yuv420p",
                 "-movflags",
