@@ -395,6 +395,22 @@ def main() -> None:
             patch_report["m8_zona_deportiva_ph"] = m8.auditar_y_mejorar_zona_deportiva_polyhaven(bpy)
             print(f"[PATCH] M8 zona_deportiva_ph OK ({time.time()-t0:.1f}s) RAM={_peak_ram_mib():.1f} MiB", flush=True)
 
+        # Modulo 9: Sustitucion de palmeras (terminal hacia afuera, zona deportiva y carretera) por Date Palm instanciada
+        m9_path = sdir / "sustituir_palmeras_date_palm_svbc.py"
+        if m9_path.is_file():
+            t0 = time.time()
+            m9 = _load_mod(m9_path, "mod_date_palm_svbc")
+            patch_report["m9_date_palm_svbc"] = m9.sustituir_palmeras_date_palm_svbc(bpy)
+            print(f"[PATCH] M9 date_palm_svbc OK ({time.time()-t0:.1f}s) RAM={_peak_ram_mib():.1f} MiB", flush=True)
+
+        # Modulo 10: Contenedores FoodKart 3D + cierre borde ortofoto + malla ciclonica
+        m10_path = sdir / "mejorar_foodkart_y_cerca_deportiva.py"
+        if m10_path.is_file():
+            t0 = time.time()
+            m10 = _load_mod(m10_path, "mod_foodkart_cerca")
+            patch_report["m10_foodkart_cerca"] = m10.mejorar_foodkart_y_cerca_deportiva(bpy)
+            print(f"[PATCH] M10 foodkart_cerca OK ({time.time()-t0:.1f}s) RAM={_peak_ram_mib():.1f} MiB", flush=True)
+
     # Verificar integridad absoluta de fachadas y techo terracota
     fp_after = _facade_fingerprint()
     roof_after = _check_terracotta_roof()

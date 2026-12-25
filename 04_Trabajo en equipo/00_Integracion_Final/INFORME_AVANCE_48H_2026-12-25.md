@@ -26,17 +26,18 @@ En las últimas 48 horas se completó una transformación integral del modelo ma
 
 | Métrica | Base `INT_FINAL` (20 dic) | Tras `estandarizar_blend_iuac.py` (24 dic) | **`09_MAESTRO_REALISMO.blend` (`09R`, 25 dic)** |
 |---|---:|---:|---:|
-| Peso en disco (`.blend` `zstd`) | `1,482.55 MB` | `1,146.50 MB` (`-22.7%`) | **`1,256.87 MB`** (`-15.2%` vs base, con todo el entorno 50 km + PBR 2K + interiores) |
-| Objetos totales | `15,110` | `15,110` | **`14,429`** |
-| Mallas únicas | `9,111` | `8,882` (`229` dedup) | **`8,669`** |
-| Materiales | `2,810` | `2,399` (`411` dedup) | **`2,101`** |
-| Imágenes empaquetadas | `2,315` | `2,272` (`47` dedup) | **`1,780`** |
+| Peso en disco (`.blend` `zstd`) | `1,482.55 MB` | `1,146.50 MB` (`-22.7%`) | **`1,267.51 MB`** (`-14.5%` vs base, con entorno 50 km + PBR 2K + interiores + Date Palm + ISO 3D) |
+| Objetos totales | `15,110` | `15,110` | **`14,442`** |
+| Mallas únicas | `9,111` | `8,882` (`229` dedup) | **`8,673`** |
+| Materiales | `2,810` | `2,399` (`411` dedup) | **`2,111`** |
+| Imágenes empaquetadas | `2,315` | `2,272` (`47` dedup) | **`1,792`** |
 | VRAM estimada (texturas) | `13,451.74 MB` (~13.1 GB) | `7,118.14 MB` (`-47.1%`) | Optimizada (instancias GN sin realizar + `0` WebP) |
 | `SUBSURF >= 2` | `410` (~14.79M polys extra) | **`0`** | **`0`** |
 | Imágenes sin empaquetar | `0` | `0` | **`0`** |
 | Imágenes WebP | `0` | `0` | **`0`** |
 | Resolución nativa guardada | `1920×1080 @ 100%` | `1920×1080 @ 100%` | **`1920×1080 @ 100%`** |
 | Versión de archivo `.blend` | Blender `3.6.23 LTS` | Blender `3.6.23 LTS` | **Blender `3.6.x`** (`[3,6,14]`, abre en 3.6.23 y 4.5.9 + AgX) |
+| MD5 verificado | — | — | `a37e2faec20e36b45f028ad915d64d1f` (`1,329,083,603` B) |
 | Drive File ID | — | — | `1wY-QpvvkNTPIH160oYfn12lAC5LDHryM` |
 
 ### Módulo Estandarizado (`M6` → `02_M6_PB_RAO_ESTANDAR.blend` / `02E`)
@@ -52,7 +53,7 @@ En las últimas 48 horas se completó una transformación integral del modelo ma
 
 ---
 
-## 3. Cronología de las 8 Fases Ejecutadas (24–25 dic 2026)
+## 3. Cronología de las 9 Fases Ejecutadas (24–25 dic 2026)
 
 ### Fase 1 — Auditoría de Peso/VRAM y Filtro Estándar IUAC
 - `scripts/auditoria_peso_estandar.py` → generó `auditoria_peso_y_estandar.md` y `.json` en modo 100% solo lectura sobre `M1..M6` + `INT_FINAL`. Detectó `989` imágenes repetidas entre módulos (`~8.04 GB` VRAM duplicados en Drive), `671` mallas duplicadas sin instanciar en `INT_FINAL` y `376–410` modificadores `SUBSURF >= 2`.
@@ -105,7 +106,22 @@ En las últimas 48 horas se completó una transformación integral del modelo ma
 
 ### Fase 8 — Auditoría Poly Haven 2K PBR de Zona Deportiva + Orquestador y QA Visual
 - `auditar_y_mejorar_zona_deportiva_polyhaven.py`: auditoría y mejora fotorrealista 100% idempotente de `M3_Area_Deportiva_Integrada`, `M3_Estacionamiento_y_Pista_Ovalo`, `M3_Comedor_Integrado`, galería comercial, FoodKart, caney, pradera y cercas, usando **12 packs Poly Haven 2K JPG** (`concrete_wall_008`, `gravel_concrete_02`, `concrete_tiles_02`, `herringbone_pavement`, `white_stucco_02`, `painted_plaster_wall`, `corrugated_iron_02`, `metal_plate`, `wood_planks`, `sandy_gravel_02`, `scuffed_cement`, `garage_floor`), micro-biseles, AO y anti-tiling World Space, **preservando intacto `Mat_Cancha_FIBA_4K`**.
-- `patch_y_render_qa_overnight.py`: orquestador unificado con verificación automática de fingerprint de fachadas (`FACADE_INTACT=True`) y techo terracota, ejecutando la batería de **`23` vistas QA** definidas en el script (incluidas las 4 vistas finales de Zona Deportiva; **42 renders QA finales** acumulados en la galería publicada, `45` totales con 3 `preview_dem_*.png` de diagnóstico).
+- `patch_y_render_qa_overnight.py`: orquestador unificado con verificación automática de fingerprint de fachadas (`FACADE_INTACT=True`) y techo terracota, ejecutando la batería de vistas QA del sprint (integrando Módulos 9 y 10 en el mismo pipeline idempotente; **`43` renders QA finales** publicados en la galería, excluidos los 3 `preview_dem_*.png` diagnósticos).
+
+### Fase 9 — Palmeras Date Palm Instanciadas, Limpieza Visual de Av. Aeropuerto, Contenedores ISO 3D FoodKart y Malla Ciclónica (Módulos 9, `#0d` y 10)
+- **Módulo 9 — Sustitución masiva de palmeras (`sustituir_palmeras_date_palm_svbc.py`):**
+  - Asset persistido en `escenas/assets/date_palm_svbc/` (`Date Palm.fbx` + `16` PNGs en `textures/`; `12` texturas `<= 1024 px` empaquetadas en el `.blend`).
+  - Plantilla única multimaterial `_Tpl_Date_Palm_SVBC` / `_Tpl_Date_Palm_SVBC_Mesh` (`7,245` vértices / `9,941` polígonos, `7.3383 m` de altura, pivote `Z=0.00`), con 4 shaders PBR (`Mat_DatePalm_SVBC_TrunkBase`, `Bark`, `Stems`, `Fronds` con cutout alfa RGBA, `22%` `Translucent BSDF` y variación tonal `Object Info -> Random`).
+  - **1,288 instancias reemplazadas:** **168 `EMPTY`** (`06_Ext_Vialidad_y_Entorno`: 1, `INT_B_Realismo_BK_PBR`: 21, `M3_Area_Deportiva_Integrada`: 8, `M3_Estacionamiento_y_Pista_Ovalo`: 21 incl. asentamiento Z en 5 `palm_medium_b`, `M4_SVBC_Vegetacion_Entorno_IUAC`: 115, `Realismo_Edif_Anexo_SVBC`: 2) + **2 Geometry Nodes (1,120 pts)**: `GN_Ent50k_Bosque_Palmas` (900 pts, `IUAC_DP_ScaleFix = 1.826`) y `GN_Horizonte_Palmas_Perimetral` (220 pts, rango `1.35–2.10`).
+  - **Reducción de vértices por plantilla:** `2,243,380` → `7,245` (**`309.6×`**), `0` referencias remanentes a `_Tpl_M4_palm_a`, `_Tpl_M3_palm_medium_b`, `_Tpl_M4_areca` y `_Tpl_M4_livistona`, preservando intactas las `13` palmeras `Bismarckia` (`26` totales incl. `06_Ext_Vialidad_y_Entorno`) y los árboles de hoja ancha `_Tpl_shade_tree_a`.
+  - Validación idempotente pasada 2 (`converted=0`, `updated_gn=0`, `delta_objs/mats/imgs=0`, `0` WebP, `0` sin empaquetar) y QA visual en `02c_qa`, `02_qa`, `06b_qa` y `06_qa`.
+- **Bloque `#0d` en Módulo 8 — Limpieza de artefactos blancos en Av. Aeropuerto (`auditar_y_mejorar_zona_deportiva_polyhaven.py`):**
+  - Función idempotente `ocultar_artefactos_blancos_av_aeropuerto(bpy)` con lista `ARTEFACTOS_BLANCOS_AV_AEROPUERTO`: ocultó **11 objetos** (`M3_Ctx_PlazaJAA_Monumento` y 10 props huérfanos desplazados ~150 m desde `M3_Ctx_Galpon_Cendy_SE`: `INTB_Dock_Cendy_SE_1..3`, `INTB_DockCanopy_Cendy_SE_1..3`, `INTB_DockLight_Cendy_SE_1..4`). Pasada 2 verificada (`pass2_hidden=0`, `delta_objs=0`).
+- **Módulo 10 — Contenedores ISO 3D FoodKart, relleno de borde y malla ciclónica (`mejorar_foodkart_y_cerca_deportiva.py`):**
+  - **Contenedores ISO 20ft 3D (Bloque A):** malla compartida `M3_FK_Container_20ft_HiRes_Data` (`1,664` vértices / `1,146` polígonos, `10` instancias de objeto), con corrugado trapezoidal 3D, marco ISO/8 esquinero/bolsillos para montacargas, puertas dobles con 4 barras/bisagras, ventana empotrada con vidrio oscuro, LED `3200K`, mostrador inoxidable, toldo corrugado elevado `+20°` con 2 amortiguadores y campana superior; shaders industriales Poly Haven 2K `metal_plate` (`AO=4`, `Bevel=4`, `Pointiness`, `material_slots[0].link='OBJECT'`). Ocultas las `90` primitivas previas `M3_FK_Cont_*`.
+  - **Relleno de borde trasero FoodKart (Bloque B):** `M3_Relleno_Borde_FoodKart_Deportiva` (`52` verts / `36` polys, `M3_Grama_Silvestre` 2K) + `60` matas instanciadas (`DepVeg_BordeFoodKart_Pts` reutilizando `GN_DepVeg_PastoSeco`), cubriendo la franja de `~3.6 m` donde se exponía la ortofoto borrosa (`ortho_hits=[]`).
+  - **Malla ciclónica sin ruido (Bloque C):** reconstrucción de `Mat_Cerca_Airside_Malla_Ciclon` con mapeo triplanar vertical en rombos (`~6.25 cm`, `Mortar Size=0.030`, `Mortar Smooth=0.30`) y acero galvanizado oscuro mate (`Metallic=0.22`, `Roughness=0.74`, `Specular=0.16`), eliminando el chispeo estático blanco/azulado.
+  - Pasada 2 verificada (`hi_count=10`, `pass2_prims_hidden=0`, `delta_objs/meshes/mats/imgs=0`, `ortho_hits=[]`, `facade_intact=True`, `roof_ok=True`) y QA visual en `02b_qa`, **`02d_qa_foodkart_contenedores_detalle.png`** (nueva vista) y `02_qa`.
 
 ---
 
@@ -113,7 +129,7 @@ En las últimas 48 horas se completó una transformación integral del modelo ma
 
 ### En GitHub (`main` — sin binarios pesados)
 - `scripts/auditoria_peso_estandar.py` y `scripts/estandarizar_blend_iuac.py`
-- `scripts/realismo/` (**33 scripts Python**, idénticos 33/33 por SHA-256 con Drive)
+- `scripts/realismo/` (**35 scripts Python**, idénticos 35/35 por SHA-256 con Drive; suma `sustituir_palmeras_date_palm_svbc.py` y `mejorar_foodkart_y_cerca_deportiva.py`)
 - `colab/colab_render_override.py`, `colab/colab_video_render.py`, `colab/render_videos_t4.ipynb` (actualizado a Blender 4.5.9 + AgX)
 - `01_Entregables y Finales/Planos_IUAC_Elevaciones_y_Perfiles_Acotados.pdf` (`7.12 MB`)
 - `03_Recursos y Scripts/Cartografia_NextGIS/` (5 archivos: `nextgis_cartografia_svbc.md`, `topografia_dem_svbc.md`, 3 imágenes de referencia)
@@ -122,13 +138,13 @@ En las últimas 48 horas se completó una transformación integral del modelo ma
 
 ### En Google Drive (`1daUtgX7jCVW78qSjwygq-b09sVcz1ed-`)
 - **`escenas/trabajo/00_realismo/`** *(carpeta ID `1_ZhY4nF0np57OGMQv_wRdapjiMXU2BKY`)*:
-  - `09_MAESTRO_REALISMO.blend` (`1,256.87 MB`, ID `1wY-QpvvkNTPIH160oYfn12lAC5LDHryM`)
+  - `09_MAESTRO_REALISMO.blend` (`1,267.51 MB`, MD5 `a37e2faec20e36b45f028ad915d64d1f`, ID `1wY-QpvvkNTPIH160oYfn12lAC5LDHryM`)
   - `02_M6_PB_RAO_ESTANDAR.blend` (`302.18 MB`, ID `1L2IpKeOiadn1jRLrzwGIh979LV83Otz1`)
 - **`01_Entregables y Finales/Escenas_3D_Nombres_Claros/`**:
-  - Copias publicadas con nombres claros: **`02E_Edificio_IUAC_Planta_Baja_RAO_Estandar.blend`**, **`09R_MAESTRO_REALISMO_SVBC_y_IUAC.blend`**, `LEEME_ESCENAS.md` e copia de este informe.
+  - Copias publicadas con nombres claros: **`02E_Edificio_IUAC_Planta_Baja_RAO_Estandar.blend`**, **`09R_MAESTRO_REALISMO_SVBC_y_IUAC.blend`** (`1,267.51 MB`, MD5 verificado), `LEEME_ESCENAS.md` y copia de este informe.
 - **`01_Entregables y Finales/Renders_Finales_1080p/09R_Realismo_QA_2026-12-25/`**:
-  - **`42` renders PNG finales** del sprint de realismo y auditorías (excluye los 3 `preview_dem_*.png` diagnósticos iniciales).
-- **`escenas/assets/entorno_50km/entorno_50km_data.npz`** (`2.18 MB`), **`escenas/assets/polyhaven_realismo/`** (HDRIs, texturas y packs 2K) y **`escenas/assets/textures/overnight_signs/`** (9 texturas 1K).
+  - **`43` renders PNG finales** del sprint de realismo y auditorías (incluye nueva vista `02d_qa_foodkart_contenedores_detalle.png` y las 5 actualizaciones `02`, `02b`, `02c`, `06`, `06b`; excluye los 3 `preview_dem_*.png` diagnósticos iniciales).
+- **`escenas/assets/date_palm_svbc/`** (`Date Palm.fbx` + `16` PNGs en `textures/`, `12` empaquetados `<= 1024 px`), **`escenas/assets/entorno_50km/entorno_50km_data.npz`** (`2.18 MB`), **`escenas/assets/polyhaven_realismo/`** (HDRIs, texturas y packs 2K) y **`escenas/assets/textures/overnight_signs/`** (9 texturas 1K).
 
 ### Limpieza ejecutada en Drive (~2.55 GB liberados)
 - Eliminadas carpetas duplicadas tras verificar SHA-256 idéntico: `04_Trabajo en equipo/00_Integracion_Final (1)` y `04_Trabajo en equipo/M6_Auditoria_RAO_PB (1)`.

@@ -1156,6 +1156,34 @@ def _filter_pointcloud_mesh(bpy: Any, obj: Any, keep_fn: Callable[[Vector], bool
     return removed
 
 
+ARTEFACTOS_BLANCOS_AV_AEROPUERTO = (
+    "M3_Ctx_PlazaJAA_Monumento",
+    "INTB_Dock_Cendy_SE_1",
+    "INTB_Dock_Cendy_SE_2",
+    "INTB_Dock_Cendy_SE_3",
+    "INTB_DockCanopy_Cendy_SE_1",
+    "INTB_DockCanopy_Cendy_SE_2",
+    "INTB_DockCanopy_Cendy_SE_3",
+    "INTB_DockLight_Cendy_SE_1",
+    "INTB_DockLight_Cendy_SE_2",
+    "INTB_DockLight_Cendy_SE_3",
+    "INTB_DockLight_Cendy_SE_4",
+)
+
+
+def ocultar_artefactos_blancos_av_aeropuerto(bpy: Any) -> list[str]:
+    """Oculta de forma idempotente el cubo blanco M3_Ctx_PlazaJAA_Monumento y los
+    10 objetos huérfanos INTB_Dock*_Cendy_SE_* desplazados sobre Av. Aeropuerto."""
+    hidden: list[str] = []
+    for name in ARTEFACTOS_BLANCOS_AV_AEROPUERTO:
+        o = bpy.data.objects.get(name)
+        if o is not None and (not o.hide_viewport or not o.hide_render):
+            o.hide_viewport = True
+            o.hide_render = True
+            hidden.append(name)
+    return hidden
+
+
 def _apply_geometry_and_veg(bpy: Any) -> dict[str, Any]:
     report: dict[str, Any] = {}
 
@@ -1243,6 +1271,9 @@ def _apply_geometry_and_veg(bpy: Any) -> dict[str, Any]:
         "hidden": signs_hidden,
         "reassigned": reassigned,
     }
+
+    # 0d. Ocultar cubo blanco M3_Ctx_PlazaJAA_Monumento y andenes huérfanos INTB_Dock*_Cendy_SE_* en Av. Aeropuerto
+    report["artefactos_blancos_av_hidden"] = ocultar_artefactos_blancos_av_aeropuerto(bpy)
 
     # 1. Evitar Z-fighting coplanar de Parcela_Cesped_80x40 (0.1405 -> 0.1415)
     parcela = bpy.data.objects.get("Parcela_Cesped_80x40")
