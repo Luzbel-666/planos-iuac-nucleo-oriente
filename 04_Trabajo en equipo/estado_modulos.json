@@ -98,12 +98,12 @@
       "responsable": "Coordinación / Líder",
       "rama_git": "main",
       "estado": "completado",
-      "ultimo_commit": "pendiente_commit_2026_12_25",
+      "ultimo_commit": "2721118",
       "blend_entregable": "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
       "drive_folder_id": "1_ZhY4nF0np57OGMQv_wRdapjiMXU2BKY",
       "drive_file_id": "1wY-QpvvkNTPIH160oYfn12lAC5LDHryM",
       "qa_aprobado": true,
-      "notas": "Nueva línea base oficial QA/realismo verificada el 25/12/2026 (1,256.87 MB, 14,429 objetos, 8,669 mallas, 2,101 materiales, 1,780 imágenes, 0 sin empaquetar, 0 WebP, 1920x1080 nativo, fachadas 01_Ext..05_Ext y techo terracota intactos). Siguiente paso: generar 09_MAESTRO_REALISMO_VIDEO.blend con las cámaras animadas para re-renderizar Videos 1 y 2 en Blender 4.5.9 LTS + AgX."
+      "notas": "Nueva línea base oficial QA/realismo verificada el 25/12/2026 (1,256.87 MB, 14,429 objetos, 8,669 mallas, 2,101 materiales, 1,780 imágenes, 0 sin empaquetar, 0 WebP, 1920x1080 nativo, fachadas 01_Ext..05_Ext y techo terracota intactos). Siguiente paso oficial (prioridad de TODOS los workers): inspección, auditoría a ultra profundidad y reconstrucción desde 0 del interior de Planta Baja Ala Este (RAO) basada en fotos reales de Banco de Fotos (conteo/medición de losas de piso y módulos de cielorraso, usando el plano 2D actual solo como referencia NO absoluta para generar un plano nuevo), ejecutada de forma independiente por cada worker con su propia GPU T4 vía Colab CLI para luego cruzar resultados. La generación de 09_MAESTRO_REALISMO_VIDEO.blend y re-render de Videos 1 y 2 queda para después de consolidar PB Ala Este."
     }
   }
 }

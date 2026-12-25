@@ -159,12 +159,31 @@ En las últimas 48 horas se completó una transformación integral del modelo ma
   ```
 - **Regla anti-colisión:** NO sobrescribir los `.blend` base (`escenas/*.blend` ni `escenas/trabajo/M1..M6/*` ni `INT_FINAL`). Para cambios de realismo o QA, trabajar siempre sobre copia de `09_MAESTRO_REALISMO.blend` (`09R`) o vía script idempotente en `scripts/realismo/`.
 
-### 3. Próximos pasos recomendados para el equipo
-1. **Generar escena de video con las mejoras de realismo (`09_MAESTRO_REALISMO_VIDEO.blend`):**  
-   `09_MAESTRO_REALISMO.blend` tiene actualmente `0` cámaras animadas/markers de video (las cámaras de Videos 1 y 2 solo existen en `09_MAESTRO_VIDEO_T4.blend`). Ejecutar `scripts/video/preparar_escena_video.py` + `scripts/video/construir_camaras_video.py` tomando como entrada `escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend` y guardar en `escenas/trabajo/00_video_produccion/09_MAESTRO_REALISMO_VIDEO.blend`. Una vez exista, `colab/render_videos_t4.ipynb` lo detectará automáticamente (sin cambiar código).
-2. **Re-renderizar Videos 1 y 2 en Colab T4/L4 (Blender 4.5.9 LTS + AgX):**  
-   Usar `VIDEO1_INSTITUCIONAL` (48 spp, `max_bounces=8`) y `VIDEO2_PARTE_1` / `VIDEO2_PARTE_2` (32 spp, `max_bounces=8`) y recompilar con `scripts/video/compilar_videos_finales.py`.
-3. **Revisar los 42 renders QA en Drive:**  
-   Validar visualmente `01_Entregables y Finales/Renders_Finales_1080p/09R_Realismo_QA_2026-12-25/` (en especial `01`/`02`/`02b`/`02c` Zona Deportiva, `06`/`06b`/`06c` aérea, `19`/`19b` Hangares Norte, `21..26b` PB Este y `27..29b` PA Aula Delta/Pasarela).
-4. **Si se reconstruye algún módulo desde cero en el futuro:**  
-   Portar las correcciones de `auditar_y_corregir_pb_este.py` (hacia `M6`), `auditar_y_corregir_pa_delta_y_salones.py` (hacia `M1`) y `auditar_y_mejorar_zona_deportiva_polyhaven.py` (hacia `M3`), y actualizar los PDFs 2D si se desea eliminar el baño ficticio de Dirección del plano `Planos_IUAC_Distribucion_General_RAO.pdf`.
+### 3. Próximos pasos oficiales — Misión prioritaria de TODOS los workers
+
+#### Prioridad 1 — Inspección, auditoría a ultra profundidad y reconstrucción desde 0 del interior de la **Planta Baja Ala Este (RAO)**
+El interior actual de la Planta Baja Ala Este **no refleja fielmente las fotos reales de referencia**. Por orden del proyecto, **todos los workers** trabajarán ahora en esta única misión prioritaria:
+
+1. **Metodología obligatoria de levantamiento geométrico (desde 0, basada en evidencia real):**
+   - **Conteo y medición rigurosa en fotos reales:** auditar la geometría exacta de cada recinto **contando y midiendo las losas/baldosas del piso y las láminas/módulos del cielorraso (techo raso)** directamente sobre las fotos reales de `Banco de Fotos/`:
+     - `2. Recepcion Principal` · `3. Primer Pasillo` · `4. Aula del Primer Pasillo` · `5. Segunda Entrada` · `6. Coordinacion Academica` · `7. Segundo pasillo Principal` · `8. Ala Derecha vista general` · `10. Licencias INAC` · `11. Cafettin` · `15. Baños` · `16. Cuarto de Servicio` · `19. Sección Media` · `20. Oficina de Dirección` · `21. Aula N`
+     - Más `Dossier De fotos/`, `Croquis de Planos/` y `Videos por Zona/`.
+   - **El plano 2D actual es solo referencia auxiliar (NO verdad absoluta):** `Planos_IUAC_Distribucion_General_RAO.pdf` **no** debe tomarse como medida definitiva. En la práctica, se levantará un **plano nuevo auditado desde 0** a partir de la evidencia fotográfica real, usando el plano actual únicamente para complementar zonas o distribuciones que no aparezcan visibles en las fotos.
+   - **Protección de fachada y estándar:** mantener 100% intacto el envolvente exterior (`01_Ext_* .. 05_Ext_*`) y el techo terracota, guardar los `.blend` compartidos en **Blender 3.6.23 LTS** y pasar `scripts/estandarizar_blend_iuac.py` antes de entregar.
+
+2. **Ejecución paralela e independiente con GPU T4 propia vía Colab CLI:**
+   - **Cada worker debe instalar y configurar el Colab CLI (`colab`) con su propia cuenta de Google** y ejecutar todo el protocolo usando **su propia GPU T4** (`colab new`, `colab upload`/`download`, `colab exec`, `colab stop` — **no** compartir sesión ni pisarse carpetas).
+   - Trabajar de manera **100% independiente** (sin copiarse avances entre sí), identificando sus salidas, scripts, nuevo plano/conteos y renders QA con su propio nombre o rama Git.
+   - **Entregables mínimos por worker para el cruce:**
+     - Tabla/reporte de auditoría a ultra profundidad con **conteo de losas de piso y módulos de cielorraso** por zona y dimensiones derivadas.
+     - **Nuevo plano / esquema acotado** desde 0 (distinguiendo qué proviene de fotos reales vs. qué se complementó con el plano de referencia).
+     - Escena/script reconstruido compatible con Blender `3.6.23 LTS` + renders QA de verificación desde la misma posición de las fotos reales (renderizados en su propia T4 con Blender `4.5.9 LTS + AgX`).
+
+3. **Cruce y consolidación final:**
+   - Una vez que cada worker complete su ejecución independiente, el equipo **cruzará todos los resultados** (conteos, geometría, proporciones y comparativas foto vs. render) para resolver discrepancias y aprobar la reconstrucción definitiva de la Planta Baja Ala Este.
+
+#### Etapa posterior (solo tras aprobar y consolidar Planta Baja Ala Este)
+- Integrar la reconstrucción definitiva de **Planta Baja Ala Este** en `09_MAESTRO_REALISMO.blend`.
+- Generar `escenas/trabajo/00_video_produccion/09_MAESTRO_REALISMO_VIDEO.blend` (`preparar_escena_video.py` + `construir_camaras_video.py`) — `colab/render_videos_t4.ipynb` lo detectará automáticamente.
+- Re-renderizar Videos 1 y 2 en Colab T4/L4 (**Blender 4.5.9 LTS + AgX**) y recompilar con `scripts/video/compilar_videos_finales.py`.
+- Si se reconstruyen módulos base desde cero más adelante, portar también las auditorías previas de PA (`M1`) y Zona Deportiva (`M3`).
