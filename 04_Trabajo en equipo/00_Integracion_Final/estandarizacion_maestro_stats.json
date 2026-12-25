@@ -1,0 +1,126 @@
+{
+  "input_blend": "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_integracion_final\\escena_maestra_svbc_iuac_completa.blend",
+  "output_blend": "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_realismo\\09_MAESTRO_REALISMO.blend",
+  "blender_version": "3.6.23",
+  "max_subsurf": 1,
+  "jpeg_quality": 88,
+  "elapsed_s": 380.09,
+  "before": {
+    "file_size_mb": 1482.55,
+    "objects": 15110,
+    "meshes": 9111,
+    "materials": 2810,
+    "images": 2315,
+    "subsurf_ge_2": 410,
+    "suffixed_materials": 1255
+  },
+  "after": {
+    "file_size_mb": 1146.5,
+    "file_size_delta_pct": 22.7,
+    "objects": 15110,
+    "meshes": 8882,
+    "materials": 2399,
+    "images": 2272,
+    "subsurf_ge_2": 0,
+    "suffixed_materials": 844,
+    "resolution": [
+      1920,
+      1080,
+      100
+    ],
+    "unpacked_final": [],
+    "webp_count": 0,
+    "final_formats": {
+      "JPEG": 1145,
+      "PNG": 1120,
+      "EXR": 7
+    },
+    "final_colorspaces": {
+      "sRGB": 1003,
+      "Non-Color": 1264,
+      "Linear": 5
+    }
+  },
+  "subsurf": {
+    "subsurf_clamped": 410,
+    "subsurf_polys_avoided_est": 14785236
+  },
+  "mesh_dedup": {
+    "mesh_groups_merged": 80,
+    "meshes_deduped": 229,
+    "mesh_polys_deduped": 479843
+  },
+  "colorspace_fix": {
+    "cs_fixed_nc_inplace": 4,
+    "cs_cloned_nc": 6,
+    "cs_fixed_srgb_inplace": 46
+  },
+  "material_dedup": {
+    "mat_groups_merged": 219,
+    "materials_deduped": 411
+  },
+  "textures": {
+    "orig_packed_mb": 1099.95,
+    "new_unique_packed_mb": 744.64,
+    "orig_vram_est_mb": 13451.74,
+    "new_vram_est_mb": 7118.14,
+    "replaced_count": 1819,
+    "dedup_count": 47,
+    "removed_dup_imgs": 47,
+    "unpacked_initial_count": 0,
+    "tiers": {
+      "SMALL_PROP_512": {
+        "count": 1317,
+        "orig_mb": 250.87,
+        "new_mb": 100.25,
+        "resized": 1144,
+        "errors": 0
+      },
+      "HERO_2048": {
+        "count": 692,
+        "orig_mb": 625.03,
+        "new_mb": 476.44,
+        "resized": 0,
+        "errors": 0
+      },
+      "EXR_HDR_KEEP": {
+        "count": 33,
+        "orig_mb": 62.49,
+        "new_mb": 62.49,
+        "resized": 0,
+        "errors": 0
+      },
+      "MED_PROP_1024": {
+        "count": 201,
+        "orig_mb": 89.72,
+        "new_mb": 56.88,
+        "resized": 55,
+        "errors": 0
+      },
+      "READABLE_2048": {
+        "count": 68,
+        "orig_mb": 13.66,
+        "new_mb": 6.92,
+        "resized": 0,
+        "errors": 0
+      },
+      "LOOSE_USER_1024": {
+        "count": 7,
+        "orig_mb": 0.49,
+        "new_mb": 0.43,
+        "resized": 1,
+        "errors": 0
+      },
+      "ORTHO_4096": {
+        "count": 3,
+        "orig_mb": 57.69,
+        "new_mb": 48.85,
+        "resized": 0,
+        "errors": 0
+      }
+    }
+  },
+  "error_count": 0,
+  "errors": [],
+  "output_md5": "b4eaacaa57607b1b257f33c2604b6fa0"
+}

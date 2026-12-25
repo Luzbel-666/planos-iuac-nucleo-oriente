@@ -25,6 +25,12 @@
 | **08** | **ENSAMBLE — Mapa Aeropuerto + Deportiva** | `INT_B` | `08_ENSAMBLE_Mapa_Aeropuerto_y_Deportiva.blend` | Une **`05 + 06`** calibrado satelitalmente (`99%`) + Av. Aeropuerto y Zona Este. |
 | **09** | **MAESTRO FINAL — Aeropuerto SVBC + Edificio IUAC Completo** | `INT_FINAL` | `09_MAESTRO_Aeropuerto_SVBC_y_IUAC_Completo.blend` | Archivo maestro portátil final: inserta **`07`** dentro de **`08`**. |
 | **09L** | **MAESTRO FINAL (Versión Liviana para Laptop)** | `INT_FINAL` | `09_MAESTRO_Aeropuerto_SVBC_y_IUAC_Liviano.blend` | Versión ligera enlazada para abrir fluido en laptops con gráfica integrada. |
+| **02E** | **Edificio IUAC — Planta Baja RAO (Estándar Optimizado)** | `M6_ESTANDAR` | `02E_Edificio_IUAC_Planta_Baja_RAO_Estandar.blend` | `M6` optimizado con `estandarizar_blend_iuac.py` (`302.18 MB`, `-24.6%` disco, `-66.0%` VRAM, `0 SUBSURF>=2`). |
+| **09R** | **MAESTRO REALISMO — Aeropuerto SVBC + IUAC (50 km)** | `REALISMO_MAESTRO` | `09R_MAESTRO_REALISMO_SVBC_y_IUAC.blend` | **Nueva línea base oficial de realismo y QA** (`1,256.87 MB`, Estándar IUAC, Lookdev v1, grama 3D, topografía DEM + entorno 50 km, Hangares +20 aviones, auditoría PB/PA y Zona Deportiva Poly Haven 2K). |
+
+### Línea base oficial de realismo (`09R`)
+
+La escena **`09R`** (`escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend`) es la nueva línea base oficial para QA visual, lookdev y futura generación de video (`09_MAESTRO_REALISMO_VIDEO.blend`). Todo el pipeline reproducible vive en `scripts/auditoria_peso_estandar.py`, `scripts/estandarizar_blend_iuac.py` y los 33 scripts idempotentes de `scripts/realismo/`. Para editar y guardar usa **Blender 3.6.23 LTS**; **Blender 4.5.9 LTS + AgX** se reserva para render en Colab.
 
 ---
 

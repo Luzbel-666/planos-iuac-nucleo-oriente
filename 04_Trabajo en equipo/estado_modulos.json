@@ -1,55 +1,109 @@
 {
-  "ultima_actualizacion": "2026-12-20",
+  "ultima_actualizacion": "2026-12-25",
+  "carpeta_drive_activa": "https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-",
+  "carpeta_drive_archivada_2026_12_21": "https://drive.google.com/drive/folders/1D8zPVVr6UeqOEde79PSjfuVcqngWub9c",
   "modulos": {
     "M1": {
       "nombre": "Ensamblaje Integral Edificio IUAC dentro de Fachada 360",
       "responsable": "seal beal",
       "rama_git": "mod/m1-ensamblaje-edificio",
       "estado": "completado",
-      "ultimo_commit": "pendiente_commit_local",
+      "ultimo_commit": "5e229d6",
       "blend_entregable": "escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend",
       "qa_aprobado": true,
-      "notas": "Ciclo 14 + Ciclo 14b + Optimización nativa 2K (optimize_textures_2k.py con buffers_free()/gc.collect() + deduplicación previa en ensamblar_m1.py): reconciliación de torre curva (24 cascarones / 800 caras a Pared_Estuco_Azul_Aviacion + 10 entrecalles 7.35/8.25 m), barandal frontal Oeste en Rojo_Oxido_Metal_2026, extensión corredor Int3B_Pasillo a X=-27.80 con puerta gris 12°, piso z0=4.44, clerestories alzadas +0.58 m (Z[6.80,7.56]), marco AccesoAB afinado (Y[2.600,2.702], garganta Y=2.60) y eliminación de CornerReturn_SE (sin Z-fighting negro en X=-23.660); fascia INT-4 sellada en Y=8.800 (M1_Int4_Vestibulo_Fascia_N_Int Y[8.74,8.800] / Fascia_N ext Z[7.225,8.150], 0 franja azul interior); rediseño ergonómico de Coordinación PA3 para 4 puestos cómodos perimetrales (Desk1..4 + Silla1..4, Divisor_W/E, Pizarra_E, pasillo 1.16 m, núcleo Norte GabGris/Impresora/LockerNE/Cafe_Mesa y CanalPiso_2O/2E sin traslape). Optimización 2K (216.0s): .blend bajó de 1,252.43 MiB (1,313,265,476 B, VmPeak 3,908.7 MiB) a 705.81 MiB (740,098,903 B, MD5 cbb67088ee5c038f5abb92cd3249b060, -43.6%), texturas 1,069.87 MB -> 512.54 MB (1,209/1,209 empaquetadas, 152 duplicadas removidas antes de 2K, 0 sin empaquetar, 0 duplicados V09, sRGB/Non-Color 100% intactos) y apertura fría VmPeak 3,486.7 MiB (3,570,428 kB = 3.41 GiB, VmRSS 2,491,500 kB, -422.0 MiB). [M1 VERIFY] 20/20 PASS (V06 y V20 PA3=114/49). Política QA de iteración rápida en Cycles CPU local: 854x480 / 18 spp (noise_threshold=0.06, OPENIMAGEDENOISE, use_persistent_data=False, 1 cámara/subproceso) aplicada solo en memoria sin alterar 1920x1080 ni texturas 2K del .blend (pa_10 480p y pa_14/pa_15/qa_03 720p verificados; render_request.json neutralizado). Drive ID: 1e3fOYUKs_F2HpVyVNY10lt9sVK-2caP7."
+      "notas": "Ciclo 14 + Ciclo 14b + Optimización nativa 2K (702.13 MB en disco). [M1 VERIFY] 20/20 PASS. Mejoras posteriores de Aula Delta (3.70x3.95 m) y Vestíbulo Norte aplicadas en 09_MAESTRO_REALISMO.blend vía scripts/realismo/auditar_y_corregir_pa_delta_y_salones.py."
     },
     "M2": {
       "nombre": "Interior Realista de la Torre de Control (Cabina TWR - Piso 3)",
       "responsable": "Carmen Siles",
       "rama_git": "mod/m2-torre-control-twr",
-      "estado": "en_progreso",
-      "ultimo_commit": "",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
       "blend_entregable": "escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend",
-      "qa_aprobado": false,
-      "notas": "Modelar interior realista en coordenadas exactas de Fachada 360 dentro de X[-5.03,-1.07], Y[28.37,32.28], Z[13.18,15.88]."
+      "qa_aprobado": true,
+      "notas": "Cabina dual REAL / SIMULADOR 360° completada e integrada en INT_A, INT_FINAL y 09_MAESTRO_REALISMO.blend (146.21 MB). Lookdev v1 desactivó visible_glossy en luminarias de techo/consola para eliminar reflejos rectangulares en los cristales."
     },
     "M3": {
       "nombre": "Análisis Satelital y Macro-Zona Deportiva + Comedor + Estacionamiento + Pista/Óvalo",
       "responsable": "Marisol Linares",
       "rama_git": "mod/m3-macro-zona-deportiva",
-      "estado": "en_progreso",
-      "ultimo_commit": "",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
       "blend_entregable": "escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend",
-      "qa_aprobado": false,
-      "notas": "Fase 1: análisis satelital y analisis_espacial_m3.json. Fase 2: integrar escena_area_deportiva_colab.blend y escena_comedor.blend."
+      "qa_aprobado": true,
+      "notas": "Completado e integrado (320.63 MB). Auditoría y mejora Poly Haven 2K PBR (12 packs JPG, rayado FIBA 4K preservado, comedor/galería/FoodKart/caney/pradera) y reubicación de M3_Ctx_Galpon_Orfa_SO aplicadas en 09_MAESTRO_REALISMO.blend el 25/12/2026."
     },
     "M4": {
       "nombre": "Ecosistema y Mapa Maestro Aeropuerto SVBC",
       "responsable": "Carmen Siles",
       "rama_git": "mod/m4-ecosistema-svbc",
-      "estado": "en_progreso",
-      "ultimo_commit": "",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
       "blend_entregable": "escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend",
-      "qa_aprobado": false,
-      "notas": "Mejorar texturas PBR de pistas, terreno y vegetación priorizando el lado IUAC/Terminal_2 de escena_aeropuerto_svbc.blend."
+      "qa_aprobado": true,
+      "notas": "Completado e integrado (403.90 MB). En 09_MAESTRO_REALISMO.blend se sumaron topografía DEM SRTM/Copernicus, entorno 50 km + CONAS-GAES 52, cerca perimetral continua, losas 6x6 m en Hangares Norte, oficinas acristaladas y +20 aeronaves instanciadas."
+    },
+    "M5": {
+      "nombre": "Simulador de Aproximación (APP · Piso 2)",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
+      "blend_entregable": "escenas/trabajo/M5_simulador_app_piso2/escena_app_simulador_m5.blend",
+      "qa_aprobado": true,
+      "notas": "Sala APP/TRACON remodelada sin ventana (144.43 MB, 126 exclusiones documentadas y muro exterior oeste sellado 25/25 raycast). Integrada en INT_A, INT_FINAL y 09_MAESTRO_REALISMO.blend."
+    },
+    "M6": {
+      "nombre": "Auditoría y Reconstrucción Planta Baja Ala Este (RAO)",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
+      "blend_entregable": "escenas/trabajo/M6_auditoria_rao_pb/escena_rao_pb_m6.blend",
+      "qa_aprobado": true,
+      "notas": "7/7 PASS (401.02 MB). Versión estandarizada 02_M6_PB_RAO_ESTANDAR.blend (302.18 MB, -24.6% disco, -66.0% VRAM, 0 SUBSURF>=2). Correcciones adicionales (180 techos/LED, Recepción, Segunda Entrada, Dirección sin baño ficticio, Baño Norte 7.75x6.00 m) aplicadas en 09_MAESTRO_REALISMO.blend."
+    },
+    "INT_A": {
+      "nombre": "Ensamble Intermedio — Edificio IUAC Completo (M1+M2+M5+M6)",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
+      "blend_entregable": "escenas/trabajo/00_integracion_final/escena_edificio_iuac_m1_m2.blend",
+      "qa_aprobado": true,
+      "notas": "Edificio IUAC completo ensamblado en (0, 0, 0) con 834.63 MB."
+    },
+    "INT_B": {
+      "nombre": "Ensamble Intermedio — Mapa Aeropuerto + Deportiva (M3+M4)",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
+      "blend_entregable": "escenas/trabajo/00_integracion_final/escena_mapa_svbc_m3_m4.blend",
+      "qa_aprobado": true,
+      "notas": "Mapa SVBC fusionado y calibrado satelitalmente (769.68 MB)."
     },
     "INT_FINAL": {
       "nombre": "Integración Final en Mapa Maestro SVBC",
       "responsable": "Coordinación / Líder",
       "rama_git": "main",
-      "estado": "bloqueado_por_modulos",
-      "ultimo_commit": "",
+      "estado": "completado",
+      "ultimo_commit": "5e229d6",
       "blend_entregable": "escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_completa.blend",
-      "qa_aprobado": false,
-      "notas": "Depende de M1, M2, M3 y M4 aprobados: M2 -> M1 (Edificio completo), luego M1+M2 y M3 -> M4 (Mapa maestro)."
+      "qa_aprobado": true,
+      "notas": "Escena maestra completa (1,482.55 MB) + versión linked (0.10 MB), verificación 10/10 PASS (F01..F10). Sirve como entrada inmutable de solo lectura para 09_MAESTRO_REALISMO.blend."
+    },
+    "REALISMO_MAESTRO": {
+      "nombre": "Estándar IUAC + Lookdev Fotorrealista + Entorno 50 km + Auditoría PB/PA/Deportiva",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "completado",
+      "ultimo_commit": "pendiente_commit_2026_12_25",
+      "blend_entregable": "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
+      "drive_folder_id": "1_ZhY4nF0np57OGMQv_wRdapjiMXU2BKY",
+      "drive_file_id": "1wY-QpvvkNTPIH160oYfn12lAC5LDHryM",
+      "qa_aprobado": true,
+      "notas": "Nueva línea base oficial QA/realismo verificada el 25/12/2026 (1,256.87 MB, 14,429 objetos, 8,669 mallas, 2,101 materiales, 1,780 imágenes, 0 sin empaquetar, 0 WebP, 1920x1080 nativo, fachadas 01_Ext..05_Ext y techo terracota intactos). Siguiente paso: generar 09_MAESTRO_REALISMO_VIDEO.blend con las cámaras animadas para re-renderizar Videos 1 y 2 en Blender 4.5.9 LTS + AgX."
     }
   }
 }

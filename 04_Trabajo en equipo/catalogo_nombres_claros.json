@@ -1,6 +1,6 @@
 {
   "proyecto": "Planos IUAC — Núcleo Oriente (SVBC / Barcelona)",
-  "ultima_actualizacion": "2026-12-20",
+  "ultima_actualizacion": "2026-12-25",
   "carpeta_entregables_limpios": "01_Entregables y Finales/Escenas_3D_Nombres_Claros",
   "nota_seguridad": "Los códigos técnicos (M1..M6, INT_A, INT_B, INT_FINAL) se conservan intactos dentro de escenas/trabajo/ y scripts/ para no romper ningún agente ni script activo.",
   "regla_de_oro": "Siempre corrige en el módulo aislado (01..06). Los ensambles (07..09) se reconstruyen solos por script.",
@@ -124,6 +124,30 @@
       "ruta_tecnica_renders": "renders/trabajo/00_integracion_final",
       "que_contiene": "Versión ultraligera que enlaza 07 y 08 en vez de duplicar texturas, ideal para navegar fluido en laptops con gráfica integrada.",
       "cuando_editar_aqui": "Solo para vista previa rápida, recorridos y cámara en PCs con poca VRAM."
+    },
+    {
+      "numero": "02E",
+      "codigo_interno": "M6_ESTANDAR",
+      "nombre_claro": "02E · Edificio IUAC — Planta Baja RAO (Estándar Optimizado)",
+      "nombre_chat_sugerido": "02 · Edificio IUAC — Planta Baja RAO",
+      "tipo": "modulo_estandar",
+      "archivo_limpio": "02E_Edificio_IUAC_Planta_Baja_RAO_Estandar.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_realismo/02_M6_PB_RAO_ESTANDAR.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_realismo_qa",
+      "que_contiene": "Versión estandarizada de Planta Baja RAO (M6) tras aplicar scripts/estandarizar_blend_iuac.py: -24.6% en disco (401.02 -> 302.18 MB), -66.0% VRAM estimada (6496 -> 2211 MB), 0 SUBSURF>=2, 0 WebP, 0 imágenes sin empaquetar.",
+      "cuando_editar_aqui": "Referencia optimizada de M6 lista para cola GPU y pruebas rápidas de Planta Baja RAO."
+    },
+    {
+      "numero": "09R",
+      "codigo_interno": "REALISMO_MAESTRO",
+      "nombre_claro": "09R · MAESTRO REALISMO — Aeropuerto SVBC + IUAC (Estándar + Fotorrealismo 50 km)",
+      "nombre_chat_sugerido": "09R · MAESTRO REALISMO — SVBC + IUAC",
+      "tipo": "maestro_realismo",
+      "archivo_limpio": "09R_MAESTRO_REALISMO_SVBC_y_IUAC.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_realismo_qa",
+      "que_contiene": "Nueva línea base oficial de realismo y QA (1,256.87 MB, 14,429 objetos, 1,780 imágenes empaquetadas, 0 WebP, 0 sin empaquetar). Integra Estándar IUAC, Lookdev Fotorrealista v1, grama 3D Poly Haven (43,368 instancias), 13 palmeras Bismarckia, cielo caribeño 4K, topografía DEM SRTM/Copernicus + entorno urbano/bosques 50 km + sede CONAS-GAES 52, cerca perimetral continua, Hangares Norte (+20 aeronaves + oficinas acristaladas), auditoría PB Este (180 techos/LED + Baño Norte 7.75x6.00 m), PA Aula Delta (3.70x3.95 m) + Vestíbulo Norte y Zona Deportiva Poly Haven 2K PBR. Editable en Blender 3.6.23 LTS y renderizable en Blender 4.5.9 LTS + AgX.",
+      "cuando_editar_aqui": "Nueva línea base oficial para QA visual, lookdev, y generación futura de escenas de video (09_MAESTRO_REALISMO_VIDEO.blend). No sobrescribir 09 base."
     }
   ]
 }

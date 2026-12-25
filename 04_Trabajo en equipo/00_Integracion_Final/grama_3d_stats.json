@@ -1,0 +1,268 @@
+{
+  "blender_version": "3.6.23",
+  "elapsed_s": 71.93,
+  "size_before_mb": 1161.51,
+  "size_after_mb": 1188.11,
+  "delta_mb": 26.6,
+  "resolution": [
+    1920,
+    1080,
+    100
+  ],
+  "transparent_max_bounces": 16,
+  "old_fsx_grass_hidden": 42,
+  "ground_mats_enhanced": [],
+  "imported_clumps": {
+    "grass_bermuda_01": {
+      "hero_count": 8,
+      "pradera_count": 4,
+      "hero_samples": [
+        {
+          "name": "TplPH_grass_bermuda_01_grass_bermuda_01_dead_a",
+          "dims": [
+            0.07,
+            0.08,
+            0.02
+          ],
+          "polys": 7
+        },
+        {
+          "name": "TplPH_grass_bermuda_01_grass_bermuda_01_geometry_dead_a",
+          "dims": [
+            0.07,
+            0.08,
+            0.02
+          ],
+          "polys": 7
+        },
+        {
+          "name": "TplPH_grass_bermuda_01_grass_bermuda_01_geometry_medium_c",
+          "dims": [
+            0.06,
+            0.09,
+            0.07
+          ],
+          "polys": 12
+        },
+        {
+          "name": "TplPH_grass_bermuda_01_grass_bermuda_01_geometry_seedling_d",
+          "dims": [
+            0.07,
+            0.08,
+            0.15
+          ],
+          "polys": 158
+        },
+        {
+          "name": "TplPH_grass_bermuda_01_grass_bermuda_01_geometry_small_b",
+          "dims": [
+            0.08,
+            0.04,
+            0.05
+          ],
+          "polys": 7
+        },
+        {
+          "name": "TplPH_grass_bermuda_01_grass_bermuda_01_medium_c.003",
+          "dims": [
+            0.06,
+            0.09,
+            0.07
+          ],
+          "polys": 12
+        }
+      ]
+    },
+    "grass_medium_01": {
+      "hero_count": 26,
+      "pradera_count": 52,
+      "hero_samples": [
+        {
+          "name": "TplPH_grass_medium_01_grass_medium_01_geonodes_large_a_LOD0",
+          "dims": [
+            0.32,
+            0.33,
+            0.15
+          ],
+          "polys": 3277
+        },
+        {
+          "name": "TplPH_grass_medium_01_grass_medium_01_geonodes_large_b_LOD0",
+          "dims": [
+            0.28,
+            0.28,
+            0.17
+          ],
+          "polys": 2399
+        },
+        {
+          "name": "TplPH_grass_medium_01_grass_medium_01_geonodes_large_c_LOD0",
+          "dims": [
+            0.28,
+            0.26,
+            0.14
+          ],
+          "polys": 3048
+        },
+        {
+          "name": "TplPH_grass_medium_01_grass_medium_01_geonodes_mid_a_LOD0",
+          "dims": [
+            0.22,
+            0.22,
+            0.22
+          ],
+          "polys": 1148
+        },
+        {
+          "name": "TplPH_grass_medium_01_grass_medium_01_geonodes_mid_b_LOD0",
+          "dims": [
+            0.19,
+            0.2,
+            0.18
+          ],
+          "polys": 637
+        },
+        {
+          "name": "TplPH_grass_medium_01_grass_medium_01_geonodes_mid_c_LOD0",
+          "dims": [
+            0.19,
+            0.2,
+            0.14
+          ],
+          "polys": 752
+        }
+      ]
+    }
+  },
+  "instances_hero": 27841,
+  "instances_pradera": 15527,
+  "instances_total": 43368,
+  "blocked_total": 4937,
+  "edge_skipped_total": 2757,
+  "webp_count": 0,
+  "unpacked_final": [],
+  "per_mesh": {
+    "Parcela_Cesped_80x40": {
+      "zone": "HERO",
+      "area_m2": 3442.9,
+      "accepted": 5557,
+      "blocked": 3811,
+      "edge_skip": 132,
+      "used_step": 0.602
+    },
+    "M3_Av_Aeropuerto_Isla_Central_Cesped": {
+      "zone": "HERO",
+      "area_m2": 756.3,
+      "accepted": 2687,
+      "blocked": 0,
+      "edge_skip": 1045,
+      "used_step": 0.45
+    },
+    "M3_Av_Aeropuerto_Isla_Central_Nariz_Cesped": {
+      "zone": "HERO",
+      "area_m2": 2.0,
+      "accepted": 4,
+      "blocked": 0,
+      "edge_skip": 4,
+      "used_step": 0.45
+    },
+    "M3_Av_Aeropuerto_Isla_Central_SE_Cesped": {
+      "zone": "HERO",
+      "area_m2": 592.6,
+      "accepted": 2162,
+      "blocked": 0,
+      "edge_skip": 762,
+      "used_step": 0.45
+    },
+    "M3_Av_Aeropuerto_Isla_Central_SE_Nariz_Cesped": {
+      "zone": "HERO",
+      "area_m2": 2.8,
+      "accepted": 12,
+      "blocked": 0,
+      "edge_skip": 3,
+      "used_step": 0.45
+    },
+    "M3_Ctx_PlazaJAA_Base": {
+      "zone": "HERO",
+      "area_m2": 610.2,
+      "accepted": 2045,
+      "blocked": 851,
+      "edge_skip": 118,
+      "used_step": 0.45
+    },
+    "M3_Isla_Distribuidor_Oeste_Base": {
+      "zone": "HERO",
+      "area_m2": 698.2,
+      "accepted": 3326,
+      "blocked": 0,
+      "edge_skip": 123,
+      "used_step": 0.45
+    },
+    "M3_Isla_Gore_SE_Base": {
+      "zone": "HERO",
+      "area_m2": 112.4,
+      "accepted": 513,
+      "blocked": 0,
+      "edge_skip": 42,
+      "used_step": 0.45
+    },
+    "M3_FoodKart_Patio_Cesped": {
+      "zone": "HERO",
+      "area_m2": 351.5,
+      "accepted": 1662,
+      "blocked": 0,
+      "edge_skip": 74,
+      "used_step": 0.45
+    },
+    "M3_Estacionamiento_Jardinera_Grama": {
+      "zone": "HERO",
+      "area_m2": 18.9,
+      "accepted": 75,
+      "blocked": 0,
+      "edge_skip": 17,
+      "used_step": 0.45
+    },
+    "Rotonda_Jardinera_Central": {
+      "zone": "HERO",
+      "area_m2": 16.0,
+      "accepted": 72,
+      "blocked": 0,
+      "edge_skip": 7,
+      "used_step": 0.45
+    },
+    "M3_Grama_Silvestre_Norte": {
+      "zone": "HERO",
+      "area_m2": 2115.2,
+      "accepted": 3903,
+      "blocked": 0,
+      "edge_skip": 97,
+      "used_step": 0.727
+    },
+    "M3_Grama_Silvestre_Oeste": {
+      "zone": "HERO",
+      "area_m2": 92.6,
+      "accepted": 402,
+      "blocked": 0,
+      "edge_skip": 55,
+      "used_step": 0.45
+    },
+    "M3_Grama_Silvestre_Sur": {
+      "zone": "HERO",
+      "area_m2": 3673.5,
+      "accepted": 5421,
+      "blocked": 0,
+      "edge_skip": 80,
+      "used_step": 0.817
+    },
+    "M3_Grama_Silvestre_Este": {
+      "zone": "PRADERA",
+      "area_m2": 17360.1,
+      "accepted": 15527,
+      "blocked": 275,
+      "edge_skip": 198,
+      "used_step": 1.042
+    }
+  },
+  "output_blend": "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_realismo\\09_MAESTRO_REALISMO.blend",
+  "output_md5": "ec5fc70ec31068b723a945e4370110a2"
+}

@@ -128,9 +128,29 @@ def apply_render_overrides() -> None:
     scene.cycles.samples = max(1, samples)
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = max(0.0001, noise_threshold)
+    scene.cycles.max_bounces = 8
+    scene.cycles.diffuse_bounces = 4
+    scene.cycles.glossy_bounces = 4
+    scene.cycles.transmission_bounces = 6
+    scene.cycles.transparent_max_bounces = 12
+    if hasattr(scene.cycles, "volume_bounces"):
+        scene.cycles.volume_bounces = 0
+    scene.cycles.use_light_tree = True
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    if hasattr(scene.cycles, "denoising_prefilter"):
+        scene.cycles.denoising_prefilter = "ACCURATE"
+    if hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = (bpy.app.version >= (4, 1, 0))
+    try:
+        scene.view_settings.view_transform = os.environ.get("VIEW_TRANSFORM", "AgX").strip() or "AgX"
+        try:
+            scene.view_settings.look = os.environ.get("VIEW_LOOK", "AgX - Medium High Contrast").strip()
+        except Exception:
+            scene.view_settings.look = "None"
+    except Exception:
+        scene.view_settings.view_transform = "Filmic"
     scene.render.use_persistent_data = True
 
     scene.render.image_settings.file_format = "PNG"

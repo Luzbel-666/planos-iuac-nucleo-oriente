@@ -46,12 +46,20 @@ M4 (Aeropuerto SVBC mejorado: pistas, vegetación, entorno prioritario) ──�
 
 ## 4. Primeros Pasos para Cualquier Colaborador
 
-1. En **Google Drive**, crea un acceso directo en **`Mi unidad`** llamado exactamente **`Planos IUAC`** apuntando a la carpeta compartida del proyecto:
-   https://drive.google.com/drive/folders/1D8zPVVr6UeqOEde79PSjfuVcqngWub9c?usp=drive_link
+1. En **Google Drive**, crea un acceso directo en **`Mi unidad`** llamado exactamente **`Planos IUAC`** apuntando a la **carpeta compartida activa** del proyecto:
+   https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-
+   *(Nota: la carpeta previa `1D8zPVVr6UeqOEde79PSjfuVcqngWub9c` quedó congelada/archivada al 21/12/2026).*
 2. Clona el repo:
    ```bash
    git clone https://github.com/Luzbel-666/planos-iuac-nucleo-oriente.git
    cd planos-iuac-nucleo-oriente
    ```
-3. Cambia a la rama de tu módulo (`git checkout mod/mX-...`) y actualiza tu nombre en [`estado_modulos.json`](estado_modulos.json).
-4. Lee tu guía `INSTRUCCIONES_MX.md` y pega el prompt listo para Antigravity.
+3. Cambia a la rama de tu módulo (`git checkout mod/mX-...`) o trabaja en `main` tras `git pull origin main`, y actualiza [`estado_modulos.json`](estado_modulos.json).
+4. Lee tu guía `INSTRUCCIONES_MX.md` y el informe más reciente en `04_Trabajo en equipo/00_Integracion_Final/INFORME_AVANCE_48H_2026-12-25.md`.
+
+### Reglas actualizadas de Estándar IUAC y versiones de Blender
+
+- **Filtro obligatorio antes de subir nuevos `.blend` a la cola GPU:** ejecuta `python scripts/estandarizar_blend_iuac.py --input origen.blend --output destino_estandar.blend --stats-json stats.json` (recorta `SUBSURF <= 1`, deduplica mallas/materiales/imágenes, corrige `sRGB`/`Non-Color`, elimina WebP y empaqueta todo con `zstd`).
+- **Regla de versiones de Blender:**
+  - **Edición y guardado de `.blend` compartidos:** estrictamente **Blender 3.6.23 LTS**.
+  - **Renderizado final / QA en Google Colab:** **Blender 4.5.9 LTS + `AgX - Medium High Contrast`** (en lectura, sin romper compatibilidad de guardado del maestro 3.6).

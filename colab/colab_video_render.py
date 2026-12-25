@@ -43,65 +43,65 @@ PRESETS: dict[str, dict[str, Any]] = {
         "start": 1,
         "end": 1560,
         "frames": None,
-        "samples": 28,
-        "noise_threshold": 0.035,
-        "max_bounces": 6,
-        "diffuse_bounces": 3,
-        "glossy_bounces": 3,
-        "transmission_bounces": 4,
-        "transparent_max_bounces": 6,
+        "samples": 48,
+        "noise_threshold": 0.020,
+        "max_bounces": 8,
+        "diffuse_bounces": 4,
+        "glossy_bounces": 4,
+        "transmission_bounces": 6,
+        "transparent_max_bounces": 12,
     },
     "VIDEO2_WALKTHROUGH_COMPLETO": {
         "subdir": "video2_walkthrough",
         "start": 2001,
         "end": 6680,
         "frames": None,
-        "samples": 16,
-        "noise_threshold": 0.055,
-        "max_bounces": 4,
-        "diffuse_bounces": 2,
-        "glossy_bounces": 2,
-        "transmission_bounces": 3,
-        "transparent_max_bounces": 4,
+        "samples": 32,
+        "noise_threshold": 0.030,
+        "max_bounces": 8,
+        "diffuse_bounces": 4,
+        "glossy_bounces": 4,
+        "transmission_bounces": 6,
+        "transparent_max_bounces": 12,
     },
     "VIDEO2_PARTE_1": {
         "subdir": "video2_walkthrough",
         "start": 2001,
         "end": 4400,
         "frames": None,
-        "samples": 16,
-        "noise_threshold": 0.055,
-        "max_bounces": 4,
-        "diffuse_bounces": 2,
-        "glossy_bounces": 2,
-        "transmission_bounces": 3,
-        "transparent_max_bounces": 4,
+        "samples": 32,
+        "noise_threshold": 0.030,
+        "max_bounces": 8,
+        "diffuse_bounces": 4,
+        "glossy_bounces": 4,
+        "transmission_bounces": 6,
+        "transparent_max_bounces": 12,
     },
     "VIDEO2_PARTE_2": {
         "subdir": "video2_walkthrough",
         "start": 4401,
         "end": 6680,
         "frames": None,
-        "samples": 16,
-        "noise_threshold": 0.055,
-        "max_bounces": 4,
-        "diffuse_bounces": 2,
-        "glossy_bounces": 2,
-        "transmission_bounces": 3,
-        "transparent_max_bounces": 4,
+        "samples": 32,
+        "noise_threshold": 0.030,
+        "max_bounces": 8,
+        "diffuse_bounces": 4,
+        "glossy_bounces": 4,
+        "transmission_bounces": 6,
+        "transparent_max_bounces": 12,
     },
     "TEST_5_FRAMES": {
         "subdir": "test_5_frames",
         "start": 1,
         "end": 5950,
         "frames": [1, 420, 780, 1180, 5950],
-        "samples": 16,
-        "noise_threshold": 0.05,
-        "max_bounces": 4,
-        "diffuse_bounces": 2,
-        "glossy_bounces": 2,
-        "transmission_bounces": 3,
-        "transparent_max_bounces": 4,
+        "samples": 48,
+        "noise_threshold": 0.020,
+        "max_bounces": 8,
+        "diffuse_bounces": 4,
+        "glossy_bounces": 4,
+        "transmission_bounces": 6,
+        "transparent_max_bounces": 12,
     },
 }
 
@@ -121,8 +121,24 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--texture-limit",
         choices=["OFF", "256", "512", "1024", "2048"],
-        default="512",
-        help="Límite de texturas en Cycles para no saturar 12.7 GB RAM en Colab T4 (default: 512).",
+        default="1024",
+        help="Límite de texturas en Cycles (default: 1024 gracias al culling por zona).",
+    )
+    p.add_argument(
+        "--view-transform",
+        choices=["AgX", "Filmic"],
+        default="AgX",
+        help="Color management transform (default: AgX en Blender 4.5+, fallback Filmic en 3.6).",
+    )
+    p.add_argument(
+        "--look",
+        default="AgX - Medium High Contrast",
+        help="Look de Color Management (default: 'AgX - Medium High Contrast').",
+    )
+    p.add_argument(
+        "--no-motion-blur",
+        action="store_true",
+        help="Desactivar Motion Blur cinematográfico (por defecto activo con shutter=0.5).",
     )
     p.add_argument(
         "--backend",
@@ -473,8 +489,11 @@ def configure_render(
     noise_threshold: float,
     overwrite: bool,
     simplify_subdiv: int = 0,
-    texture_limit: str = "512",
+    texture_limit: str = "1024",
     preferred_backend: str = "AUTO",
+    view_transform: str = "AgX",
+    look: str = "AgX - Medium High Contrast",
+    use_motion_blur: bool = True,
 ) -> tuple[str, str]:
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
@@ -483,7 +502,17 @@ def configure_render(
     scene.render.fps_base = 1.0
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.view_settings.view_transform = "Filmic"
+    try:
+        scene.view_settings.view_transform = view_transform
+        try:
+            scene.view_settings.look = look
+        except Exception:
+            scene.view_settings.look = "None"
+    except Exception:
+        scene.view_settings.view_transform = "Filmic"
+        scene.view_settings.look = "None"
+    scene.render.use_motion_blur = bool(use_motion_blur)
+    scene.render.motion_blur_shutter = 0.5
     scene.render.use_overwrite = overwrite
     scene.render.use_placeholder = not overwrite
     scene.render.use_persistent_data = True
@@ -494,10 +523,11 @@ def configure_render(
     scene.render.threads = 2
 
     if engine == "EEVEE":
-        scene.render.engine = "BLENDER_EEVEE"
-        scene.eevee.use_gtao = True
-        scene.eevee.use_ssr = True
-        scene.eevee.use_soft_shadows = True
+        scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
+        if hasattr(scene.eevee, "use_gtao"):
+            scene.eevee.use_gtao = True
+            scene.eevee.use_ssr = True
+            scene.eevee.use_soft_shadows = True
         scene.eevee.taa_render_samples = max(8, samples if samples > 0 else 32)
         return "EEVEE", "NONE"
 
@@ -510,17 +540,23 @@ def configure_render(
     scene.cycles.glossy_bounces = int(cfg["glossy_bounces"])
     scene.cycles.transmission_bounces = int(cfg["transmission_bounces"])
     scene.cycles.transparent_max_bounces = int(cfg["transparent_max_bounces"])
+    if hasattr(scene.cycles, "volume_bounces"):
+        scene.cycles.volume_bounces = 0
     scene.cycles.use_auto_tile = True
     scene.cycles.tile_size = 512
     scene.cycles.texture_limit_render = texture_limit
-    scene.cycles.use_light_tree = False
+    scene.cycles.use_light_tree = True
     scene.cycles.debug_use_spatial_splits = False
     scene.cycles.use_denoising = True
-    scene.cycles.denoising_input_passes = "RGB_ALBEDO"
+    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    if hasattr(scene.cycles, "denoising_prefilter"):
+        scene.cycles.denoising_prefilter = "ACCURATE"
 
-    # Siempre OPENIMAGEDENOISE: el denoiser OPTIX en Colab T4 + Blender 3.6.23 devuelve buffers negros (0/1).
+    # OPENIMAGEDENOISE (acelerado en GPU en Blender 4.5.9 LTS, estable en 3.6)
     try:
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        if hasattr(scene.cycles, "denoising_use_gpu"):
+            scene.cycles.denoising_use_gpu = (bpy.app.version >= (4, 1, 0))
         denoiser_used = "OPENIMAGEDENOISE"
     except Exception:
         scene.cycles.use_denoising = False
@@ -528,12 +564,12 @@ def configure_render(
 
     rss, peak = _mem_mb()
     print(
-        f"[video_render] CYCLES {backend} GPUs={gpus} | Denoiser={denoiser_used} | "
+        f"[video_render] Blender {bpy.app.version_string} | {scene.view_settings.view_transform}/{scene.view_settings.look} | "
+        f"CYCLES {backend} GPUs={gpus} | Denoiser={denoiser_used} (RGB_ALBEDO_NORMAL) | "
         f"Samples={scene.cycles.samples} | Noise={scene.cycles.adaptive_threshold} | "
-        f"Bounces={scene.cycles.max_bounces}/{scene.cycles.diffuse_bounces}/{scene.cycles.glossy_bounces} | "
-        f"Subdiv={scene.render.simplify_subdivision_render} | TexLimit={scene.cycles.texture_limit_render} | "
-        f"LightTree={scene.cycles.use_light_tree} | Threads={scene.render.threads} | "
-        f"RAM RSS={rss} MB | Peak={peak} MB"
+        f"Bounces={scene.cycles.max_bounces}/{scene.cycles.diffuse_bounces}/{scene.cycles.glossy_bounces}/{scene.cycles.transmission_bounces}/{scene.cycles.transparent_max_bounces} | "
+        f"TexLimit={scene.cycles.texture_limit_render} | LightTree={scene.cycles.use_light_tree} | "
+        f"MotionBlur={scene.render.use_motion_blur}(shutter=0.5) | RAM RSS={rss} MB | Peak={peak} MB"
     )
     return backend, denoiser_used
 
@@ -589,7 +625,9 @@ def main() -> int:
     samples = args.samples if args.samples > 0 else int(cfg["samples"])
     noise_th = args.noise_threshold if args.noise_threshold > 0 else float(cfg["noise_threshold"])
     backend, denoiser = configure_render(
-        scene, args.engine, cfg, samples, noise_th, args.overwrite, args.simplify_subdiv, args.texture_limit, args.backend
+        scene, args.engine, cfg, samples, noise_th, args.overwrite,
+        args.simplify_subdiv, args.texture_limit, args.backend,
+        args.view_transform, args.look, (not args.no_motion_blur),
     )
 
     if args.start == 0 and args.end == 0:

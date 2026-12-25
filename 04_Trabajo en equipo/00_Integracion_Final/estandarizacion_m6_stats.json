@@ -1,0 +1,119 @@
+{
+  "input_blend": "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\M6_auditoria_rao_pb\\escena_rao_pb_m6.blend",
+  "output_blend": "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_realismo\\02_M6_PB_RAO_ESTANDAR.blend",
+  "blender_version": "3.6.23",
+  "max_subsurf": 1,
+  "jpeg_quality": 88,
+  "elapsed_s": 112.26,
+  "before": {
+    "file_size_mb": 401.02,
+    "objects": 4944,
+    "meshes": 2491,
+    "materials": 740,
+    "images": 932,
+    "subsurf_ge_2": 237,
+    "suffixed_materials": 419
+  },
+  "after": {
+    "file_size_mb": 302.18,
+    "file_size_delta_pct": 24.6,
+    "objects": 4944,
+    "meshes": 2339,
+    "materials": 697,
+    "images": 924,
+    "subsurf_ge_2": 0,
+    "suffixed_materials": 376,
+    "resolution": [
+      1920,
+      1080,
+      100
+    ],
+    "unpacked_final": [],
+    "webp_count": 0,
+    "final_formats": {
+      "JPEG": 413,
+      "PNG": 510,
+      "EXR": 1
+    },
+    "final_colorspaces": {
+      "sRGB": 330,
+      "Non-Color": 592,
+      "Linear": 2
+    }
+  },
+  "subsurf": {
+    "subsurf_clamped": 237,
+    "subsurf_polys_avoided_est": 12482664
+  },
+  "mesh_dedup": {
+    "mesh_groups_merged": 34,
+    "meshes_deduped": 152,
+    "mesh_polys_deduped": 296457
+  },
+  "colorspace_fix": {
+    "cs_fixed_nc_inplace": 0,
+    "cs_cloned_nc": 0,
+    "cs_fixed_srgb_inplace": 28
+  },
+  "material_dedup": {
+    "mat_groups_merged": 23,
+    "materials_deduped": 43
+  },
+  "textures": {
+    "orig_packed_mb": 285.38,
+    "new_unique_packed_mb": 182.39,
+    "orig_vram_est_mb": 6495.98,
+    "new_vram_est_mb": 2210.81,
+    "replaced_count": 807,
+    "dedup_count": 8,
+    "removed_dup_imgs": 8,
+    "unpacked_initial_count": 0,
+    "tiers": {
+      "SMALL_PROP_512": {
+        "count": 748,
+        "orig_mb": 134.61,
+        "new_mb": 47.37,
+        "resized": 633,
+        "errors": 0
+      },
+      "EXR_HDR_KEEP": {
+        "count": 11,
+        "orig_mb": 25.46,
+        "new_mb": 25.46,
+        "resized": 0,
+        "errors": 0
+      },
+      "LOOSE_USER_1024": {
+        "count": 24,
+        "orig_mb": 16.84,
+        "new_mb": 12.13,
+        "resized": 24,
+        "errors": 0
+      },
+      "HERO_2048": {
+        "count": 89,
+        "orig_mb": 83.88,
+        "new_mb": 81.39,
+        "resized": 0,
+        "errors": 0
+      },
+      "MED_PROP_1024": {
+        "count": 53,
+        "orig_mb": 20.06,
+        "new_mb": 14.69,
+        "resized": 25,
+        "errors": 0
+      },
+      "READABLE_2048": {
+        "count": 7,
+        "orig_mb": 4.52,
+        "new_mb": 1.36,
+        "resized": 0,
+        "errors": 0
+      }
+    }
+  },
+  "error_count": 0,
+  "errors": [],
+  "output_md5": "c06403d4809ca034c854be43a3e9abcb"
+}
