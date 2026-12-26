@@ -171,8 +171,16 @@ def finalize_bm(
     smooth: bool = False,
     tile_size: float = 1.20,
     auto_uv: bool = True,
+    enforce_up_z: bool = False,
 ) -> bpy.types.Object:
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if enforce_up_z:
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.z < 0.0:
+                f.normal_flip()
+        bm.normal_update()
+    else:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -5592,7 +5600,7 @@ def build_painted_arrow(
     else:
         add_poly([(-0.22, -2.00), (0.22, -2.00), (0.22, 0.60), (-0.22, 0.60)])
         add_poly([(-0.68, 0.60), (0.68, 0.60), (0.00, 1.85)])
-    finalize_bm(bm, name, mat, col, tile_size=1.0)
+    finalize_bm(bm, name, mat, col, tile_size=1.0, enforce_up_z=True)
 
 
 def build_bollard_yellow_black(
@@ -5854,7 +5862,7 @@ def build_curved_lane_stripe(
         right_v.append(bm.verts.new((px - nx * hw, py - ny * hw, z)))
     for i in range(n - 1):
         bm.faces.new((left_v[i], right_v[i], right_v[i + 1], left_v[i + 1]))
-    finalize_bm(bm, name, mat, col, tile_size=1.0)
+    finalize_bm(bm, name, mat, col, tile_size=1.0, enforce_up_z=True)
 
 
 def add_stripe_quad_obj(
@@ -5878,7 +5886,7 @@ def add_stripe_quad_obj(
     v2 = bm.verts.new((x1 - nx, y1 - ny, z))
     v3 = bm.verts.new((x1 + nx, y1 + ny, z))
     bm.faces.new((v0, v1, v2, v3))
-    return finalize_bm(bm, name, mat, col, smooth=False, tile_size=1.0)
+    return finalize_bm(bm, name, mat, col, smooth=False, tile_size=1.0, enforce_up_z=True)
 
 
 def add_wheel_stop_bm(

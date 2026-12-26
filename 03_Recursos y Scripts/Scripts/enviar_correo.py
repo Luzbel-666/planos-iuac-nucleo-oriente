@@ -1,7 +1,7 @@
 """
 Script de envío automatizado de planos por correo electrónico vía SMTP.
-Destinatario preconfigurado: javierefermint@gmail.com
-Adjuntos: PDF Oficial, Vista Previa PNG y Archivo CAD DXF.
+Destinatario configurado por argumento CLI o variable de entorno IUAC_DEST_EMAIL.
+Adjuntos: PDF Oficial y Vista Previa PNG.
 """
 
 import sys
@@ -17,10 +17,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 PDF_PATH = BASE_DIR / "01_Entregables y Finales" / "Planos_IUAC_Piso2.pdf"
 PNG_PATH = BASE_DIR / "03_Recursos y Scripts" / "Recursos" / "preview_piso2.png"
 
-def enviar_planos(remitente, password_app, destinatario="javierefermint@gmail.com"):
+def enviar_planos(remitente, password_app, destinatario=None):
+    dest = (destinatario or os.environ.get("IUAC_DEST_EMAIL", "")).strip()
+    if not dest:
+        raise ValueError("Debe especificar destinatario por argumento CLI o variable IUAC_DEST_EMAIL.")
     msg = MIMEMultipart()
     msg['From'] = remitente
-    msg['To'] = destinatario
+    msg['To'] = dest
     msg['Subject'] = "Planos Oficiales IUAC - Segundo Piso (Núcleo Oriente)"
 
     cuerpo = """Estimado Javier,
@@ -52,13 +55,14 @@ Saludos cordiales.
         server.login(remitente, password_app)
         server.send_message(msg)
     
-    print(f"¡Correo enviado exitosamente a {destinatario}!")
+    print(f"¡Correo enviado exitosamente a {dest}!")
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 3:
+    dest_env = os.environ.get("IUAC_DEST_EMAIL", "").strip()
+    if len(sys.argv) >= 4 or (len(sys.argv) >= 3 and dest_env):
         user_email = sys.argv[1]
         user_pwd = sys.argv[2]
-        dest = sys.argv[3] if len(sys.argv) > 3 else "javierefermint@gmail.com"
+        dest = sys.argv[3] if len(sys.argv) >= 4 else dest_env
         enviar_planos(user_email, user_pwd, dest)
     else:
-        print("Uso: python enviar_correo.py <tu_correo_gmail> <tu_contraseña_de_aplicacion_16_digitos> [destinatario]")
+        print("Uso: python enviar_correo.py <tu_correo_gmail> <tu_contraseña_de_aplicacion_16_digitos> <destinatario> (o define IUAC_DEST_EMAIL)")

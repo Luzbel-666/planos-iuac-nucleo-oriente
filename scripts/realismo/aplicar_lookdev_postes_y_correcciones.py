@@ -362,6 +362,8 @@ def _build_curved_y_pole_template(bpy: Any, bmesh: Any, col_name: str, double_ar
         _add_tube_along_points(bm, pts, radii, segs=12, mat_idx=0)
         _add_cobra_luminaire(bm, p3, sx, mat_body_idx=0, mat_led_idx=2)
 
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
     mesh = bpy.data.meshes.new(f"{col_name}_Mesh")
     bm.to_mesh(mesh)
     bm.free()

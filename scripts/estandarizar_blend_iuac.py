@@ -1017,6 +1017,15 @@ def run_blender_worker(args: argparse.Namespace) -> int:
         else:
             unpacked_final.append(img.name)
 
+    # Defaults seguros de render para evitar renders accidentales de 4096 spp en CPU
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 64
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.02
+    scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+
     # Guardado con compresión zstd (sin tocar resolución de la escena)
     bpy.ops.wm.save_as_mainfile(filepath=str(output_blend), compress=True)
     output_size_mb = round(output_blend.stat().st_size / (1024 * 1024), 2)

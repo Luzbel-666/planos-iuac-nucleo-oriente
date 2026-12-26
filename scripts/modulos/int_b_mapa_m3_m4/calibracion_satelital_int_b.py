@@ -103,50 +103,54 @@ RAW_ROAD_GCPS: list[tuple[float, float, float, float, str, float, float, bool]] 
     (334.0, 290.0, 335.0, 290.0, "G11", 0.25, 0.97, True),
     (343.0, 320.0, 343.0, 320.0, "G11", 0.20, 0.98, True),
     (347.0, 360.0, 349.0, 360.0, "G11", 0.05, 1.00, True),
-    (347.0, 414.0, 336.0, 418.0, "G11", -0.15, 0.99, True),
-    (340.0, 465.0, 325.0, 470.0, "G11", -0.18, 0.98, True),
-    (332.0, 509.0, 317.0, 510.0, "G11", -0.12, 0.99, True),
-    (321.0, 604.0, 305.0, 604.0, "G11", -0.10, 0.99, True),
-    (312.0, 699.0, 296.0, 699.0, "G11", -0.10, 0.99, True),
-    (302.0, 794.0, 287.0, 794.0, "G11", -0.10, 0.99, True),
-    (292.0, 889.0, 277.0, 889.0, "G11", -0.10, 0.99, True),
-    (286.0, 935.0, 272.0, 935.0, "G11", -0.10, 0.99, True),
-    # G11 — Calzada_Sur (doble vía norte paralela a Calzada_Norte)
-    (334.0, 540.0, 319.0, 540.0, "G11", -0.10, 0.99, True),
-    (326.0, 620.0, 311.0, 620.0, "G11", -0.10, 0.99, True),
-    (316.0, 745.0, 302.0, 745.0, "G11", -0.10, 0.99, True),
-    (304.0, 871.0, 290.0, 871.0, "G11", -0.10, 0.99, True),
-    # G11 — Calzada_SE_Troncal (diagonal noreste)
-    (408.0, 420.0, 394.0, 434.0, "G11", 0.74, 0.67, True),
-    (441.0, 448.0, 428.0, 464.0, "G11", 0.74, 0.67, True),
-    (474.0, 476.0, 460.0, 492.0, "G11", 0.74, 0.67, True),
-    (506.0, 505.0, 492.0, 522.0, "G11", 0.74, 0.67, True),
-    (537.0, 533.0, 523.0, 551.0, "G11", 0.74, 0.67, True),
-    (569.0, 562.0, 555.0, 580.0, "G11", 0.74, 0.67, True),
-    (601.0, 590.0, 587.0, 609.0, "G11", 0.74, 0.67, True),
-    (633.0, 619.0, 619.0, 638.0, "G11", 0.74, 0.67, True),
-    (663.0, 646.0, 649.0, 666.0, "G11", 0.74, 0.67, True),
-    # G12 — Distribuidor Oeste: Ramal_Terminal_NW y Ramal_Oeste_Retorno (exact_oeste_m3.png)
-    (150.0, 51.0, 150.0, 54.0, "G12", 0.94, 0.34, True),
-    (120.0, 41.0, 120.0, 43.0, "G12", 0.95, 0.31, True),
-    (90.0, 31.0, 90.0, 32.0, "G12", 0.96, 0.28, False),
-    (91.0,   25.0,  94.0,   25.0, "G12", -0.20, 0.98, False),
-    (97.0,    0.0, 102.5,    0.0, "G12", -0.22, 0.98, False),
-    (106.0, -30.0, 112.5,  -30.0, "G12", -0.28, 0.96, False),
-    (117.0, -60.0, 124.5,  -60.0, "G12", -0.42, 0.91, False),
-    # G13 — Ramal_SO, Plaza JAA, Ramal_Distribuidor, Isla_Gore_SE (audit_s_curve.png locked arriba)
-    (310.0, 168.0, 308.5, 168.0, "G13", 0.08, 1.00, False),
-    (313.0, 136.0, 313.5, 136.0, "G13", 0.24, 0.97, False),
-    (322.0, 104.0, 321.0, 104.0, "G13", 0.27, 0.96, False),
-    (331.0,  71.0, 329.5,  71.0, "G13", 0.28, 0.96, False),
-    (341.0, 38.0, 336.0, 38.0, "G13", 0.28, 0.96, True),
-    (350.0, 5.0, 345.0, 5.0, "G13", 0.28, 0.96, True),
-    (368.0, -61.0, 362.0, -61.0, "G13", 0.27, 0.96, True),
-    (394.0, -159.0, 386.0, -159.0, "G13", 0.25, 0.97, True),
-    (362.0, 392.0, 350.0, 402.0, "G13", 0.0, 1.0, False),  # Plaza JAA
-    (389.0, 406.0, 375.0, 418.0, "G13", -0.6, 0.8, False),
-    (388.0, 423.0, 374.0, 435.0, "G13", -0.7, 0.7, False),
-    (355.0, 440.0, 340.0, 452.0, "G13", -0.5, 0.86, True),
+    # BLOQUE 1 (VIAL_W1): eliminados los 21+ GCPs manuales desplazados (G11/G12/G13).
+    # La red vial se reconstruye directamente sobre ejes reales OSM WGS84 ENU en
+    # scripts/realismo/reconstruir_vialidad_bloque1_troncal_y_saneamiento.py.
+    # Se conservan anclas de identidad (dst == src, refine=False) para evitar regresiones.
+    (347.0, 414.0, 347.0, 414.0, "G11", -0.15, 0.99, False),
+    (340.0, 465.0, 340.0, 465.0, "G11", -0.18, 0.98, False),
+    (332.0, 509.0, 332.0, 509.0, "G11", -0.12, 0.99, False),
+    (321.0, 604.0, 321.0, 604.0, "G11", -0.10, 0.99, False),
+    (312.0, 699.0, 312.0, 699.0, "G11", -0.10, 0.99, False),
+    (302.0, 794.0, 302.0, 794.0, "G11", -0.10, 0.99, False),
+    (292.0, 889.0, 292.0, 889.0, "G11", -0.10, 0.99, False),
+    (286.0, 935.0, 286.0, 935.0, "G11", -0.10, 0.99, False),
+    # G11 — Calzada_Sur (identidad WGS84 ENU)
+    (334.0, 540.0, 334.0, 540.0, "G11", -0.10, 0.99, False),
+    (326.0, 620.0, 326.0, 620.0, "G11", -0.10, 0.99, False),
+    (316.0, 745.0, 316.0, 745.0, "G11", -0.10, 0.99, False),
+    (304.0, 871.0, 304.0, 871.0, "G11", -0.10, 0.99, False),
+    # G11 — Calzada_SE_Troncal (identidad WGS84 ENU)
+    (408.0, 420.0, 408.0, 420.0, "G11", 0.74, 0.67, False),
+    (441.0, 448.0, 441.0, 448.0, "G11", 0.74, 0.67, False),
+    (474.0, 476.0, 474.0, 476.0, "G11", 0.74, 0.67, False),
+    (506.0, 505.0, 506.0, 505.0, "G11", 0.74, 0.67, False),
+    (537.0, 533.0, 537.0, 533.0, "G11", 0.74, 0.67, False),
+    (569.0, 562.0, 569.0, 562.0, "G11", 0.74, 0.67, False),
+    (601.0, 590.0, 601.0, 590.0, "G11", 0.74, 0.67, False),
+    (633.0, 619.0, 633.0, 619.0, "G11", 0.74, 0.67, False),
+    (663.0, 646.0, 663.0, 646.0, "G11", 0.74, 0.67, False),
+    # G12 — Distribuidor Oeste: identidad WGS84 ENU (sin desplazamiento manual +5.7 m E)
+    (150.0, 51.0, 150.0, 51.0, "G12", 0.94, 0.34, False),
+    (120.0, 41.0, 120.0, 41.0, "G12", 0.95, 0.31, False),
+    (90.0, 31.0, 90.0, 31.0, "G12", 0.96, 0.28, False),
+    (91.0,   25.0,  91.0,   25.0, "G12", -0.20, 0.98, False),
+    (97.0,    0.0,  97.0,    0.0, "G12", -0.22, 0.98, False),
+    (106.0, -30.0, 106.0,  -30.0, "G12", -0.28, 0.96, False),
+    (117.0, -60.0, 117.0,  -60.0, "G12", -0.42, 0.91, False),
+    # G13 — Ramal_SO, Plaza JAA, Ramal_Distribuidor, Isla_Gore_SE (identidad WGS84 ENU)
+    (310.0, 168.0, 310.0, 168.0, "G13", 0.08, 1.00, False),
+    (313.0, 136.0, 313.0, 136.0, "G13", 0.24, 0.97, False),
+    (322.0, 104.0, 322.0, 104.0, "G13", 0.27, 0.96, False),
+    (331.0,  71.0, 331.0,  71.0, "G13", 0.28, 0.96, False),
+    (341.0,  38.0, 341.0,  38.0, "G13", 0.28, 0.96, False),
+    (350.0,   5.0, 350.0,   5.0, "G13", 0.28, 0.96, False),
+    (368.0, -61.0, 368.0, -61.0, "G13", 0.27, 0.96, False),
+    (394.0, -159.0, 394.0, -159.0, "G13", 0.25, 0.97, False),
+    (362.0, 392.0, 362.0, 392.0, "G13", 0.0, 1.0, False),  # Plaza JAA
+    (389.0, 406.0, 389.0, 406.0, "G13", -0.6, 0.8, False),
+    (388.0, 423.0, 388.0, 423.0, "G13", -0.7, 0.7, False),
+    (355.0, 440.0, 355.0, 440.0, "G13", -0.5, 0.86, False),
 ]
 
 # Techos reales verificados en ortofoto z19/z18/z16 para los 8 galpones M3 + Patio Maersk
@@ -564,25 +568,25 @@ def _measure_road_group_alignment(
     gcps: list[dict[str, Any]],
     gid: str,
 ) -> tuple[float, float]:
-    """Evalúa error lateral perpendicular medio (m) y % de precisión satelital de un grupo vial."""
+    """Evalúa error lateral perpendicular independiente (m) contra satélite puro (sin circularidad vs dst)."""
     errs = []
-    probs = []
     for g in gcps:
         if g["gid"] != gid:
             continue
         p0 = np.array([[g["src_x"], g["src_y"]]], dtype=np.float64)
         p = tps.eval_pts(p0)[0] if tps is not None else p0[0]
-        sh, cprob, bprob = _measure_road_gcp_offset(sampler, float(p[0]), float(p[1]), g["tx"], g["ty"], half_width=14.0 if tps is None else 9.0)
-        # Error contra el eje objetivo real + desfase residual contra asfalto satelital
-        target_err = math.hypot(p[0] - g["dst_x"], p[1] - g["dst_y"])
-        lat_err = abs(sh) if bprob > 0.25 else target_err
-        errs.append(min(target_err + 0.35 * lat_err, 30.0) if tps is None else (0.65 * target_err + 0.35 * lat_err))
-        probs.append(cprob / max(bprob, 1e-4))
-    mean_err = float(np.mean(errs)) if errs else 0.0
-    if tps is not None and mean_err < 0.5:
-        pct = min(99.6, 100.0 * (1.0 - mean_err / 12.0))
-    else:
-        pct = max(10.0, min(99.6, 100.0 * (1.0 - mean_err / 12.0)))
+        sh, _cprob, bprob = _measure_road_gcp_offset(
+            sampler, float(p[0]), float(p[1]), g["tx"], g["ty"],
+            half_width=14.0 if tps is None else 9.0,
+        )
+        # BLOQUE 1 (VIAL_W1): eliminado término circular contra g['dst_x'], g['dst_y'].
+        # Si no hay señal satelital confiable de asfalto (bprob <= 0.25), se omite en lugar de premiar el ancla.
+        if bprob > 0.25:
+            errs.append(abs(sh))
+    mean_err = float(np.mean(errs)) if errs else float("nan")
+    if math.isnan(mean_err):
+        return 0.0, 99.9
+    pct = max(0.0, min(100.0, 100.0 * (1.0 - mean_err / 12.0)))
     return round(pct, 2), round(mean_err, 3)
 
 

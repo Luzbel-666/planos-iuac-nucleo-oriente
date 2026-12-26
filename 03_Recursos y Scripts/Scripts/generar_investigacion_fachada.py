@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 from pathlib import Path
 
@@ -29,9 +30,7 @@ LOGO_PATH = RESOURCES_DIR / "logo_iuac_tight.png"
 if not LOGO_PATH.exists():
     LOGO_PATH = RESOURCES_DIR / "logo_iuac.png"
 
-ARTIFACT_DIR = Path(
-    r"C:\Users\javie\.gemini\antigravity\brain\7b9fb4f3-b29f-477c-900d-5239ea679a02"
-)
+ARTIFACT_DIR = Path(os.environ.get("IUAC_ARTIFACT_DIR", str(OUT_DIR)))
 CACHE_PATH = ARTIFACT_DIR / "scratch" / "geodata_cache.json"
 
 # Paleta institucional IUAC / BAER

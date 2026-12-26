@@ -763,6 +763,13 @@ def run_blender_worker(args: argparse.Namespace) -> int:
             ey = min(_smoothstep(Y_MIN, Y_MIN + 3.5, y), _smoothstep(Y_MAX, Y_MAX - 3.5, y))
             edge_a = ex * ey * om
             z = _sample_creek_z(x, y, noise, Vector, om)
+            in_tr = (HOLE_X0 <= x <= HOLE_X1) and (HOLE_Y0 <= y <= HOLE_Y1)
+            if not in_tr:
+                if edge_a <= 0.10 or z < -0.105:
+                    z = -0.140
+                    edge_a = 0.0
+                else:
+                    z = -0.0740  # +12 mm sobre z19 (-0.086) y -13 mm bajo Suelo_Terroso (-0.061)
             min_z = min(min_z, z)
             max_z = max(max_z, z)
             row.append(bm.verts.new((x, y, z)))
@@ -771,9 +778,20 @@ def run_blender_worker(args: argparse.Namespace) -> int:
 
     for iy in range(ny):
         for ix in range(nx):
-            f = bm.faces.new([vgrid[iy][ix], vgrid[iy][ix + 1], vgrid[iy + 1][ix + 1], vgrid[iy + 1][ix]])
+            verts_q = [vgrid[iy][ix], vgrid[iy][ix + 1], vgrid[iy + 1][ix + 1], vgrid[iy + 1][ix]]
+            wzs = [v.co.z for v in verts_q]
+            cx = 0.25 * sum(v.co.x for v in verts_q)
+            cy = 0.25 * sum(v.co.y for v in verts_q)
+            in_tr_f = (HOLE_X0 <= cx <= HOLE_X1) and (HOLE_Y0 <= cy <= HOLE_Y1)
+            if (not in_tr_f) and any(zv <= -0.105 for zv in wzs):
+                continue
+            f = bm.faces.new(verts_q)
             f.smooth = True
 
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0.0:
+            f.normal_flip()
     mesh = bpy.data.meshes.new("Suelo_Canal_Pantanoso_Hangares_Mesh")
     bm.to_mesh(mesh)
     bm.free()
@@ -813,6 +831,10 @@ def run_blender_worker(args: argparse.Namespace) -> int:
             ]
             for lp, uv in zip(f.loops, uvs):
                 lp[uv_w].uv = uv
+    bm_w.normal_update()
+    for f in bm_w.faces:
+        if f.normal.z < 0.0:
+            f.normal_flip()
     mw = bpy.data.meshes.new("Agua_Canal_Pantanoso_Hangares_Mesh")
     bm_w.to_mesh(mw)
     bm_w.free()

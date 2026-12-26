@@ -338,8 +338,13 @@ def corregir_parche_gris_nw_hangares(bpy: Any) -> dict[str, Any]:
 
     for i in range(n_p - 1):
         for iu in range(n_u):
-            f = bm.faces.new((rows[i][iu], rows[i][iu + 1], rows[i + 1][iu + 1], rows[i + 1][iu]))
+            # Winding CCW visto desde +Z (antes invertido hacia -Z)
+            f = bm.faces.new((rows[i][iu], rows[i + 1][iu], rows[i + 1][iu + 1], rows[i][iu + 1]))
+            f.normal_update()
+            if f.normal.z < 0.0:
+                f.normal_flip()
             f.smooth = True
+    bm.normal_update()
 
     me = bpy.data.meshes.new("Via_Asfalto_Noroeste_Hangares_Mesh")
     bm.to_mesh(me)

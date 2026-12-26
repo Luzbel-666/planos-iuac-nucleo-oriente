@@ -141,6 +141,11 @@ def _add_prism_strip(
     bm.faces.new((s0, s1, s2, s3))
     bm.faces.new((e3, e2, e1, e0))
     bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    z_mid = 0.5 * (z_bot + max(s[4] for s in samples))
+    for f in bm.faces:
+        if f.calc_center_median().z > z_mid and abs(f.normal.z) > 0.7 and f.normal.z < 0.0:
+            f.normal_flip()
     me = bpy.data.meshes.new(name + "_Mesh")
     bm.to_mesh(me)
     bm.free()
@@ -163,8 +168,10 @@ def _add_paint_quad(
 ) -> Any:
     bm = bmesh.new()
     vs = [bm.verts.new((x, y, z_fn(x) + z_off)) for (x, y) in pts_xy]
-    bm.faces.new(vs)
+    f = bm.faces.new(vs)
     bm.normal_update()
+    if f.normal.z < 0.0:
+        f.normal_flip()
     me = bpy.data.meshes.new(name + "_Mesh")
     bm.to_mesh(me)
     bm.free()
@@ -224,58 +231,51 @@ def construir_vialidad_acceso_terminal_y_borde_oeste(bpy: Any) -> dict[str, Any]
     mat_curb = bpy.data.materials.get("Amarillo_Brocal_Vial")
     mat_paint = bpy.data.materials.get("Pintura_Blanca_Vial") or bpy.data.materials.get("M3_Pintura_Blanca")
 
-    # Eje exacto (+10.22°, pendiente 0.1802) alineado con Farola_Vial_05..10 y la cerca del estacionamiento
-    slope = 0.1802
-    def y_sur_base(x: float) -> float:
-        return 7.35 + slope * (x - 8.5)
+    # Eje WGS84 ENU exacto (pendiente 0.203 / 11.475 deg, y_med(50)=24.30), ancho 12.80 m (5.3 S + 1.8 isleta + 5.7 N)
+    slope = 0.203
+    cos_a = math.cos(math.atan(slope))
 
     def y_med(x: float) -> float:
-        return 17.21 + slope * (x - 17.74)
+        return 24.30 + slope * (x - 50.0)
+
+    def y_sur_base(x: float) -> float:
+        return y_med(x) - 6.20 / cos_a
 
     def y_norte_base(x: float) -> float:
-        return 26.40 + slope * (x - 12.0)
+        return y_med(x) + 6.60 / cos_a
 
-    def _smooth(e0: float, e1: float, x: float) -> float:
-        t = max(0.0, min(1.0, (x - e0) / max(1e-6, e1 - e0)))
-        return t * t * (3.0 - 2.0 * t)
-
-    # 1. Calzada doble de asfalto Poly Haven (X=2.0 .. 100.0) con cobertura del rincón SO de la subestación y ensanchamiento este
-    xs = [2.0, 5.0, 10.0, 14.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 76.0, 81.5, 86.0, 91.0, 96.0, 100.0]
-    road_samples = []
-    for x in xs:
-        flare_s = 6.0 * _smooth(81.5, 98.0, x)   # despeja Estac_Caseta_Salida_Sur (X=75..80.7) y empalma Ramal Oeste
-        flare_n_west = 4.2 * (1.0 - _smooth(10.0, 15.0, x))  # cubre el parche arenoso frente a la esquina SO de la subestación
-        flare_n = 3.8 * _smooth(76.0, 98.0, x) + flare_n_west
-        ys = y_sur_base(x) - flare_s
-        yn = y_norte_base(x) + flare_n
-        road_samples.append((x, ys, x, yn, _road_z(x)))
+    # 1. Calzada doble de asfalto (X=9.28 .. 88.0) sin flares invasivos sobre SVBC_Anexo ni ARFF
+    #    Conserva intactas las 3 barreras FP-04 (Barrera_Brazo_*, Barrera_Guardia_*, Barrera_Salida_Sur_*).
+    xs = [9.28, 14.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 78.0, 88.0]
+    road_samples = [(x, y_sur_base(x), x, y_norte_base(x), _road_z(x)) for x in xs]
     _add_prism_strip(bpy, bmesh, col, "Vialidad_Acceso_Terminal_Asfalto", road_samples, -0.14, mat_asf)
 
-    # 2. Isleta / separador central elevado con brocal amarillo bajo Farola_Vial_08 (17.74,17.21) -> 09 -> 10 (72.86,27.14)
-    med_pts = [(x, y_med(x)) for x in (13.5, 25.0, 45.3, 62.0, 76.8)]
+    # 2. Isleta / separador central de 1.80 m con brocal amarillo bajo Farola_Vial_08..10 (Z=+0.120/+0.135)
+    med_pts = [(x, y_med(x)) for x in (14.5, 25.0, 45.3, 62.0, 76.8)]
     _add_curbed_strip(
         bpy, bmesh, col, "Isleta_Central_Acceso_Terminal",
-        med_pts, half_w=0.625, curb_w=0.14, z_bot=-0.10, z_top_conc=0.11, z_top_curb=0.115,
+        med_pts, half_w=0.90, curb_w=0.16, z_bot=-0.08, z_top_conc=0.120, z_top_curb=0.135,
         mat_conc=mat_conc, mat_curb=mat_curb,
     )
-    # Narices redondeadas de concreto/amarillo en los extremos de la isleta central (X=13.5 y X=76.8)
-    for tag, nx_c in (("Oeste", 13.5), ("Este", 76.8)):
+    # Narices redondeadas cerradas y recalc +Z en los extremos de la isleta central (X=14.5 y X=76.8)
+    for tag, nx_c in (("Oeste", 14.5), ("Este", 76.8)):
         bm_cap = bmesh.new()
-        dir_x = -1.0 if tag == "Oeste" else 1.0
         ang0 = math.atan(slope) + (math.pi * 0.5 if tag == "Oeste" else -math.pi * 0.5)
         cy_c = y_med(nx_c)
-        r_cap = 0.625
+        r_cap = 0.90
         v_bot, v_top = [], []
-        for k in range(9):
-            a = ang0 + math.pi * (k / 8.0) * (1.0 if tag == "Este" else 1.0)
+        for k in range(11):
+            a = ang0 + math.pi * (k / 10.0)
             px = nx_c + r_cap * math.cos(a)
             py = cy_c + r_cap * math.sin(a)
-            v_bot.append(bm_cap.verts.new((px, py, -0.06)))
-            v_top.append(bm_cap.verts.new((px, py, 0.115)))
+            v_bot.append(bm_cap.verts.new((px, py, -0.08)))
+            v_top.append(bm_cap.verts.new((px, py, 0.135)))
         bm_cap.faces.new(v_top)
-        for k in range(8):
+        bm_cap.faces.new(list(reversed(v_bot)))
+        for k in range(10):
             bm_cap.faces.new((v_bot[k], v_bot[k + 1], v_top[k + 1], v_top[k]))
-        bm_cap.normal_update()
+        bm_cap.faces.new((v_bot[-1], v_bot[0], v_top[0], v_top[-1]))
+        bmesh.ops.recalc_face_normals(bm_cap, faces=bm_cap.faces)
         me_c = bpy.data.meshes.new(f"Isleta_Central_Nariz_{tag}_Mesh")
         bm_cap.to_mesh(me_c); bm_cap.free()
         o_c = bpy.data.objects.new(f"Isleta_Central_Nariz_{tag}", me_c)
@@ -283,69 +283,78 @@ def construir_vialidad_acceso_terminal_y_borde_oeste(bpy: Any) -> dict[str, Any]
             o_c.data.materials.append(mat_curb)
         col.objects.link(o_c)
 
-    # 3. Acera norte de concreto + brocal amarillo entre el asfalto norte y el zócalo sur de Realismo_Edif_Anexo_SVBC (X=11.5..62.5)
+    # 3. Acera_Norte independiente de 2.20 m al Norte de la calzada (0.18 m brocal + 2.02 m acera, 0.00 m² solape con asfalto)
     acera_n_samples = []
-    for x in (11.5, 22.0, 35.0, 48.0, 62.5):
-        ys_a = y_norte_base(x) - 0.10
-        yn_a = y_norte_base(x) + 2.35
-        acera_n_samples.append((x, ys_a, x, yn_a, 0.10))
-    _add_prism_strip(bpy, bmesh, col, "Acera_Norte_Acceso_Terminal", acera_n_samples, -0.10, mat_conc)
-    curb_n_samples = [(x, y_norte_base(x) - 0.12, x, y_norte_base(x) + 0.08, 0.11) for x in (11.5, 35.0, 62.5)]
-    _add_prism_strip(bpy, bmesh, col, "Acera_Norte_Acceso_Brocal", curb_n_samples, -0.10, mat_curb)
+    curb_n_samples = []
+    for x in (11.5, 22.0, 35.0, 50.0, 63.5):
+        yn_e = y_norte_base(x)
+        curb_n_samples.append((x, yn_e, x, yn_e + 0.18 / cos_a, 0.135))
+        acera_n_samples.append((x, yn_e + 0.18 / cos_a, x, yn_e + 2.20 / cos_a, 0.120))
+    _add_prism_strip(bpy, bmesh, col, "Acera_Norte_Acceso_Terminal", acera_n_samples, -0.08, mat_conc)
+    _add_prism_strip(bpy, bmesh, col, "Acera_Norte_Acceso_Brocal", curb_n_samples, -0.08, mat_curb)
 
-    # 4. Rayado vial blanco limpio (Z_asfalto + 0.006 m): bordes, discontinuas de carril y flechas
+    # 4. Rayado vial blanco a +12 mm subdividido cada <= 4.0 m con normales +Z
     bm_p = bmesh.new()
+
     def add_line_seg(x0: float, y0: float, x1: float, y1: float, w: float = 0.16):
         dx, dy = x1 - x0, y1 - y0
         L = max(1e-6, math.hypot(dx, dy))
         nx, ny = -dy / L * (w * 0.5), dx / L * (w * 0.5)
-        vs = [
-            bm_p.verts.new((x0 - nx, y0 - ny, _road_z(x0) + 0.006)),
-            bm_p.verts.new((x1 - nx, y1 - ny, _road_z(x1) + 0.006)),
-            bm_p.verts.new((x1 + nx, y1 + ny, _road_z(x1) + 0.006)),
-            bm_p.verts.new((x0 + nx, y0 + ny, _road_z(x0) + 0.006)),
-        ]
-        bm_p.faces.new(vs)
+        n_sub = max(1, int(math.ceil(L / 4.0)))
+        for k in range(n_sub):
+            t0, t1 = k / n_sub, (k + 1) / n_sub
+            ax, ay = x0 + dx * t0, y0 + dy * t0
+            bx, by = x0 + dx * t1, y0 + dy * t1
+            vs = [
+                bm_p.verts.new((ax - nx, ay - ny, _road_z(ax) + 0.012)),
+                bm_p.verts.new((bx - nx, by - ny, _road_z(bx) + 0.012)),
+                bm_p.verts.new((bx + nx, by + ny, _road_z(bx) + 0.012)),
+                bm_p.verts.new((ax + nx, ay + ny, _road_z(ax) + 0.012)),
+            ]
+            f = bm_p.faces.new(vs)
+            f.normal_update()
+            if f.normal.z < 0.0:
+                f.normal_flip()
 
     # Líneas continuas de borde (calzada sur y calzada norte)
-    for xb0, xb1 in ((10.0, 79.0),):
-        add_line_seg(xb0, y_sur_base(xb0) + 0.45, xb1, y_sur_base(xb1) + 0.45, w=0.18)
-        add_line_seg(xb0, y_norte_base(xb0) - 0.45, 76.0, y_norte_base(76.0) - 0.45, w=0.18)
+    add_line_seg(11.0, y_sur_base(11.0) + 0.35 / cos_a, 84.0, y_sur_base(84.0) + 0.35 / cos_a, w=0.16)
+    add_line_seg(11.0, y_norte_base(11.0) - 0.35 / cos_a, 84.0, y_norte_base(84.0) - 0.35 / cos_a, w=0.16)
     # Líneas continuas flanqueando la isleta central
-    add_line_seg(13.5, y_med(13.5) - 0.85, 76.8, y_med(76.8) - 0.85, w=0.15)
-    add_line_seg(13.5, y_med(13.5) + 0.85, 76.8, y_med(76.8) + 0.85, w=0.15)
+    add_line_seg(14.5, y_med(14.5) - 1.15 / cos_a, 76.8, y_med(76.8) - 1.15 / cos_a, w=0.15)
+    add_line_seg(14.5, y_med(14.5) + 1.15 / cos_a, 76.8, y_med(76.8) + 1.15 / cos_a, w=0.15)
     # Líneas discontinuas divisorias de 2 carriles por sentido
-    x_d = 15.0
+    x_d = 16.0
     while x_d < 74.5:
-        x_e = min(75.0, x_d + 3.2)
-        ym_s = 0.5 * (y_sur_base(x_d) + y_med(x_d) - 0.65)
-        ym_s2 = 0.5 * (y_sur_base(x_e) + y_med(x_e) - 0.65)
-        add_line_seg(x_d, ym_s, x_e, ym_s2, w=0.14)
-        ym_n = 0.5 * (y_med(x_d) + 0.65 + y_norte_base(x_d))
-        ym_n2 = 0.5 * (y_med(x_e) + 0.65 + y_norte_base(x_e))
-        add_line_seg(x_d, ym_n, x_e, ym_n2, w=0.14)
-        x_d += 6.4
+        x_e = min(75.5, x_d + 3.0)
+        ym_s = 0.5 * (y_sur_base(x_d) + y_med(x_d) - 0.90 / cos_a)
+        ym_s2 = 0.5 * (y_sur_base(x_e) + y_med(x_e) - 0.90 / cos_a)
+        add_line_seg(x_d, ym_s, x_e, ym_s2, w=0.13)
+        ym_n = 0.5 * (y_med(x_d) + 0.90 / cos_a + y_norte_base(x_d))
+        ym_n2 = 0.5 * (y_med(x_e) + 0.90 / cos_a + y_norte_base(x_e))
+        add_line_seg(x_d, ym_n, x_e, ym_n2, w=0.13)
+        x_d += 6.0
 
-    # Flechas direccionales blancas (norte entrando <- hacia terminal; sur saliendo -> hacia Av. Aeropuerto)
+    # Flechas direccionales blancas centradas en cada carril
     def add_arrow(cx: float, cy: float, dir_sign: float):
         ang = math.atan(slope)
         ux, uy = math.cos(ang) * dir_sign, math.sin(ang) * dir_sign
         nx, ny = -uy, ux
-        # Tallo
         add_line_seg(cx - ux * 1.4, cy - uy * 1.4, cx + ux * 0.4, cy + uy * 0.4, w=0.22)
-        # Punta triangular
-        p_tip = (cx + ux * 1.5, cy + uy * 1.5)
-        p_l = (cx + ux * 0.25 + nx * 0.52, cy + uy * 0.25 + ny * 0.52)
-        p_r = (cx + ux * 0.25 - nx * 0.52, cy + uy * 0.25 - ny * 0.52)
-        bm_p.faces.new([
-            bm_p.verts.new((p_tip[0], p_tip[1], _road_z(p_tip[0]) + 0.006)),
-            bm_p.verts.new((p_l[0], p_l[1], _road_z(p_l[0]) + 0.006)),
-            bm_p.verts.new((p_r[0], p_r[1], _road_z(p_r[0]) + 0.006)),
+        p_tip = (cx + ux * 1.55, cy + uy * 1.55)
+        p_l = (cx + ux * 0.25 + nx * 0.50, cy + uy * 0.25 + ny * 0.50)
+        p_r = (cx + ux * 0.25 - nx * 0.50, cy + uy * 0.25 - ny * 0.50)
+        ft = bm_p.faces.new([
+            bm_p.verts.new((p_tip[0], p_tip[1], _road_z(p_tip[0]) + 0.012)),
+            bm_p.verts.new((p_l[0], p_l[1], _road_z(p_l[0]) + 0.012)),
+            bm_p.verts.new((p_r[0], p_r[1], _road_z(p_r[0]) + 0.012)),
         ])
+        ft.normal_update()
+        if ft.normal.z < 0.0:
+            ft.normal_flip()
 
-    for ax in (24.0, 56.0):
-        add_arrow(ax, 0.5 * (y_med(ax) + 0.65 + y_norte_base(ax)), -1.0)
-        add_arrow(ax, 0.5 * (y_sur_base(ax) + y_med(ax) - 0.65), +1.0)
+    for ax in (26.0, 56.0):
+        add_arrow(ax, y_med(ax) + 3.80 / cos_a, -1.0)
+        add_arrow(ax, y_med(ax) - 3.60 / cos_a, +1.0)
 
     bm_p.normal_update()
     me_p = bpy.data.meshes.new("Vialidad_Acceso_Terminal_Rayado_Mesh")
@@ -355,27 +364,25 @@ def construir_vialidad_acceso_terminal_y_borde_oeste(bpy: Any) -> dict[str, Any]
         o_p.data.materials.append(mat_paint)
     col.objects.link(o_p)
 
-    # 5. Asfalto bajo los 4 autos blancos del borde oeste del estac. Bismarckias (X=[-56.5..-44.0], Y=[48.0..92.2])
-    #    recortado diagonalmente arriba contra el ángulo de la cerca/casilla (049/051/055 y 166!).
+    # 5. Asfalto y brocal Bismarckia en cota -0.0350 uniforme y con normales +Z
     def _yn_west(x: float) -> float:
         return min(92.15, 92.20 - 0.275 * (x + 56.60))
     w_samples = [
-        (-56.5, 48.0, -56.5, _yn_west(-56.5), -0.0355),
-        (-50.1, 48.0, -50.1, _yn_west(-50.1), -0.0355),
-        (-44.0, 48.0, -44.0, _yn_west(-44.0), -0.0355),
+        (-56.5, 48.0, -56.5, _yn_west(-56.5), -0.0350),
+        (-50.1, 48.0, -50.1, _yn_west(-50.1), -0.0350),
+        (-44.0, 48.0, -44.0, _yn_west(-44.0), -0.0350),
     ]
     _add_prism_strip(bpy, bmesh, col, "Asfalto_Borde_Oeste_Estac_Bismarckia", w_samples, -0.14, mat_asf)
     w_curb_samples = [(-56.74, 48.0, -56.46, 48.0, 0.12), (-56.74, 92.2, -56.46, 92.2, 0.12)]
     _add_prism_strip(bpy, bmesh, col, "Brocal_Borde_Oeste_Estac_Bismarckia", w_curb_samples, -0.10, mat_curb)
 
-    # 6. Franja asfaltada frente al muro SO de la subestación (X=[-1.5..13.5], Y=[23.0..42.5], Z_top=-0.0352)
-    #    cubre definitivamente el parche arenoso detrás de Guardia_Caseta en 13
-    sw_samples = [(-1.5, 23.0, 13.5, 23.0, -0.0352), (-1.5, 42.5, 13.5, 42.5, -0.0352)]
+    # 6. Patio oeste de la subestación en cota -0.0350 uniforme (sin escalón sub-mm contra Explanada)
+    sw_samples = [(-1.5, 23.0, 12.0, 23.0, -0.0350), (-1.5, 42.5, 12.0, 42.5, -0.0350)]
     _add_prism_strip(bpy, bmesh, col, "Patio_Asfalto_Oeste_Subestacion", sw_samples, -0.14, mat_asf)
 
     print(
-        f"[vialidad_terminal] OK | objs={len(col.objects)} | calzada X=[5..100] | "
-        f"isleta central bajo Farola_Vial_08..10 | borde oeste estac Bismarckia pavimentado",
+        f"[vialidad_terminal] OK | objs={len(col.objects)} | calzada X=[9.28..88.0] w=12.80m slope=0.203 | "
+        f"acera_n=2.20m | isleta=1.80m | borde oeste estac Bismarckia +Z",
         flush=True,
     )
     return {"objects": len(col.objects)}

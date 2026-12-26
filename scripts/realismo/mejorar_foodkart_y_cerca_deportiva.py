@@ -912,7 +912,11 @@ def _fill_foodkart_back_edge(bpy: Any) -> dict[str, Any]:
                 grid_verts[r + 1][c + 1],
                 grid_verts[r + 1][c],
             ])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0.0:
+            f.normal_flip()
+    bm.normal_update()
     uv_layer = bm.loops.layers.uv.verify()
     for f in bm.faces:
         for lp in f.loops:

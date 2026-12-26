@@ -94,29 +94,34 @@
       "notas": "Escena maestra completa (1,482.55 MB) + versión linked (0.10 MB), verificación 10/10 PASS (F01..F10). Sirve como entrada inmutable de solo lectura para 09_MAESTRO_REALISMO.blend."
     },
     "PB_ALA_ESTE_MODIFICADA": {
-      "nombre": "Planta Baja Ala Este — Módulo Aislado Modificado y Optimizado (02B)",
+      "nombre": "Planta Baja Ala Este — Módulo Aislado Modificado y Optimizado (02B · Solo Interior)",
       "responsable": "Coordinación / Líder",
       "rama_git": "main",
       "estado": "completado",
       "blend_entregable": "escenas/trabajo/00_realismo/02B_PB_Ala_Este_Modificada_Optimizada.blend",
       "blend_aislado_raiz": "escenas/escena_ala_este_planta_baja.blend",
-      "size_mb": 312.66,
-      "size_bytes": 312662244,
-      "sha256": "4197952cf1e6f9587778578b96b07a74ae4361adb2ce1ede7e8dc93d82cf62c1",
+      "size_mb": 302.77,
+      "size_bytes": 302768269,
+      "md5": "ba7fe26b4e0c6d41aeab702fe35ad965",
+      "sha256": "36d0fb8f7ac9c39e2d012a9c59fa8b0e6646eecc27ad60958be6a125fcea709c",
       "qa_aprobado": true,
-      "notas": "Módulo aislado (sin fachada fusionada), modificado (+1.00 m bloque Este/pasillos, Auditorio Y<=34.75 m con 80 sillas, Baño Norte 6.50x7.30 m, puerta Este INAC -1.08 m, parches QA duchas 001..003, rodapiés y Mesh_37 Z=0.237) y optimizado profundamente (868.74 -> 312.66 MB, -64.0%, mallas 3,462->2,215 con 1,289 instancias, polis 3,274,070->1,702,702, texturas 748.19->231.27 MB, 243 Auto Smooth corregidos). Validado en Tesla T4 con Blender 4.5.9 LTS + AgX - Medium High Contrast + OPTIX (3 vistas 1920x1350, 48 spp, OIDN) el 26/12/2026. Próximo paso: modificar la geometría de fachada Este/NE en 09_MAESTRO_REALISMO.blend (34v u0..u11) e integrar este módulo aislado en (+3.44, +0.44, 0.00)."
+      "notas": "Módulo aislado 100% solo interior (4,754 objetos; 391 elementos exteriores/fachada/acera/pérgola/matas/puertas y vidrios de recepción removidos vía scripts/pb_ala_este/limpiar_exterior_y_frente_02b.py, 0 imágenes sin empaquetar, 0 mallas activas con ymin<-0.02). Modificado (+1.00 m bloque Este/pasillos, Auditorio Y<=34.75 m con 80 sillas, Baño Norte 6.50x7.30 m, puerta Este INAC -1.08 m, parches QA duchas 001..003, rodapiés y Mesh_37 Z=0.237) y optimizado profundamente (868.74 -> 302.77 MB, -65.1%). Integrado definitivamente en 09_MAESTRO_REALISMO.blend en (+3.44, +0.44, 0.00) el 26/12/2026."
     },
     "REALISMO_MAESTRO": {
-      "nombre": "Estándar IUAC + Lookdev Fotorrealista + Entorno 50 km + Auditoría PB/PA/Deportiva",
+      "nombre": "Maestro Unificado — Vialidad 8/8 PASS + Fachada 34v + PB 02B Solo Interior + Entorno 50 km",
       "responsable": "Coordinación / Líder",
       "rama_git": "main",
       "estado": "completado",
-      "ultimo_commit": "2721118",
+      "ultimo_commit": "main (2026-12-26)",
       "blend_entregable": "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
       "drive_folder_id": "1_ZhY4nF0np57OGMQv_wRdapjiMXU2BKY",
       "drive_file_id": "1wY-QpvvkNTPIH160oYfn12lAC5LDHryM",
+      "size_mb": 1435.13,
+      "size_bytes": 1435130095,
+      "md5": "4cf239131213ee7f5b778ae4324b4a7d",
+      "sha256": "98cc1ac4871da72d375c7c9692d77025193d6a2873855a10147c4e7322438b71",
       "qa_aprobado": true,
-      "notas": "Nueva línea base oficial QA/realismo verificada el 25/12/2026 (1,267.51 MB, MD5 a37e2faec20e36b45f028ad915d64d1f, 14,442 objetos, 8,673 mallas, 2,111 materiales, 1,792 imágenes, 0 sin empaquetar, 0 WebP, 0 SUBSURF>=2, 1920x1080 nativo, fachadas 01_Ext..05_Ext y techo terracota intactos). Incluye Módulos 9 (Date Palm instanciada: 168 EMPTY + 1,120 pts GN, 309.6x menos vértices por plantilla), #0d (11 artefactos blancos ocultos en Av. Aeropuerto) y 10 (10 contenedores ISO 20ft 3D FoodKart, relleno de borde trasero y malla ciclónica triplanar mate). Siguiente paso oficial (tras aprobar el módulo aislado PB_ALA_ESTE_MODIFICADA / 02B el 26/12/2026): modificar la geometría de la fachada Este/NE en 09_MAESTRO_REALISMO.blend según el perímetro calibrado de 34 vértices (u0..u11) e integrar allí el módulo aislado 02B_PB_Ala_Este_Modificada_Optimizada.blend en (+3.44, +0.44, 0.00). La generación de 09_MAESTRO_REALISMO_VIDEO.blend y re-render de Videos 1 y 2 queda para después de completar esa integración."
+      "notas": "Nueva línea base oficial unificada verificada el 26/12/2026 (1,435.13 MB, MD5 4cf239131213ee7f5b778ae4324b4a7d, 15,035 objetos, 8,962 mallas, 2,430 imágenes empaquetadas, 0 sin empaquetar, defaults seguros 64 spp + OIDN). Parte de Consenso/09_MAESTRO_VIALIDAD_INTEGRADA_ESTANDAR.blend (Vialidad B1+B2+B3+Empate, 8/8 PASS en validar_gate_vialidad_svbc.py) e integra vía scripts/realismo/integrar_pb_02b_y_fachada_34v_en_09_maestro.py: fachada Este/NE 34v (u0..u11, 16 muros y 12 copings con 0 solapes 3D, entrecalles unidas en u10), muro azul divisorio extendido hasta X=42.46 con botagua y remate exterior, barandilla perimetral roja (46 postes) dividida en ambas caras del muro azul, alero SE limpio (sin reflectores blancos, u0_u1_Alero Z<=3.45, retorno izquierdo empotrado en IUAC_Frente_Muro_Der y cierre Este X=30.35), equipos NE asentados en Z=3.89, acera frontal al ras del muro amarillo (Y=-2.05, X=3.60), Mesh_4054 recortada a X<=33.75 y PB 02B 100% solo interior en (+3.44, +0.44, 0.00). Validado en Tesla T4 con 10 vistas Blender 4.5.9 LTS + AgX + OPTIX + OIDN (26/12/2026)."
     }
   }
 }

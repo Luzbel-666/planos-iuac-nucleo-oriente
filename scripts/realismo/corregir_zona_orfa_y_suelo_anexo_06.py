@@ -597,12 +597,15 @@ def _fix_zone_a_orfa_and_road(bpy: Any, bmesh: Any) -> dict[str, Any]:
     for u_pos in stalls_u:
         p0 = ct + ut * u_pos + vt * v_start
         p1 = ct + ut * u_pos + vt * v_end
-        bm_st.faces.new([
-            bm_st.verts.new((p0.x - ut.x * half_lw, p0.y - ut.y * half_lw, -0.032)),
-            bm_st.verts.new((p0.x + ut.x * half_lw, p0.y + ut.y * half_lw, -0.032)),
-            bm_st.verts.new((p1.x + ut.x * half_lw, p1.y + ut.y * half_lw, -0.032)),
-            bm_st.verts.new((p1.x - ut.x * half_lw, p1.y - ut.y * half_lw, -0.032)),
+        f = bm_st.faces.new([
+            bm_st.verts.new((p0.x - ut.x * half_lw, p0.y - ut.y * half_lw, -0.027)),
+            bm_st.verts.new((p0.x + ut.x * half_lw, p0.y + ut.y * half_lw, -0.027)),
+            bm_st.verts.new((p1.x + ut.x * half_lw, p1.y + ut.y * half_lw, -0.027)),
+            bm_st.verts.new((p1.x - ut.x * half_lw, p1.y - ut.y * half_lw, -0.027)),
         ])
+        f.normal_update()
+        if f.normal.z < 0.0:
+            f.normal_flip()
     bm_st.normal_update()
     me_st = bpy.data.meshes.new("Orfa_SO_Rayado_Estac_Mesh")
     bm_st.to_mesh(me_st)
@@ -821,7 +824,7 @@ def _fix_zone_b_anexo_west(bpy: Any, bmesh: Any) -> dict[str, Any]:
             patio.data.materials.append(mat_asf)
         col_v.objects.link(patio)
 
-    # Polígono limpio del asfalto desde Y=23.0 hasta Y=72.0 (Z_top=-0.0365, bajo Asfalto_Explanada_Frontal_Este=-0.035)
+    # Polígono limpio del asfalto desde Y=23.0 hasta Y=72.0 (Z_top=-0.0350, nivelado con Explanada)
     ys_patio = [23.0, 26.8, 27.4, 29.0, 35.0, 42.0, 50.0, 58.0, 65.0, 72.0]
     left_pts = [(max(-14.2, _x_curb(y) - 10.5), y) for y in ys_patio]
     right_pts = []
@@ -833,7 +836,7 @@ def _fix_zone_b_anexo_west(bpy: Any, bmesh: Any) -> dict[str, Any]:
     patio_poly = left_pts + right_pts
 
     bm_p = bmesh.new()
-    top_v = [bm_p.verts.new((x, y, -0.0365)) for x, y in patio_poly]
+    top_v = [bm_p.verts.new((x, y, -0.0350)) for x, y in patio_poly]
     bot_v = [bm_p.verts.new((x, y, -0.14)) for x, y in patio_poly]
     f_top = bm_p.faces.new(top_v)
     f_bot = bm_p.faces.new(list(reversed(bot_v)))
@@ -843,6 +846,8 @@ def _fix_zone_b_anexo_west(bpy: Any, bmesh: Any) -> dict[str, Any]:
         bm_p.faces.new([bot_v[i], bot_v[j], top_v[j], top_v[i]])
     bmesh.ops.triangulate(bm_p, faces=[f_top, f_bot], quad_method="BEAUTY", ngon_method="EAR_CLIP")
     bmesh.ops.recalc_face_normals(bm_p, faces=bm_p.faces)
+    if bm_p.calc_volume() < 0.0:
+        bmesh.ops.reverse_faces(bm_p, faces=bm_p.faces)
     uv_l = bm_p.loops.layers.uv.new("UVMap")
     for f in bm_p.faces:
         for lp in f.loops:
@@ -876,14 +881,14 @@ def _fix_zone_b_anexo_west(bpy: Any, bmesh: Any) -> dict[str, Any]:
         curb_pts.append((_x_curb(y), y, zt))
     _create_curb_strip(bpy, bmesh, col_b, "Brocal_Oeste_Anexo_SVBC", curb_pts, half_w=0.14, z_bot=-0.08, mat=mat_conc, uv_scale=0.5)
 
-    # Acera peatonal oeste pegada a `SVBC_Anexo_Muro_Oeste`
+    # Acera peatonal oeste pegada a `SVBC_Anexo_Muro_Oeste` (+17 mm sobre SVBC_Anexo_Plataforma_Base +0.068)
     acera_poly = [
         (_x_wall(26.8) - 1.50, 26.8),
         (_x_wall(26.8) + 0.15, 26.8),
         (_x_wall(57.9) + 0.15, 57.9),
         (_x_wall(57.9) - 1.50, 57.9),
     ]
-    _create_world_uv_prism(bpy, bmesh, col_b, "Acera_Oeste_Anexo_SVBC", acera_poly, z_bot=-0.04, z_top=0.075, mat=mat_conc, uv_scale=0.35)
+    _create_world_uv_prism(bpy, bmesh, col_b, "Acera_Oeste_Anexo_SVBC", acera_poly, z_bot=-0.04, z_top=0.085, mat=mat_conc, uv_scale=0.35)
 
     # B3b — Hundir vértices de `Suelo_Terroso_Hangares_Oeste` dentro del corredor asfaltado
     #       al oeste del brocal diagonal (elimina la cuña dentada sobre el asfalto en 06c_qa).

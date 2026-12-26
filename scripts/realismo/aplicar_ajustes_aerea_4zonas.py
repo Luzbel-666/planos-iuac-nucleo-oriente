@@ -939,11 +939,16 @@ def _hit_blocker_xy(blockers: list[Any], x: float, y: float) -> bool:
     # Proteger el rodaje diagonal de concreto 6x6 m TWY_P86 solo desde y_twy + 1.2 (borde sur queda solapado debajo!)
     if y > (103.47 + 0.5883717 * (x + 117.54) + 1.2):
         return True
-    # Proteger solo el núcleo de Via_Acceso_Concreto_Porton_Hangares (inicia en Y=90.0, hw_base=3.15 -> CERO dientes!)
+    # Proteger corredor de Via_Acceso_Concreto_Porton_Hangares + Via_Enlace_Hangares_INT06 (Y=90..202)
     if 90.0 <= y <= 165.0:
         cx_road = -37.4 + 0.240 * (y - 90.8)
-        hw_core = 2.00 + (0.55 * _smoothstep(150.0, 158.0, y))
+        hw_core = 2.50 + (0.65 * _smoothstep(150.0, 158.0, y))
         if abs(x - cx_road) < hw_core:
+            return True
+    if 160.0 <= y <= 202.0:
+        t_i6 = (y - 160.0) / 42.0
+        cx_i6 = -20.6 + 8.4 * t_i6
+        if abs(x - cx_i6) < 4.50:
             return True
     orig_w = Vector((x, y, 45.0))
     dir_w = Vector((0.0, 0.0, -1.0))
@@ -1462,11 +1467,11 @@ def construir_suelo_terroso_y_transicion(bpy: Any, earth_dir: Path, marsh_dir: P
                 z = -0.22
                 al = 0.0
             elif in_tuck:
-                z = -0.056
+                z = -0.0650
                 al = 1.0
             else:
                 micro = max(-0.008, min(0.015, _fbm(x * 0.11, y * 0.11, octaves=3) * 0.014))
-                z = -0.028 + micro - 0.018 * df
+                z = max(-0.0650, -0.028 + micro - 0.018 * df)
                 al = 1.0
             nw_z[j][i] = z
             nw_v[j][i] = bm_nw.verts.new((x, y, z))
@@ -1478,11 +1483,14 @@ def construir_suelo_terroso_y_transicion(bpy: Any, earth_dir: Path, marsh_dir: P
             nw_gp.append(gp_val)
     for j in range(NW_NY - 1):
         for i in range(NW_NX - 1):
-            if (nw_ea[j * NW_NX + i] == 0.0 and nw_ea[j * NW_NX + i + 1] == 0.0 and
-                    nw_ea[(j + 1) * NW_NX + i + 1] == 0.0 and nw_ea[(j + 1) * NW_NX + i] == 0.0):
+            if (nw_ea[j * NW_NX + i] == 0.0 or nw_ea[j * NW_NX + i + 1] == 0.0 or
+                    nw_ea[(j + 1) * NW_NX + i + 1] == 0.0 or nw_ea[(j + 1) * NW_NX + i] == 0.0):
                 continue
             bm_nw.faces.new((nw_v[j][i], nw_v[j][i + 1], nw_v[j + 1][i + 1], nw_v[j + 1][i]))
     bm_nw.normal_update()
+    for f in bm_nw.faces:
+        if f.normal.z < 0.0:
+            f.normal_flip()
     me_nw = bpy.data.meshes.new("Suelo_Sabana_Noroeste_TWY_Mesh")
     bm_nw.to_mesh(me_nw)
     bm_nw.free()

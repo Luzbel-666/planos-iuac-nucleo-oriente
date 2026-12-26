@@ -853,6 +853,14 @@ def build_afcad_pavement(col: bpy.types.Collection) -> dict:
             ring.append(bm_twy.verts.new((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad, z_disk)))
         bm_twy.faces.new(ring)
 
+    def _enforce_upward_normals_bm(bm: bmesh.types.BMesh) -> None:
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.z < 0.0:
+                f.normal_flip()
+        bm.normal_update()
+
+    _enforce_upward_normals_bm(bm_twy)
     mesh_twy = bpy.data.meshes.new("Mesh_Calles_Rodaje_SVBC")
     bm_twy.to_mesh(mesh_twy)
     bm_twy.free()
@@ -864,6 +872,7 @@ def build_afcad_pavement(col: bpy.types.Collection) -> dict:
     mesh_twy.update()
     col.objects.link(bpy.data.objects.new("SVBC_Calles_de_Rodaje", mesh_twy))
 
+    _enforce_upward_normals_bm(bm_yel)
     mesh_yel = bpy.data.meshes.new("Mesh_Lineas_Amarillas_Rodaje")
     bm_yel.to_mesh(mesh_yel)
     bm_yel.free()

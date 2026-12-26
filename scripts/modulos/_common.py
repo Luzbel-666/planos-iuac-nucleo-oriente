@@ -189,16 +189,8 @@ def configure_cycles_auto(
             ram_gb = None
     low_ram = ram_gb is not None and ram_gb < 20.0
 
-    if selected_backend == "OPTIX" and low_ram:
-        try:
-            target_scene.cycles.denoiser = "OPTIX"
-            target_scene.cycles.denoising_input_passes = "RGB_ALBEDO"
-        except Exception:
-            target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
-            target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-    else:
-        target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    target_scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    target_scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
 
     target_scene.render.use_persistent_data = False if low_ram else bool(use_persistent_data)
     return selected_backend, active_gpus

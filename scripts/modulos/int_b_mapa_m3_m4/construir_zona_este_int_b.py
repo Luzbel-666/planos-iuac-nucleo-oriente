@@ -870,14 +870,14 @@ def build_east_industrial_zone(
     )
 
     # Pavimento de bulevar Concrete034_2K + aceras + líneas divisorias + patio norte de servicio
-    Z_BOUL = -0.068
-    _new_poly_slab("INTB_Aero_Bulevar_Piso", [(370.0, 33.8), (624.0, 33.8), (624.0, 56.6), (370.0, 56.6)], -0.120, Z_BOUL, mat_aero_boul)
-    _new_poly_slab("INTB_Aero_Acera_N", [(392.7, 54.6), (624.0, 54.6), (624.0, 56.6), (392.7, 56.6)], -0.100, -0.062, mats["aero_white"])
-    _new_poly_slab("INTB_Aero_Acera_S", [(432.0, 33.8), (624.0, 33.8), (624.0, 35.8), (432.0, 35.8)], -0.100, -0.062, mats["aero_white"])
+    Z_BOUL = -0.028
+    _new_poly_slab("INTB_Aero_Bulevar_Piso", [(344.3, 35.8), (624.0, 35.8), (624.0, 54.6), (344.3, 54.6)], -0.120, Z_BOUL, mat_aero_boul)
+    _new_poly_slab("INTB_Aero_Acera_N", [(392.7, 54.6), (624.0, 54.6), (624.0, 56.6), (392.7, 56.6)], -0.100, 0.120, mats["aero_white"])
+    _new_poly_slab("INTB_Aero_Acera_S", [(432.0, 33.8), (624.0, 33.8), (624.0, 35.8), (432.0, 35.8)], -0.100, 0.120, mats["aero_white"])
     mat_wht_paint = bpy.data.materials.get("M3_Pintura_Blanca") or mats["aero_white"]
     for di in range(18):
         dx = 382.0 + di * 13.5
-        _new_poly_slab(f"INTB_Aero_BoulDash_{di+1:02d}", [(dx, 44.88), (dx + 6.5, 44.88), (dx + 6.5, 45.12), (dx, 45.12)], -0.067, -0.0615, mat_wht_paint)
+        _new_poly_slab(f"INTB_Aero_BoulDash_{di+1:02d}", [(dx, 40.90), (dx + 6.5, 40.90), (dx + 6.5, 41.14), (dx, 41.14)], Z_BOUL, Z_BOUL + 0.015, mat_wht_paint)
     _new_poly_slab("INTB_Aero_PatioNorte_Piso", [(496.0, 113.0), (624.0, 113.0), (624.0, 144.5), (496.0, 144.5)], -0.120, -0.072, mat_aero_boul)
 
     # 6 camiones estacionados en acera norte de la fila sur (plan_east_south.png)
@@ -913,7 +913,7 @@ def build_east_industrial_zone(
         mat_sign = _make_sign_mat("Mat_INTB_Sign_Aerocentro", sign_img)
         _new_sign_plane("INTB_Aero_Letrero_Oeste", real_col, (372.18, 45.0, Z_BOUL + 5.02), 8.2, 1.45, -90.0, mat_sign)
 
-    # Bulevar arbolado de Aerocentro (Y=50.0) + 2 árboles en patio Drapcom
+    # Bulevar arbolado de Aerocentro con mediana real en Y=46.50..47.50 m, 23 alcorques y exactamente 23 árboles (sin árbol #24)
     tree_tpls = _find_tree_templates(tpls.get("shrub_a", real_col))
     boul_xs = [
         403, 410, 417, 424,
@@ -923,10 +923,22 @@ def build_east_industrial_zone(
         566, 573, 580, 586,
         608, 614, 620,
     ]
+    assert len(boul_xs) == 23, "Debe mantener exactamente 23 árboles en la mediana de Aerocentro"
+
+    def _y_med_aero(x: float) -> float:
+        return 46.50 + (x - 403.0) / (620.0 - 403.0)
+
+    for gi, (gx0, gx1) in enumerate(((400.0, 427.0), (443.0, 469.0), (482.0, 509.0), (522.0, 548.0), (563.0, 589.0), (605.0, 623.0)), start=1):
+        ym0, ym1 = _y_med_aero(gx0), _y_med_aero(gx1)
+        _new_poly_slab(f"INTB_Aero_Mediana_{gi:02d}", [(gx0, ym0 - 0.90), (gx1, ym1 - 0.90), (gx1, ym1 + 0.90), (gx0, ym0 + 0.90)], -0.060, 0.120, mats["aero_white"])
+
     for idx, bx in enumerate(boul_xs, start=1):
+        ty = _y_med_aero(float(bx))
+        _new_poly_slab(f"INTB_Aero_Alcorque_Brocal_{idx:02d}", [(bx - 0.82, ty - 0.82), (bx + 0.82, ty - 0.82), (bx + 0.82, ty + 0.82), (bx - 0.82, ty + 0.82)], -0.040, 0.135, mats["aero_white"])
+        _new_poly_slab(f"INTB_Aero_Alcorque_Tierra_{idx:02d}", [(bx - 0.68, ty - 0.68), (bx + 0.68, ty - 0.68), (bx + 0.68, ty + 0.68), (bx - 0.68, ty + 0.68)], -0.040, 0.100, mats.get("ground_earth") or mats["aero_white"])
         tt = tree_tpls[idx % len(tree_tpls)]
         sc = 0.72 + (idx % 3) * 0.08 if "shrub" not in tt.name.lower() else 1.25
-        _spawn(f"INTB_Aero_Tree_{idx:02d}", tt, real_col, (float(bx), 50.0, -0.064), (idx * 53.0) % 360.0, (sc, sc, sc))
+        _spawn(f"INTB_Aero_Tree_{idx:02d}", tt, real_col, (float(bx), ty, 0.100), (idx * 53.0) % 360.0, (sc, sc, sc))
         _bump("boulevard_trees")
     for idx, (tx, ty) in enumerate(((468.0, 236.0), (398.0, 236.0)), start=1):
         tt = tree_tpls[(idx + 1) % len(tree_tpls)]

@@ -143,16 +143,8 @@ def apply_cycles_quality(
         scene.cycles.adaptive_threshold = max(0.0001, float(noise_threshold))
 
     scene.cycles.use_denoising = True
-    if backend == "OPTIX" and low_ram:
-        try:
-            scene.cycles.denoiser = "OPTIX"
-            scene.cycles.denoising_input_passes = "RGB_ALBEDO"
-        except Exception:
-            scene.cycles.denoiser = "OPENIMAGEDENOISE"
-            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-    else:
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
 
     scene.render.use_persistent_data = False if low_ram else bool(use_persistent_data)
     if low_ram:

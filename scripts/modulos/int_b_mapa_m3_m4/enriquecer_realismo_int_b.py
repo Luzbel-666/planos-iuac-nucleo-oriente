@@ -1175,21 +1175,21 @@ def _keep_single_hydrant(tpl_col: bpy.types.Collection) -> None:
 
 
 def _stagger_road_z_layers() -> dict[str, Any]:
-    """Separa cotas Z de hombrillos y calzadas superpuestas y recorta la cola sur de Ramal_Oeste_Retorno."""
+    # Escalonamiento vertical limpio (>= 12-14 mm por grupo, sin solapes de 0.4-2.0 mm)
     target_tops = {
-        "M3_Av_Hombrillo_Calzada_Norte": -0.0360,
-        "M3_Av_Hombrillo_Ramal_SO": -0.0380,
-        "M3_Av_Hombrillo_Ramal_Terminal_NW": -0.0400,
-        "M3_Av_Hombrillo_Ramal_Oeste_Retorno": -0.0420,
-        "M3_Av_Hombrillo_Calzada_Sur": -0.0440,
-        "M3_Av_Hombrillo_Calzada_SE_Troncal": -0.0460,
-        "M3_Av_Hombrillo_Ramal_Distribuidor": -0.0480,
-        "M3_Av_Interseccion_Y_SO": -0.0120,
-        "M3_Av_Interseccion_TermNW_Hub": -0.0165,
         "M3_Av_Aeropuerto_Calzada_Norte": -0.0100,
-        "M3_Av_Aeropuerto_Ramal_SO": -0.0115,
-        "M3_Av_Aeropuerto_Ramal_Terminal_NW": -0.0135,
-        "M3_Av_Aeropuerto_Ramal_Oeste_Retorno": -0.0140,
+        "M3_Av_Aeropuerto_Ramal_SO": -0.0220,
+        "M3_Av_Aeropuerto_Ramal_Terminal_NW": -0.0220,
+        "M3_Av_Aeropuerto_Ramal_Oeste_Retorno": -0.0220,
+        "M3_Av_Interseccion_Y_SO": -0.0340,
+        "M3_Av_Interseccion_TermNW_Hub": -0.0340,
+        "M3_Av_Hombrillo_Calzada_Norte": -0.0460,
+        "M3_Av_Hombrillo_Ramal_SO": -0.0580,
+        "M3_Av_Hombrillo_Ramal_Terminal_NW": -0.0580,
+        "M3_Av_Hombrillo_Ramal_Oeste_Retorno": -0.0580,
+        "M3_Av_Hombrillo_Calzada_Sur": -0.0580,
+        "M3_Av_Hombrillo_Calzada_SE_Troncal": -0.0580,
+        "M3_Av_Hombrillo_Ramal_Distribuidor": -0.0580,
     }
     staggered = 0
     for oname, z_top in target_tops.items():
@@ -1201,7 +1201,7 @@ def _stagger_road_z_layers() -> dict[str, Any]:
         changed = False
         for v in obj.data.vertices:
             wp = mw @ v.co
-            if wp.z > -0.055:
+            if wp.z > -0.070:
                 if abs(wp.z - z_top) > 1e-5:
                     wp.z = z_top
                     v.co = inv @ wp
@@ -1232,12 +1232,12 @@ def _stagger_road_z_layers() -> dict[str, Any]:
             clear_outer=False,
             dist=1e-4,
         )
-        # Bajar ligeramente los vértices de la zona de empalme (Y in [-74, -52]) para evitar Z-fighting lateral
+        # Bajar zona de empalme con paso limpio >= 14 mm respecto a Calzada_Norte (-0.010) y Hombrillo (-0.046)
         is_road = "Aeropuerto" in oname
         for v in bm.verts:
             wp = mw @ v.co
-            if wp.z > -0.055 and wp.y < -52.0:
-                wp.z = -0.0148 if is_road else -0.0430
+            if wp.z > -0.070 and wp.y < -52.0:
+                wp.z = -0.0240 if is_road else -0.0600
                 v.co = inv @ wp
         bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=list(bm.edges))
         va = len(bm.verts)
@@ -2246,7 +2246,7 @@ def _build_south_avenue_and_shoulders(real_col: bpy.types.Collection) -> dict[st
             (154.4, -140.0), (169.0, -160.0), (186.7, -180.0), (201.5, -196.0),
         ]
 
-    # Extensión sur continua desde el extremo exacto post-TPS de Calzada_Norte
+    # Extensión sur continua truncada en Y=-338.0 m (fuera de SVBC_Terminal, sin solapar M3_Av_Hombrillo_Calzada_Norte)
     south_ext = [
         s_center,
         (218.5, -210.0),
@@ -2255,17 +2255,15 @@ def _build_south_avenue_and_shoulders(real_col: bpy.types.Collection) -> dict[st
         (248.0, -250.0),
         (269.5, -280.0),
         (291.5, -310.0),
-        (314.0, -340.0),
-        (329.0, -360.0),
+        (312.5, -338.0),
     ]
-    # Solapar 1.6 m dentro de Calzada_Norte (0.4 mm más abajo para 0 escalón y 0 Z-fighting)
-    road_pts = [(s_center[0] + t_back[0] * 1.6, s_center[1] + t_back[1] * 1.6)] + south_ext
-    sh_pts = cn_pts + south_ext
+    road_pts = list(south_ext)
+    sh_pts = list(south_ext)
 
-    _create_flat_ribbon("INTB_Av_Sur_Calzada", real_col, road_pts, road_w, -0.130, -0.0104, mat_asp)
-    _create_flat_ribbon("INTB_Av_Sur_Hombrillo_Ampliado", real_col, sh_pts, 13.4, -0.130, -0.0340, mat_sh)
+    _create_flat_ribbon("INTB_Av_Sur_Calzada", real_col, road_pts, road_w, -0.130, -0.0100, mat_asp)
+    _create_flat_ribbon("INTB_Av_Sur_Hombrillo_Ampliado", real_col, sh_pts, 13.4, -0.130, -0.0500, mat_sh)
 
-    # Demarcación vial continua empalmada al milímetro con DA_1 y Borde_I/D_01
+    # Demarcación vial continua empalmada al milímetro con DA_1 y Borde_I/D_01 (+12 mm sobre calzada)
     def _offset_line(pts: list[tuple[float, float]], off: float) -> list[tuple[float, float]]:
         out: list[tuple[float, float]] = []
         n = len(pts)
@@ -2283,10 +2281,10 @@ def _build_south_avenue_and_shoulders(real_col: bpy.types.Collection) -> dict[st
 
     stripes = 0
     for si, off in enumerate((-0.14, 0.14), start=1):
-        if _create_flat_ribbon(f"INTB_Av_Sur_DA_{si}", real_col, _offset_line(south_ext, off), 0.14, -0.0100, -0.0020, mat_yel):
+        if _create_flat_ribbon(f"INTB_Av_Sur_DA_{si}", real_col, _offset_line(south_ext, off), 0.14, -0.0250, 0.0020, mat_yel):
             stripes += 1
     for si, (lbl, off) in enumerate((("O", edge_off), ("E", -edge_off)), start=1):
-        if _create_flat_ribbon(f"INTB_Av_Sur_Borde_{lbl}", real_col, _offset_line(south_ext, off), 0.16, -0.0100, -0.0020, mat_wht):
+        if _create_flat_ribbon(f"INTB_Av_Sur_Borde_{lbl}", real_col, _offset_line(south_ext, off), 0.16, -0.0250, 0.0020, mat_wht):
             stripes += 1
 
     return {"south_av_built": True, "s_center": [round(s_center[0], 2), round(s_center[1], 2)], "road_w": round(road_w, 2), "shoulder_pts": len(sh_pts), "stripes_created": stripes}

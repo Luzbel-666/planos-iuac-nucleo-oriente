@@ -79,6 +79,47 @@ def _check_terracotta_roof() -> dict[str, Any]:
     }
 
 
+def _vialidad_anti_regression_guard() -> dict[str, Any]:
+    """Salvaguarda anti-regresión (VIAL_W3): verifica inmutables, barreras SEG-03 y normales -Z."""
+    issues: list[str] = []
+    pistas = bpy.data.objects.get("SVBC_Pistas_15_33_y_02_20")
+    if pistas is None or pistas.location.length > 0.001 or abs(pistas.rotation_euler.z) > 0.001:
+        issues.append("SVBC_Pistas_15_33_y_02_20 desplazada o ausente")
+    iuac_root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
+    if iuac_root is None or (iuac_root.location - Vector((-47.140, 16.390, 0.105))).length > 0.002:
+        issues.append("INT_FINAL_Edificio_IUAC_Root desplazado o ausente")
+    for bname in ("Barrera_Brazo_Blanco", "Barrera_Guardia_Brazo_Blanco", "Barrera_Salida_Sur_Brazo_Blanco"):
+        bo = bpy.data.objects.get(bname)
+        if bo is None or bo.hide_render:
+            issues.append(f"Barrera SEG-03 ausente u oculta: {bname}")
+    neg_z_meshes = []
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o.data is None or o.hide_render:
+            continue
+        if o.name in (
+            "Asfalto_Linea_Borde_Der",
+            "Brocal_Borde_Oeste_Estac_Bismarckia",
+            "Estac_NO_Brocal_Empalme_MiniPlaza",
+            "M3_Relleno_Borde_FoodKart_Deportiva",
+            "Via_Asfalto_Noroeste_Hangares",
+            "SVBC_Lineas_Rodaje",
+        ) or o.name.startswith("B3_SEG09C_"):
+            rm = o.matrix_world.to_3x3()
+            zs = [(o.matrix_world @ Vector(c)).z for c in o.bound_box]
+            dz = max(zs) - min(zs)
+            n_neg = 0
+            for p in o.data.polygons:
+                wn = rm @ p.normal
+                if wn.length > 1e-9 and wn.normalized().z < -0.5:
+                    if dz < 0.005 or (o.matrix_world @ p.center).z > (min(zs) + 0.65 * dz):
+                        n_neg += 1
+            if n_neg > 0:
+                neg_z_meshes.append(f"{o.name}({n_neg})")
+    if neg_z_meshes:
+        issues.append("Normales -Z detectadas: " + ", ".join(neg_z_meshes))
+    return {"ok": len(issues) == 0, "issues": issues, "neg_z_meshes": neg_z_meshes}
+
+
 def _load_mod(path: Path, mod_name: str):
     spec = importlib.util.spec_from_file_location(mod_name, str(path))
     assert spec and spec.loader, f"No se pudo cargar {path}"
@@ -102,6 +143,8 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--skip-50km", action="store_true")
     p.add_argument("--npz-path", default="")
     p.add_argument("--apply-only", action="store_true")
+    p.add_argument("--run-vialidad-bloque3", action="store_true")
+    p.add_argument("--validate-vialidad-gate", action="store_true")
     return p.parse_args(argv)
 
 
@@ -411,6 +454,11 @@ def main() -> None:
             patch_report["m10_foodkart_cerca"] = m10.mejorar_foodkart_y_cerca_deportiva(bpy)
             print(f"[PATCH] M10 foodkart_cerca OK ({time.time()-t0:.1f}s) RAM={_peak_ram_mib():.1f} MiB", flush=True)
 
+    # Salvaguarda anti-regresión vial (VIAL_W3)
+    vial_guard = _vialidad_anti_regression_guard()
+    patch_report["vialidad_guard"] = vial_guard
+    print(f"[VERIFY] VIALIDAD_GUARD_OK={vial_guard['ok']} issues={vial_guard['issues']}", flush=True)
+
     # Verificar integridad absoluta de fachadas y techo terracota
     fp_after = _facade_fingerprint()
     roof_after = _check_terracotta_roof()
@@ -424,6 +472,19 @@ def main() -> None:
         t0 = time.time()
         bpy.ops.wm.save_as_mainfile(filepath=args.out_blend, compress=True)
         print(f"[SAVE] {args.out_blend} ({Path(args.out_blend).stat().st_size/1048576:.1f} MiB) in {time.time()-t0:.1f}s", flush=True)
+
+    # Hooks opcionales CLI para ejecutar Bloque 3 / Validador sobre el .blend guardado
+    if args.run_vialidad_bloque3 and args.out_blend:
+        import subprocess
+        b3_script = sdir / "reconstruir_vialidad_bloque3_vias_nuevas_y_flota.py"
+        if b3_script.is_file():
+            subprocess.run([bpy.app.binary_path, "-b", args.out_blend, "--python-exit-code", "1", "--python", str(b3_script), "--", "--output", args.out_blend], check=True)
+    if args.validate_vialidad_gate and args.out_blend:
+        import subprocess
+        val_script = sdir / "validar_gate_vialidad_svbc.py"
+        if val_script.is_file():
+            res = subprocess.run([bpy.app.binary_path, "-b", args.out_blend, "--python", str(val_script), "--", "--out-json", str(out_dir / "validador_gate.json"), "--out-md", str(out_dir / "validador_gate.md")], check=False)
+            print(f"[VERIFY] VALIDADOR_EXIT={res.returncode}", flush=True)
 
     if args.apply_only:
         with open(out_dir / "patch_report.json", "w", encoding="utf-8") as f:

@@ -859,8 +859,15 @@ def compute_highway_islands() -> dict[str, list[tuple[float, float]]]:
 
 def compute_extended_highway_polylines(contract: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """
-    Red vial completa de ingeniería civil calibrada a < 0.5 m sobre Google Satellite
-    z=19/18 (`secA`..`secD`): 8 calzadas Catmull-Rom suaves + 2 medianas divididas.
+    Red vial completa de ingeniería civil calibrada sobre OSM WGS84 ENU.
+    BLOQUE 1 (VIAL_W1): la geometría final de SEG-02/SEG-04/SEG-05/SEG-06B-C se
+    reconstruye directamente en SVBC ENU mediante
+    `scripts/realismo/reconstruir_vialidad_bloque1_troncal_y_saneamiento.py`
+    con la topología oficial cerrada de SEG-05:
+      - Y=68..180 m: doble calzada 4 carriles (14.8 m) + mediana física gris 1.4 m
+      - Y=180..212 m: apertura física de mediana (cruce en Y con Ramal_SO) + paso Y≈210 m
+      - Y=212..228 m: transición corta sin mediana entre pasos Y≈210 y Y≈226 m
+      - Y=228..340 m: doble calzada 4 carriles (15.2 m) + mediana física gris 1.45 m
     """
     _ = contract
     specs: dict[str, tuple[list[tuple[float, float]], float]] = {
@@ -903,7 +910,8 @@ def compute_extended_highway_polylines(contract: dict[str, Any]) -> dict[str, di
         ),
         "ramal_suroeste": (
             [
-                (-500.0, -226.0), (-420.0, -185.0), (-340.0, -143.0), (-270.0, -105.0),
+                # Extendido al sur (sin truncamiento en Y=-175.5 SVBC) y realineado con OSM 412117884
+                (-516.0, -234.0), (-420.0, -185.0), (-340.0, -143.0), (-270.0, -105.0),
                 (-220.0, -78.0), (-195.0, -66.5), (-172.0, -60.8), (-152.0, -58.0),
                 (-138.0, -59.5),
             ],
@@ -943,6 +951,14 @@ def compute_extended_highway_polylines(contract: dict[str, Any]) -> dict[str, di
         key: {"pts": sample_catmull_rom_2d(ctrl, step_m=2.5), "ancho_m": width}
         for key, (ctrl, width) in specs.items()
     }
+
+
+SEG05_OFFICIAL_SUBSEGMENTS: tuple[dict[str, Any], ...] = (
+    {"id": "SEG-05_S1", "y_range_svbc_m": (68.0, 180.0), "width_m": 14.8, "has_median": True, "median_width_m": 1.40},
+    {"id": "SEG-05_S2", "y_range_svbc_m": (180.0, 212.0), "width_m": 14.8, "has_median": False, "crosswalk_y_m": 210.0},
+    {"id": "SEG-05_S3", "y_range_svbc_m": (212.0, 228.0), "width_m": 14.8, "has_median": False, "crosswalk_y_m": 226.0},
+    {"id": "SEG-05_S4", "y_range_svbc_m": (228.0, 340.0), "width_m": 15.2, "has_median": True, "median_width_m": 1.45},
+)
 
 
 def compute_highway_vehicle_placements(polylines: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -3405,25 +3421,42 @@ def _create_extruded_poly(
 ) -> Any:
     import bmesh  # type: ignore
     import bpy  # type: ignore
+    from mathutils import Vector  # type: ignore
+    from mathutils.geometry import tessellate_polygon  # type: ignore
+
+    pts = [(float(x), float(y)) for x, y in pts_2d]
+    # Forzar orientación CCW vista desde +Z para caras laterales consistentes
+    area2 = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+    if area2 < 0.0:
+        pts.reverse()
 
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    bot = [bm.verts.new((float(x), float(y), z0)) for x, y in pts_2d]
-    top = [bm.verts.new((float(x), float(y), z1)) for x, y in pts_2d]
-    n = len(pts_2d)
-    bot_f = bm.faces.new(list(reversed(bot)))
-    top_f = bm.faces.new(top)
+    bot = [bm.verts.new((x, y, z0)) for x, y in pts]
+    top = [bm.verts.new((x, y, z1)) for x, y in pts]
+    n = len(pts)
+
+    # Triangulación segura para polígonos cóncavos (evita triángulos puenteados como poly 9)
+    tris = tessellate_polygon([[Vector((x, y, 0.0)) for x, y in pts]])
+    for i0, i1, i2 in tris:
+        ft = bm.faces.new([top[i0], top[i1], top[i2]])
+        ft.normal_update()
+        if ft.normal.z < 0.0:
+            ft.normal_flip()
+        fb = bm.faces.new([bot[i2], bot[i1], bot[i0]])
+        fb.normal_update()
+        if fb.normal.z > 0.0:
+            fb.normal_flip()
     for i in range(n):
         j = (i + 1) % n
         bm.faces.new([bot[i], bot[j], top[j], top[i]])
-    bmesh.ops.triangulate(bm, faces=[bot_f, top_f])
 
     uv_layer = bm.loops.layers.uv.new("UVMap")
     for face in bm.faces:
         for loop in face.loops:
             co = loop.vert.co
             loop[uv_layer].uv = (co.x / uv_scale, co.y / uv_scale)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
 
