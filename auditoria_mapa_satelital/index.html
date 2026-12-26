@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auditoría Satelital IUAC / SVBC — Zonas, Scripts y Colisiones</title>
+  <link rel="stylesheet" href="vendor/leaflet.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">SVBC · IUAC</span>
+      <div class="brand-text">
+        <h1>Auditoría Satelital 3D — Zonas y Colisiones</h1>
+        <span id="meta-subtitle">Cargando geometría real de 09_MAESTRO_REALISMO.blend…</span>
+      </div>
+    </div>
+
+    <div class="fly-group" id="fly-buttons">
+      <button class="btn-chip" data-fly="svbc" title="Vista completa del aeropuerto SVBC">SVBC</button>
+      <button class="btn-chip" data-fly="iuac" title="Edificio IUAC (M1+M2+M5+M6)">Edificio IUAC</button>
+      <button class="btn-chip" data-fly="m3" title="Zona Deportiva, Comedor y FoodKart">Deportiva M3</button>
+      <button class="btn-chip" data-fly="intb" title="Zona Este INT_B">Zona Este</button>
+      <button class="btn-chip" data-fly="hangares" title="Hangares Norte, Garita NE y Pantano">Hangares</button>
+      <button class="btn-chip btn-danger" data-fly="anom_m6" title="Objetos huérfanos M6 en (0, 0)">⚠ Anomalía M6</button>
+      <button class="btn-chip" data-fly="conas" title="Sede CONAS-GAES 52 (Nueva Barcelona)">CONAS 52</button>
+    </div>
+
+    <div class="base-controls">
+      <select id="base-layer-select" title="Mapa base satelital">
+        <option value="google_sat">Google Satélite</option>
+        <option value="google_hyb">Google Híbrido</option>
+        <option value="esri_sat">Esri World Imagery</option>
+        <option value="osm">OpenStreetMap</option>
+        <option value="cad_dark">Plano Técnico Oscuro</option>
+      </select>
+      <label class="toggle-mini" title="Superponer ortofoto local calibrada z19 (IUAC)">
+        <input type="checkbox" id="chk-ortho-z19" />
+        <span>Orto z19</span>
+      </label>
+      <label class="toggle-mini" title="Superponer ortofoto local calibrada z18 (SVBC)">
+        <input type="checkbox" id="chk-ortho-z18" />
+        <span>Orto z18</span>
+      </label>
+      <input type="range" id="ortho-opacity" min="0" max="1" step="0.05" value="0.75" title="Opacidad ortofotos locales" />
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- PANEL IZQUIERDO -->
+    <aside class="sidebar sidebar-left" id="sidebar-left">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="zones">Zonas</button>
+        <button class="tab-btn" data-tab="collisions">Colisiones <span id="tab-col-badge" class="badge-pill">0</span></button>
+        <button class="tab-btn" data-tab="files">.blend / .py</button>
+      </div>
+
+      <!-- TAB 1: ZONAS Y CAPAS -->
+      <section class="tab-panel active" id="panel-zones">
+        <div class="panel-controls">
+          <div class="row-between">
+            <div class="segmented" id="mode-segmented">
+              <button class="seg-btn active" data-mode="subzones">Sub-Zonas</button>
+              <button class="seg-btn" data-mode="macros">Macro-Módulos</button>
+            </div>
+            <div class="mini-actions">
+              <button class="btn-xs" id="btn-all-on">Todo</button>
+              <button class="btn-xs" id="btn-all-off">Nada</button>
+            </div>
+          </div>
+
+          <div class="z-pills" id="z-filter-pills">
+            <button class="z-pill active" data-z="all">Todos Z</button>
+            <button class="z-pill" data-z="terreno">Terreno</button>
+            <button class="z-pill" data-z="pb">PB</button>
+            <button class="z-pill" data-z="pa">PA</button>
+            <button class="z-pill" data-z="p2">P2 APP</button>
+            <button class="z-pill" data-z="p3">P3 TWR</button>
+            <button class="z-pill" data-z="exterior">Ext</button>
+            <button class="z-pill" data-z="macro">Macro</button>
+          </div>
+
+          <div class="quick-flags">
+            <label class="flag-chip flag-red"><input type="checkbox" id="chk-show-col3d" checked /><span>Col. 3D</span></label>
+            <label class="flag-chip flag-amber"><input type="checkbox" id="chk-show-zf" checked /><span>Z-Fight</span></label>
+            <label class="flag-chip flag-cyan"><input type="checkbox" id="chk-show-ov2d" /><span>2D/Z</span></label>
+            <label class="flag-chip"><input type="checkbox" id="chk-show-veg" checked /><span>Veg</span></label>
+            <label class="flag-chip"><input type="checkbox" id="chk-show-bg" /><span>Terreno/50k</span></label>
+            <label class="flag-chip"><input type="checkbox" id="chk-show-ref" /><span>Ref 2D</span></label>
+            <label class="flag-chip"><input type="checkbox" id="chk-show-legacy" /><span>Ocultos</span></label>
+            <label class="flag-chip flag-warn"><input type="checkbox" id="chk-show-anom" checked /><span>Anomalías</span></label>
+          </div>
+
+          <div class="slider-row">
+            <span>Opacidad zonas</span>
+            <input type="range" id="zone-opacity" min="0.05" max="0.95" step="0.05" value="0.42" />
+            <span id="zone-opacity-val">42%</span>
+          </div>
+
+          <input type="search" id="search-zones" class="search-input" placeholder="Buscar zona, colección, .blend, script u objeto…" />
+        </div>
+        <div class="scroll-list" id="zones-tree"></div>
+      </section>
+
+      <!-- TAB 2: COLISIONES Y ANOMALÍAS -->
+      <section class="tab-panel" id="panel-collisions">
+        <div class="panel-controls">
+          <div class="col-subtabs" id="col-subtabs">
+            <button class="csub-btn active" data-ckind="colision_3d">🔴 3D</button>
+            <button class="csub-btn" data-ckind="z_fighting">🟠 Z-Fight</button>
+            <button class="csub-btn" data-ckind="solape_2d_vertical">🔵 2D/Z</button>
+            <button class="csub-btn" data-ckind="anomalies">⚠ Anomalías</button>
+          </div>
+          <div class="quick-flags" id="col-filter-row">
+            <label class="flag-chip"><input type="checkbox" id="chk-col-cross" /><span>Solo inter-módulo</span></label>
+            <label class="flag-chip"><input type="checkbox" id="chk-col-noveg" checked /><span>Ocultar veg.</span></label>
+            <select id="col-sort" class="select-xs" title="Ordenar colisiones">
+              <option value="severity">Severidad</option>
+              <option value="area">Área m²</option>
+              <option value="pct">% menor</option>
+              <option value="pairs">Pares obj.</option>
+            </select>
+          </div>
+          <input type="search" id="search-collisions" class="search-input" placeholder="Filtrar por zona u objeto en colisión…" />
+        </div>
+        <div class="scroll-list" id="collisions-list"></div>
+      </section>
+
+      <!-- TAB 3: ARCHIVOS .BLEND Y SCRIPTS -->
+      <section class="tab-panel" id="panel-files">
+        <div class="panel-controls">
+          <div class="segmented" id="files-segmented">
+            <button class="seg-btn active" data-ftype="blends">Escenas .blend</button>
+            <button class="seg-btn" data-ftype="scripts">Scripts .py</button>
+          </div>
+          <input type="search" id="search-files" class="search-input" placeholder="Buscar .blend o script .py…" />
+          <div class="hint-text">Click en un archivo para resaltar y aislar en el mapa TODO su espacio asociado.</div>
+        </div>
+        <div class="scroll-list" id="files-list"></div>
+      </section>
+    </aside>
+
+    <!-- MAPA CENTRAL -->
+    <section class="map-stage">
+      <div id="map"></div>
+
+      <button class="collapse-btn collapse-left" id="btn-toggle-left" title="Mostrar/ocultar panel izquierdo">◀</button>
+      <button class="collapse-btn collapse-right" id="btn-toggle-right" title="Mostrar/ocultar inspector derecho">▶</button>
+
+      <div class="map-hud-top" id="active-filter-banner" hidden>
+        <span id="active-filter-text"></span>
+        <button class="btn-xs btn-danger-outline" id="btn-clear-filter">Limpiar filtro</button>
+      </div>
+
+      <div class="map-legend">
+        <span class="leg-item"><i class="leg-box leg-col3d"></i>Colisión 3D</span>
+        <span class="leg-item"><i class="leg-box leg-zf"></i>Z-Fighting</span>
+        <span class="leg-item"><i class="leg-box leg-ov2d"></i>Solape 2D/Z</span>
+        <span class="leg-item"><i class="leg-box leg-ref"></i>Ref 2D/JSON</span>
+        <span class="leg-item"><i class="leg-dot leg-anom"></i>Anomalía</span>
+      </div>
+    </section>
+
+    <!-- PANEL DERECHO (SONDA MULTI-CAPA + INSPECTOR) -->
+    <aside class="sidebar sidebar-right" id="sidebar-right">
+      <div class="inspector-section" id="probe-box">
+        <div class="section-head">
+          <h2>Sonda Multi-Capa (click mapa)</h2>
+          <span id="probe-count" class="badge-pill">0</span>
+        </div>
+        <div class="probe-coords" id="probe-coords">Haz click en cualquier punto del mapa satelital para inspeccionar todas las zonas apiladas y colisiones exactas allí.</div>
+        <div id="probe-collisions"></div>
+        <div class="probe-list" id="probe-list"></div>
+      </div>
+
+      <div class="inspector-section inspector-main" id="detail-box">
+        <div class="section-head">
+          <h2 id="detail-title">Resumen de Auditoría</h2>
+          <button class="btn-xs" id="btn-detail-zoom" hidden>Zoom</button>
+        </div>
+        <div class="detail-body" id="detail-body"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <div class="status-coords">
+      <span id="cur-ll">Lat — , Lon —</span>
+      <span class="sep">|</span>
+      <span id="cur-svbc">SVBC: —</span>
+      <span class="sep">|</span>
+      <span id="cur-local">Edificio: —</span>
+      <span class="sep">|</span>
+      <span id="cur-zoom">Z: —</span>
+    </div>
+    <div class="status-kpis" id="status-kpis"></div>
+  </footer>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="vendor/leaflet.min.js"></script>
+  <script src="data/audit_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -36,3 +36,7 @@ video/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Datos y ortofotos regenerables del visor satelital local
+auditoria_mapa_satelital/data/
+auditoria_mapa_satelital/assets/
