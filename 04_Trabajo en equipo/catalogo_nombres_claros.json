@@ -1,6 +1,6 @@
 {
   "proyecto": "Planos IUAC — Núcleo Oriente (SVBC / Barcelona)",
-  "ultima_actualizacion": "2026-12-25",
+  "ultima_actualizacion": "2026-12-26",
   "carpeta_entregables_limpios": "01_Entregables y Finales/Escenas_3D_Nombres_Claros",
   "nota_seguridad": "Los códigos técnicos (M1..M6, INT_A, INT_B, INT_FINAL) se conservan intactos dentro de escenas/trabajo/ y scripts/ para no romper ningún agente ni script activo.",
   "regla_de_oro": "Siempre corrige en el módulo aislado (01..06). Los ensambles (07..09) se reconstruyen solos por script.",
@@ -136,6 +136,18 @@
       "ruta_tecnica_renders": "renders/trabajo/00_realismo_qa",
       "que_contiene": "Versión estandarizada de Planta Baja RAO (M6) tras aplicar scripts/estandarizar_blend_iuac.py: -24.6% en disco (401.02 -> 302.18 MB), -66.0% VRAM estimada (6496 -> 2211 MB), 0 SUBSURF>=2, 0 WebP, 0 imágenes sin empaquetar.",
       "cuando_editar_aqui": "Referencia optimizada de M6 lista para cola GPU y pruebas rápidas de Planta Baja RAO."
+    },
+    {
+      "numero": "02B",
+      "codigo_interno": "PB_ALA_ESTE_MODIFICADA",
+      "nombre_claro": "02B · Edificio IUAC — Planta Baja Ala Este (Modificada y Optimizada)",
+      "nombre_chat_sugerido": "02B · PB Ala Este Modificada (Aislada)",
+      "tipo": "modulo_aislado",
+      "archivo_limpio": "02B_Edificio_IUAC_Planta_Baja_Ala_Este_Modificada_Optimizada.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_realismo/02B_PB_Ala_Este_Modificada_Optimizada.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_pb_ala_este_modificada_qa",
+      "que_contiene": "Módulo aislado de Planta Baja Ala Este (sin fachada fusionada), modificado según perímetro calibrado Google Satellite z=20 (+1.00 m bloque Este/pasillos, Auditorio Y<=34.75 m con 80 sillas, Baño Norte 6.50x7.30 m, puerta Este INAC -1.08 m, duchas/rodapiés ajustados y Z-fighting Mesh_37 corregido) y profundamente optimizado (868.74 -> 312.66 MB, -64.0%, 1,289 vínculos instanciados, 1,702,702 polis únicos, texturas 748.19 -> 231.27 MB). Validado en Tesla T4 (Blender 4.5.9 LTS + AgX + OPTIX).",
+      "cuando_editar_aqui": "Módulo aislado aprobado y listo para integrarse dentro de 09_MAESTRO_REALISMO.blend tras modificar su fachada Este/NE (origen (+3.44, +0.44, 0.00))."
     },
     {
       "numero": "09R",

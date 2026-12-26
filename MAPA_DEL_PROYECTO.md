@@ -26,6 +26,7 @@
 | **09** | **MAESTRO FINAL — Aeropuerto SVBC + Edificio IUAC Completo** | `INT_FINAL` | `09_MAESTRO_Aeropuerto_SVBC_y_IUAC_Completo.blend` | Archivo maestro portátil final: inserta **`07`** dentro de **`08`**. |
 | **09L** | **MAESTRO FINAL (Versión Liviana para Laptop)** | `INT_FINAL` | `09_MAESTRO_Aeropuerto_SVBC_y_IUAC_Liviano.blend` | Versión ligera enlazada para abrir fluido en laptops con gráfica integrada. |
 | **02E** | **Edificio IUAC — Planta Baja RAO (Estándar Optimizado)** | `M6_ESTANDAR` | `02E_Edificio_IUAC_Planta_Baja_RAO_Estandar.blend` | `M6` optimizado con `estandarizar_blend_iuac.py` (`302.18 MB`, `-24.6%` disco, `-66.0%` VRAM, `0 SUBSURF>=2`). |
+| **02B** | **Edificio IUAC — Planta Baja Ala Este (Modificada y Optimizada)** | `PB_ALA_ESTE_MODIFICADA` | `02B_Edificio_IUAC_Planta_Baja_Ala_Este_Modificada_Optimizada.blend` | Módulo aislado aprobado (`312.66 MB`, `-64.0%`, sin fachada fusionada): `+1.00 m` bloque Este/pasillos, Auditorio `Y≤34.75 m` (`80` sillas), Baño Norte `6.50×7.30 m`, puerta `INAC` `-1.08 m`, QA duchas/rodapiés/Z-fighting y validación T4 `Blender 4.5.9 + AgX`. |
 | **09R** | **MAESTRO REALISMO — Aeropuerto SVBC + IUAC (50 km)** | `REALISMO_MAESTRO` | `09R_MAESTRO_REALISMO_SVBC_y_IUAC.blend` | **Nueva línea base oficial de realismo y QA** (`1,256.87 MB`, Estándar IUAC, Lookdev v1, grama 3D, topografía DEM + entorno 50 km, Hangares +20 aviones, auditoría PB/PA y Zona Deportiva Poly Haven 2K). |
 
 ### Línea base oficial de realismo (`09R`)

@@ -1,5 +1,5 @@
 {
-  "ultima_actualizacion": "2026-12-25",
+  "ultima_actualizacion": "2026-12-26",
   "carpeta_drive_activa": "https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-",
   "carpeta_drive_archivada_2026_12_21": "https://drive.google.com/drive/folders/1D8zPVVr6UeqOEde79PSjfuVcqngWub9c",
   "modulos": {
@@ -93,6 +93,19 @@
       "qa_aprobado": true,
       "notas": "Escena maestra completa (1,482.55 MB) + versión linked (0.10 MB), verificación 10/10 PASS (F01..F10). Sirve como entrada inmutable de solo lectura para 09_MAESTRO_REALISMO.blend."
     },
+    "PB_ALA_ESTE_MODIFICADA": {
+      "nombre": "Planta Baja Ala Este — Módulo Aislado Modificado y Optimizado (02B)",
+      "responsable": "Coordinación / Líder",
+      "rama_git": "main",
+      "estado": "completado",
+      "blend_entregable": "escenas/trabajo/00_realismo/02B_PB_Ala_Este_Modificada_Optimizada.blend",
+      "blend_aislado_raiz": "escenas/escena_ala_este_planta_baja.blend",
+      "size_mb": 312.66,
+      "size_bytes": 312662244,
+      "sha256": "4197952cf1e6f9587778578b96b07a74ae4361adb2ce1ede7e8dc93d82cf62c1",
+      "qa_aprobado": true,
+      "notas": "Módulo aislado (sin fachada fusionada), modificado (+1.00 m bloque Este/pasillos, Auditorio Y<=34.75 m con 80 sillas, Baño Norte 6.50x7.30 m, puerta Este INAC -1.08 m, parches QA duchas 001..003, rodapiés y Mesh_37 Z=0.237) y optimizado profundamente (868.74 -> 312.66 MB, -64.0%, mallas 3,462->2,215 con 1,289 instancias, polis 3,274,070->1,702,702, texturas 748.19->231.27 MB, 243 Auto Smooth corregidos). Validado en Tesla T4 con Blender 4.5.9 LTS + AgX - Medium High Contrast + OPTIX (3 vistas 1920x1350, 48 spp, OIDN) el 26/12/2026. Próximo paso: modificar la geometría de fachada Este/NE en 09_MAESTRO_REALISMO.blend (34v u0..u11) e integrar este módulo aislado en (+3.44, +0.44, 0.00)."
+    },
     "REALISMO_MAESTRO": {
       "nombre": "Estándar IUAC + Lookdev Fotorrealista + Entorno 50 km + Auditoría PB/PA/Deportiva",
       "responsable": "Coordinación / Líder",
@@ -103,7 +116,7 @@
       "drive_folder_id": "1_ZhY4nF0np57OGMQv_wRdapjiMXU2BKY",
       "drive_file_id": "1wY-QpvvkNTPIH160oYfn12lAC5LDHryM",
       "qa_aprobado": true,
-      "notas": "Nueva línea base oficial QA/realismo verificada el 25/12/2026 (1,267.51 MB, MD5 a37e2faec20e36b45f028ad915d64d1f, 14,442 objetos, 8,673 mallas, 2,111 materiales, 1,792 imágenes, 0 sin empaquetar, 0 WebP, 0 SUBSURF>=2, 1920x1080 nativo, fachadas 01_Ext..05_Ext y techo terracota intactos). Incluye Módulos 9 (Date Palm instanciada: 168 EMPTY + 1,120 pts GN, 309.6x menos vértices por plantilla), #0d (11 artefactos blancos ocultos en Av. Aeropuerto) y 10 (10 contenedores ISO 20ft 3D FoodKart, relleno de borde trasero y malla ciclónica triplanar mate). Siguiente paso oficial (prioridad de TODOS los workers): inspección, auditoría a ultra profundidad y reconstrucción desde 0 del interior de Planta Baja Ala Este (RAO) basada en fotos reales de Banco de Fotos (conteo/medición de losas de piso y módulos de cielorraso, usando el plano 2D actual solo como referencia NO absoluta para generar un plano nuevo), ejecutada de forma independiente por cada worker con su propia GPU T4 vía Colab CLI para luego cruzar resultados. La generación de 09_MAESTRO_REALISMO_VIDEO.blend y re-render de Videos 1 y 2 queda para después de consolidar PB Ala Este."
+      "notas": "Nueva línea base oficial QA/realismo verificada el 25/12/2026 (1,267.51 MB, MD5 a37e2faec20e36b45f028ad915d64d1f, 14,442 objetos, 8,673 mallas, 2,111 materiales, 1,792 imágenes, 0 sin empaquetar, 0 WebP, 0 SUBSURF>=2, 1920x1080 nativo, fachadas 01_Ext..05_Ext y techo terracota intactos). Incluye Módulos 9 (Date Palm instanciada: 168 EMPTY + 1,120 pts GN, 309.6x menos vértices por plantilla), #0d (11 artefactos blancos ocultos en Av. Aeropuerto) y 10 (10 contenedores ISO 20ft 3D FoodKart, relleno de borde trasero y malla ciclónica triplanar mate). Siguiente paso oficial (tras aprobar el módulo aislado PB_ALA_ESTE_MODIFICADA / 02B el 26/12/2026): modificar la geometría de la fachada Este/NE en 09_MAESTRO_REALISMO.blend según el perímetro calibrado de 34 vértices (u0..u11) e integrar allí el módulo aislado 02B_PB_Ala_Este_Modificada_Optimizada.blend en (+3.44, +0.44, 0.00). La generación de 09_MAESTRO_REALISMO_VIDEO.blend y re-render de Videos 1 y 2 queda para después de completar esa integración."
     }
   }
 }
