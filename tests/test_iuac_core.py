@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import math
 import re
@@ -242,25 +243,68 @@ def test_all_team_jsons_are_valid() -> None:
         json.loads(jp.read_text(encoding="utf-8"))
 
 
+def _is_optix_str(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.upper() == "OPTIX"
+
+
+def _is_denoiser_target(target: ast.AST) -> bool:
+    if isinstance(target, ast.Attribute):
+        return target.attr.lower() == "denoiser"
+    if isinstance(target, ast.Name):
+        return target.id.lower() == "denoiser"
+    return False
+
+
 def test_no_active_optix_denoiser_assignments_in_repo() -> None:
     pattern = re.compile(r'denoiser\s*=\s*["\']OPTIX["\']', re.IGNORECASE)
+    self_path = Path(__file__).resolve()
     offenders: list[str] = []
     for p in _git_tracked_files():
-        if p.suffix.lower() not in (".py", ".ipynb"):
+        suf = p.suffix.lower()
+        if suf not in (".py", ".ipynb"):
             continue
+        rel = p.relative_to(REPO_ROOT).as_posix()
         txt = p.read_text(encoding="utf-8", errors="replace")
-        for lineno, line in enumerate(txt.splitlines(), 1):
-            stripped = line.lstrip()
-            if stripped.startswith("#"):
+        if suf == ".py":
+            if p.resolve() == self_path:
                 continue
-            if pattern.search(line):
-                offenders.append(f"{p.relative_to(REPO_ROOT)}:{lineno}: {line.strip()}")
-    assert not offenders, f"Se encontraron asignaciones activas denoiser='OPTIX': {offenders}"
+            tree = ast.parse(txt, filename=rel)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign) and _is_optix_str(node.value):
+                    if any(_is_denoiser_target(t) for t in node.targets):
+                        offenders.append(f"{rel}:{node.lineno}: assign denoiser='OPTIX'")
+                elif isinstance(node, ast.AnnAssign) and _is_optix_str(node.value):
+                    if _is_denoiser_target(node.target):
+                        offenders.append(f"{rel}:{node.lineno}: ann-assign denoiser='OPTIX'")
+                elif isinstance(node, ast.Call):
+                    for kw in node.keywords:
+                        if kw.arg and kw.arg.lower() == "denoiser" and _is_optix_str(kw.value):
+                            offenders.append(f"{rel}:{node.lineno}: call denoiser='OPTIX'")
+                    if (
+                        isinstance(node.func, ast.Name)
+                        and node.func.id == "setattr"
+                        and len(node.args) >= 3
+                        and isinstance(node.args[1], ast.Constant)
+                        and str(node.args[1].value).lower() == "denoiser"
+                        and _is_optix_str(node.args[2])
+                    ):
+                        offenders.append(f"{rel}:{node.lineno}: setattr denoiser='OPTIX'")
+        else:
+            nb = json.loads(txt)
+            for c_idx, cell in enumerate(nb.get("cells", [])):
+                if cell.get("cell_type") != "code":
+                    continue
+                for l_idx, line in enumerate("".join(cell.get("source", [])).splitlines(), 1):
+                    if line.lstrip().startswith("#"):
+                        continue
+                    if pattern.search(line):
+                        offenders.append(f"{rel}:cell{c_idx}:{l_idx}: {line.strip()}")
+    assert not offenders, f"Se encontraron asignaciones activas de OPTIX denoiser: {offenders}"
 
 
 def test_no_personal_email_or_user_paths_in_active_files() -> None:
-    email_pat = re.compile(r"javierefermint@gmail\.com", re.IGNORECASE)
-    user_pat = re.compile(r"C:\\\\Users\\\\javie|C:\\Users\\javie|C:/Users/javie", re.IGNORECASE)
+    email_pat = re.compile("javiere" + "fermint@" + r"gmail\.com", re.IGNORECASE)
+    user_pat = re.compile(r"C:(?:\\\\|\\|/)Users(?:\\\\|\\|/)jav" + "ie", re.IGNORECASE)
     active_roots = (
         "scripts/iuac_core/",
         "scripts/build_master_pipeline.py",
