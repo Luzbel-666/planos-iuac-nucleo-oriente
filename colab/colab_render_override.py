@@ -128,6 +128,16 @@ def apply_render_overrides() -> None:
     scene.cycles.samples = max(1, samples)
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = max(0.0001, noise_threshold)
+    min_samples = parse_env_int("MIN_SAMPLES", 16)
+    if hasattr(scene.cycles, "adaptive_min_samples"):
+        scene.cycles.adaptive_min_samples = min(max(1, min_samples), scene.cycles.samples)
+    scene.cycles.use_animated_seed = True
+    pixel_filter = os.environ.get("PIXEL_FILTER", "BLACKMAN_HARRIS").strip() or "BLACKMAN_HARRIS"
+    filter_width = parse_env_float("FILTER_WIDTH", 1.05)
+    if hasattr(scene.cycles, "pixel_filter_type"):
+        scene.cycles.pixel_filter_type = pixel_filter
+    if hasattr(scene.cycles, "filter_width"):
+        scene.cycles.filter_width = max(0.5, min(3.0, filter_width))
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 4
     scene.cycles.glossy_bounces = 4
@@ -135,7 +145,7 @@ def apply_render_overrides() -> None:
     scene.cycles.transparent_max_bounces = 12
     if hasattr(scene.cycles, "volume_bounces"):
         scene.cycles.volume_bounces = 0
-    scene.cycles.use_light_tree = True
+    scene.cycles.use_light_tree = (os.environ.get("LIGHT_TREE", "1").strip() != "0")
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
@@ -167,6 +177,7 @@ def apply_render_overrides() -> None:
         f"[colab_override] Modo={mode} | Res={scene.render.resolution_percentage}% "
         f"({scene.render.resolution_x}x{scene.render.resolution_y}) | "
         f"Samples={scene.cycles.samples} | NoiseThreshold={scene.cycles.adaptive_threshold} | "
+        f"Filter={getattr(scene.cycles, 'filter_width', 'N/A')} | LightTree={scene.cycles.use_light_tree} | "
         f"PersistentData={scene.render.use_persistent_data} | "
         f"Overwrite={scene.render.use_overwrite} | Placeholder={scene.render.use_placeholder} | "
         f"Salida={scene.render.filepath}"

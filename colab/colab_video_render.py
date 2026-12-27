@@ -2,11 +2,12 @@
 colab/colab_video_render.py
 
 Renderizador reanudable de producción de video para Google Colab (GPU T4 / L4 / A100)
-en Blender 3.6.23 LTS.
+en Blender 4.5.9 LTS (AgX) o Blender 3.6.23 LTS.
 
 Características:
   - Por defecto usa Cycles OptiX GPU (fallback automático a CUDA y CPU).
-  - Denoiser OPTIX (RGB_ALBEDO) con fallback seguro a OPENIMAGEDENOISE.
+  - Denoiser OPENIMAGEDENOISE (RGB_ALBEDO_NORMAL, prefilter ACCURATE; nunca OPTIX denoiser en T4).
+  - Culling unificado vía scripts/iuac_core/sectores.py (con fallback actualizado a PB_Ala_Este_02B_Integrada y PB_02B_Techos_LED).
   - 1280x720 @ 100%, `use_persistent_data=True`, `use_auto_tile=True`,
     `tile_size=512`, `use_simplify=True`, `texture_limit_render='1024'`.
   - Soporte opcional `--engine EEVEE` (`GTAO`, `SSR`, `Soft Shadows`, `32` samples).
@@ -116,7 +117,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--end", type=int, default=0, help="Override frame final (0 = preset).")
     p.add_argument("--samples", type=int, default=0, help="Override muestras (0 = preset).")
     p.add_argument("--noise-threshold", type=float, default=0.0, help="Override noise threshold (0 = preset).")
-    p.add_argument("--step", type=int, default=1, help="Paso de frames (default: 1).")
+    p.add_argument("--step", type=int, default=1, help="Paso de frames (default: 1; use 2 en --rife-mode).")
+    p.add_argument("--res-x", type=int, default=1920, help="Resolución horizontal (default: 1920).")
+    p.add_argument("--res-y", type=int, default=1080, help="Resolución vertical (default: 1080).")
+    p.add_argument("--filter-width", type=float, default=1.12, help="Blackman-Harris pixel filter width (default: 1.12).")
+    p.add_argument("--tile-size", type=int, default=1024, help="Cycles auto-tile size (default: 1024, ganador benchmark T4).")
+    p.add_argument("--shutter", type=float, default=0.0, help="Motion blur shutter (0=auto: 0.25 en RIFE/step>=2, 0.50 en step=1).")
+    p.add_argument("--rife-mode", action="store_true", help="Fuerza step>=2, shutter=0.25 y apaga grano compositor pre-RIFE.")
+    p.add_argument("--grain-mode", choices=["auto", "off", "on"], default="auto", help="Control del nodo IUAC_LD2_GrainMix.")
     p.add_argument("--simplify-subdiv", type=int, default=0, help="Límite SUBSURF en render para estabilidad T4 (default: 0).")
     p.add_argument(
         "--texture-limit",
@@ -180,23 +188,40 @@ PROTECTED_COLS = frozenset({
     "V1_Institucional",
     "V2_Walkthrough_Drone",
     "00_Slot_Edificio_IUAC_M1_M2",
+    "00_Camaras_y_Referencia",
+    "SEC_01_Edificio_IUAC_Fachada_y_Estructura",
+    "SEC_08_Iluminacion_Global_y_Camaras",
 })
 
 _ZONE_EXACT_EXCLUDES: dict[str, frozenset[str]] = {
     "EXTERIOR_SVBC_M3": frozenset({
+        "PB_Ala_Este_02B_Integrada",
+        "PB_02B_Techos_LED",
         "M6_PB_RAO_Corregido",
         "M1_PB_Ala_Este_Integrada",
         "M1_PA_Planta_Alta_Integrada",
         "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica",
         "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado",
+        "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras",
+        "07b_Int_Recorrido_Aeropuerto",
+        "M3_Comedor_Integrado",
         "Comedor_Mobiliario_Mesas_Sillas",
         "Comedor_Cocina_Equipamiento",
         "Comedor_Sanitarios_Equipamiento",
+        "Realismo_Volumetria_Hero",
+        "SEC_02_Interiores_IUAC",
+        "SEC_04B_Comedor_Interior",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
     }),
     "INTERIOR_PB": frozenset({
         "M1_PA_Planta_Alta_Integrada",
         "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica",
         "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado",
         "M2_TWR_Interior_Realista",
         "M2_TWR_Iluminacion_y_Camaras",
         "M3_Comedor_Integrado",
@@ -204,12 +229,26 @@ _ZONE_EXACT_EXCLUDES: dict[str, frozenset[str]] = {
         "Comedor_Mobiliario_Mesas_Sillas",
         "Comedor_Cocina_Equipamiento",
         "Comedor_Sanitarios_Equipamiento",
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero",
+        "SEC_02B_PA_Planta_Alta",
+        "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02D_Piso3_Torre_TWR",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
     }),
     "INTERIOR_PA": frozenset({
+        "PB_Ala_Este_02B_Integrada",
+        "PB_02B_Techos_LED",
         "M6_PB_RAO_Corregido",
         "M1_PB_Ala_Este_Integrada",
         "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica",
         "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado",
         "M2_TWR_Interior_Realista",
         "M2_TWR_Iluminacion_y_Camaras",
         "M3_Comedor_Integrado",
@@ -217,57 +256,149 @@ _ZONE_EXACT_EXCLUDES: dict[str, frozenset[str]] = {
         "Comedor_Mobiliario_Mesas_Sillas",
         "Comedor_Cocina_Equipamiento",
         "Comedor_Sanitarios_Equipamiento",
+        "Realismo_Cloud_Gobo",
+        "SEC_02A_PB_Ala_Este",
+        "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02D_Piso3_Torre_TWR",
+        "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
     }),
     "INTERIOR_APP": frozenset({
+        "PB_Ala_Este_02B_Integrada",
+        "PB_02B_Techos_LED",
         "M6_PB_RAO_Corregido",
         "M1_PB_Ala_Este_Integrada",
         "M1_PA_Planta_Alta_Integrada",
         "M2_TWR_Interior_Realista",
         "M2_TWR_Iluminacion_y_Camaras",
+        "07b_Int_Recorrido_Aeropuerto",
         "M3_Comedor_Integrado",
         "04_Cancha_FIBA_y_Cubierta",
         "Comedor_Mobiliario_Mesas_Sillas",
         "Comedor_Cocina_Equipamiento",
         "Comedor_Sanitarios_Equipamiento",
+        "Realismo_Cloud_Gobo",
+        "SEC_02A_PB_Ala_Este",
+        "SEC_02B_PA_Planta_Alta",
+        "SEC_02D_Piso3_Torre_TWR",
+        "SEC_02E_Recorrido_Comun",
+        "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
     }),
     "INTERIOR_TWR": frozenset({
+        "PB_Ala_Este_02B_Integrada",
+        "PB_02B_Techos_LED",
         "M6_PB_RAO_Corregido",
         "M1_PB_Ala_Este_Integrada",
         "M1_PA_Planta_Alta_Integrada",
         "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica",
         "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado",
+        "07b_Int_Recorrido_Aeropuerto",
         "Comedor_Mobiliario_Mesas_Sillas",
         "Comedor_Cocina_Equipamiento",
         "Comedor_Sanitarios_Equipamiento",
+        "M3_Comedor_Integrado",
+        "SEC_02A_PB_Ala_Este",
+        "SEC_02B_PA_Planta_Alta",
+        "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02E_Recorrido_Comun",
+        "SEC_04B_Comedor_Interior",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
     }),
     "COMEDOR_INTERIOR": frozenset({
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+        "07_Respaldo_Interior_Temporal",
+        "M1_Empalmes_y_Huecos",
+        "Realismo_Luz_Marquesina_BAER",
+        "Realismo_Light_Portals",
+        "PB_Ala_Este_02B_Integrada",
+        "PB_02B_Techos_LED",
         "M6_PB_RAO_Corregido",
         "M1_PB_Ala_Este_Integrada",
         "M1_PA_Planta_Alta_Integrada",
         "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica",
         "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado",
         "M2_TWR_Interior_Realista",
         "M2_TWR_Iluminacion_y_Camaras",
+        "07b_Int_Recorrido_Aeropuerto",
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero",
+        "SEC_02_Interiores_IUAC",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
     }),
 }
 
 _PRESET_MEMORY_PRUNE: dict[str, frozenset[str]] = {
     "VIDEO2_PARTE_1": frozenset({
         "M3_Comedor_Integrado",
+        "SEC_04B_Comedor_Interior",
         "04_Cancha_FIBA_y_Cubierta",
         "Comedor_Mobiliario_Mesas_Sillas",
         "Comedor_Cocina_Equipamiento",
         "Comedor_Sanitarios_Equipamiento",
         "M2_TWR_Interior_Realista",
         "M2_TWR_Iluminacion_y_Camaras",
+        "SEC_02D_Piso3_Torre_TWR",
     }),
     "VIDEO2_PARTE_2": frozenset({
+        "PB_Ala_Este_02B_Integrada",
+        "PB_02B_Techos_LED",
+        "SEC_02A_PB_Ala_Este",
         "M6_PB_RAO_Corregido",
         "M1_PA_Planta_Alta_Integrada",
+        "SEC_02B_PA_Planta_Alta",
         "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica",
         "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado",
+        "SEC_02C_Piso2_Simulador_APP",
     }),
 }
+
+
+def _load_sectores_module():
+    """Carga scripts/iuac_core/sectores.py via importlib si esta disponible junto al repo."""
+    import importlib.util
+
+    cached = sys.modules.get("iuac_core_sectores_video")
+    if cached is not None:
+        return cached
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[1] / "scripts" / "iuac_core" / "sectores.py",
+        here.parent / "sectores.py",
+        Path("/content/scripts/iuac_core/sectores.py"),
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                spec = importlib.util.spec_from_file_location("iuac_core_sectores_video", str(cand))
+                if spec and spec.loader:
+                    mod = importlib.util.module_from_spec(spec)
+                    sys.modules["iuac_core_sectores_video"] = mod
+                    spec.loader.exec_module(mod)
+                    return mod
+            except Exception as exc:
+                print(f"[video_render] WARN no se pudo cargar sectores.py ({cand}): {exc}")
+    return None
 
 
 def _sun_protected_cols() -> set[str]:
@@ -275,6 +406,10 @@ def _sun_protected_cols() -> set[str]:
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
     if sun is not None:
         for col in sun.users_collection:
+            protected.add(col.name)
+    iuac_root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
+    if iuac_root is not None:
+        for col in iuac_root.users_collection:
             protected.add(col.name)
     return protected
 
@@ -339,6 +474,21 @@ def _apply_layer_excludes(
     orig_hide: dict[str, bool],
     parent_excluded: bool = False,
 ) -> int:
+    sectores_mod = _load_sectores_module()
+    if sectores_mod is not None and not parent_excluded:
+        try:
+            res = sectores_mod.aplicar_perfil_sector(
+                bpy.context.scene,
+                zone,
+                view_layer=bpy.context.view_layer,
+                orig_exclude=orig_exclude,
+                protected_cols=protected,
+                sync_compositor=True,
+            )
+            return int(res.get("colecciones_modificadas", 0))
+        except Exception as exc:
+            print(f"[video_render] WARN sectores.py fallo ({exc}); usando fallback interno")
+
     col = layer_col.collection
     exclude_here = parent_excluded or _should_exclude_col(col.name, zone, protected)
     if col.name in protected:
@@ -481,6 +631,51 @@ def configure_cycles_gpu(scene: bpy.types.Scene, preferred_backend: str = "AUTO"
     return "CPU", []
 
 
+def apply_zone_cycles_profile(
+    scene: bpy.types.Scene,
+    zone: str,
+    base_tex_limit: str,
+    grain_mode: str,
+    is_rife: bool,
+) -> None:
+    is_ext = (zone == "EXTERIOR_SVBC_M3")
+    if is_ext:
+        scene.cycles.max_bounces = 6
+        scene.cycles.diffuse_bounces = 3
+        scene.cycles.glossy_bounces = 3
+        scene.cycles.transmission_bounces = 4
+        scene.cycles.transparent_max_bounces = 12
+        if hasattr(scene.cycles, "volume_bounces"):
+            scene.cycles.volume_bounces = 0
+        if hasattr(scene.cycles, "use_light_tree"):
+            scene.cycles.use_light_tree = False
+        scene.cycles.tile_size = 1024
+        scene.cycles.texture_limit_render = base_tex_limit
+    else:
+        scene.cycles.max_bounces = 8
+        scene.cycles.diffuse_bounces = 5
+        scene.cycles.glossy_bounces = 4
+        scene.cycles.transmission_bounces = 6
+        scene.cycles.transparent_max_bounces = 12
+        if hasattr(scene.cycles, "volume_bounces"):
+            scene.cycles.volume_bounces = 0
+        if hasattr(scene.cycles, "use_light_tree"):
+            # Benchmark Tesla T4 2026-12-26: lt=False + tile=1024 gano en pb_02b (-9.7%)
+            scene.cycles.use_light_tree = (zone not in ("INTERIOR_PB",))
+        scene.cycles.tile_size = 1024
+        # En Colab T4 (12.7 GB RAM), PB_02B debe usar 1024 para evitar OOM
+        scene.cycles.texture_limit_render = "1024" if zone == "INTERIOR_PB" else base_tex_limit
+
+    if scene.use_nodes and scene.node_tree:
+        gm = scene.node_tree.nodes.get("IUAC_LD2_GrainMix")
+        if gm is not None:
+            want_grain = (grain_mode == "on") or (grain_mode == "auto" and not is_rife)
+            gm.mute = not want_grain
+            if want_grain:
+                gm.blend_type = "OVERLAY" if is_ext else "LINEAR_LIGHT"
+                gm.inputs[0].default_value = 0.012 if is_ext else 0.015
+
+
 def configure_render(
     scene: bpy.types.Scene,
     engine: str,
@@ -494,9 +689,14 @@ def configure_render(
     view_transform: str = "AgX",
     look: str = "AgX - Medium High Contrast",
     use_motion_blur: bool = True,
+    res_x: int = 1920,
+    res_y: int = 1080,
+    filter_width: float = 1.12,
+    tile_size: int = 512,
+    shutter: float = 0.5,
 ) -> tuple[str, str]:
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
+    scene.render.resolution_x = int(res_x)
+    scene.render.resolution_y = int(res_y)
     scene.render.resolution_percentage = 100
     scene.render.fps = 24
     scene.render.fps_base = 1.0
@@ -512,7 +712,7 @@ def configure_render(
         scene.view_settings.view_transform = "Filmic"
         scene.view_settings.look = "None"
     scene.render.use_motion_blur = bool(use_motion_blur)
-    scene.render.motion_blur_shutter = 0.5
+    scene.render.motion_blur_shutter = float(shutter)
     scene.render.use_overwrite = overwrite
     scene.render.use_placeholder = not overwrite
     scene.render.use_persistent_data = True
@@ -535,6 +735,13 @@ def configure_render(
     scene.cycles.samples = max(1, samples)
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = max(0.001, noise_threshold)
+    if hasattr(scene.cycles, "adaptive_min_samples"):
+        scene.cycles.adaptive_min_samples = min(16, max(1, samples))
+    scene.cycles.use_animated_seed = True
+    if hasattr(scene.cycles, "pixel_filter_type"):
+        scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
+    if hasattr(scene.cycles, "filter_width"):
+        scene.cycles.filter_width = float(filter_width)
     scene.cycles.max_bounces = int(cfg["max_bounces"])
     scene.cycles.diffuse_bounces = int(cfg["diffuse_bounces"])
     scene.cycles.glossy_bounces = int(cfg["glossy_bounces"])
@@ -543,7 +750,7 @@ def configure_render(
     if hasattr(scene.cycles, "volume_bounces"):
         scene.cycles.volume_bounces = 0
     scene.cycles.use_auto_tile = True
-    scene.cycles.tile_size = 512
+    scene.cycles.tile_size = int(tile_size)
     scene.cycles.texture_limit_render = texture_limit
     scene.cycles.use_light_tree = True
     scene.cycles.debug_use_spatial_splits = False
@@ -566,10 +773,11 @@ def configure_render(
     print(
         f"[video_render] Blender {bpy.app.version_string} | {scene.view_settings.view_transform}/{scene.view_settings.look} | "
         f"CYCLES {backend} GPUs={gpus} | Denoiser={denoiser_used} (RGB_ALBEDO_NORMAL) | "
+        f"Res={res_x}x{res_y} | Filter={filter_width} | Tile={tile_size} | "
         f"Samples={scene.cycles.samples} | Noise={scene.cycles.adaptive_threshold} | "
         f"Bounces={scene.cycles.max_bounces}/{scene.cycles.diffuse_bounces}/{scene.cycles.glossy_bounces}/{scene.cycles.transmission_bounces}/{scene.cycles.transparent_max_bounces} | "
         f"TexLimit={scene.cycles.texture_limit_render} | LightTree={scene.cycles.use_light_tree} | "
-        f"MotionBlur={scene.render.use_motion_blur}(shutter=0.5) | RAM RSS={rss} MB | Peak={peak} MB"
+        f"MotionBlur={scene.render.use_motion_blur}(shutter={shutter}) | RAM RSS={rss} MB | Peak={peak} MB"
     )
     return backend, denoiser_used
 
@@ -624,10 +832,15 @@ def main() -> int:
     orig_exclude, orig_hide = _snapshot_collection_visibility(bpy.context.view_layer.layer_collection)
     samples = args.samples if args.samples > 0 else int(cfg["samples"])
     noise_th = args.noise_threshold if args.noise_threshold > 0 else float(cfg["noise_threshold"])
+    if args.rife_mode:
+        args.step = max(2, int(args.step))
+    eff_shutter = args.shutter if args.shutter > 0 else (0.25 if (args.rife_mode or args.step >= 2) else 0.50)
+    is_rife_clean = bool(args.rife_mode or args.step >= 2)
     backend, denoiser = configure_render(
         scene, args.engine, cfg, samples, noise_th, args.overwrite,
         args.simplify_subdiv, args.texture_limit, args.backend,
         args.view_transform, args.look, (not args.no_motion_blur),
+        args.res_x, args.res_y, args.filter_width, args.tile_size, eff_shutter,
     )
 
     if args.start == 0 and args.end == 0:
@@ -698,10 +911,16 @@ def main() -> int:
             changed = _apply_layer_excludes(
                 bpy.context.view_layer.layer_collection, zone, protected_cols, orig_exclude, orig_hide
             )
+            if args.engine == "CYCLES":
+                apply_zone_cycles_profile(scene, zone, args.texture_limit, args.grain_mode, is_rife_clean)
             current_zone = zone
             _trim_ram()
             rss, peak = _mem_mb()
-            print(f"[video_render] Zona -> {zone} (frame {frame}, cols_actualizadas={changed}) | RAM RSS={rss} MB | Peak={peak} MB")
+            print(
+                f"[video_render] Zona -> {zone} (frame {frame}, cols_actualizadas={changed}, "
+                f"light_tree={getattr(scene.cycles, 'use_light_tree', None)}, tex={getattr(scene.cycles, 'texture_limit_render', None)}) "
+                f"| RAM RSS={rss} MB | Peak={peak} MB"
+            )
 
         # Si el siguiente frame pendiente cambia de zona, liberar BVH/texturas persistentes al cerrar este frame
         next_zone = zone
@@ -710,38 +929,32 @@ def main() -> int:
             if args.overwrite or not (nf_out.is_file() and nf_out.stat().st_size > 0):
                 next_zone = classify_zone(nf, _find_marker_cam_name(scene, nf))
                 break
-        scene.render.use_persistent_data = (next_zone == zone)
+        scene.render.use_persistent_data = (next_zone == zone) and not (zone == "INTERIOR_PB" and args.res_x >= 2000)
         scene.render.filepath = str(out_file)
 
         tf = time.time()
         try:
             bpy.ops.render.render(write_still=True)
         except Exception as exc:
-            if args.engine == "CYCLES" and denoiser == "OPTIX":
-                print(f"[video_render] Fallo con OPTIX denoiser ({exc}); reintentando con OPENIMAGEDENOISE...")
-                scene.cycles.denoiser = "OPENIMAGEDENOISE"
-                denoiser = "OPENIMAGEDENOISE"
-                bpy.ops.render.render(write_still=True)
-            else:
-                write_progress(
-                    progress_path,
-                    {
-                        "preset": args.preset,
-                        "status": "error",
-                        "error": f"{type(exc).__name__}: {exc}",
-                        "completed": completed,
-                        "skipped": skipped,
-                        "total": total,
-                        "percent": round(100.0 * (completed + skipped) / max(1, total), 2),
-                        "elapsed_s": round(time.time() - t0, 1),
-                        "last_frame": frame,
-                        "engine": args.engine,
-                        "backend": backend,
-                        "denoiser": denoiser,
-                        "output_dir": str(output_dir),
-                    },
-                )
-                raise
+            write_progress(
+                progress_path,
+                {
+                    "preset": args.preset,
+                    "status": "error",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "completed": completed,
+                    "skipped": skipped,
+                    "total": total,
+                    "percent": round(100.0 * (completed + skipped) / max(1, total), 2),
+                    "elapsed_s": round(time.time() - t0, 1),
+                    "last_frame": frame,
+                    "engine": args.engine,
+                    "backend": backend,
+                    "denoiser": denoiser,
+                    "output_dir": str(output_dir),
+                },
+            )
+            raise
 
         dt = time.time() - tf
         if not brightness_verified and out_file.is_file() and out_file.stat().st_size > 0:
@@ -759,7 +972,7 @@ def main() -> int:
                 dt = time.time() - tf_retry
                 mean_v, max_v = _check_png_brightness(out_file)
                 print(f"[video_render] Brillo F{frame:04d} (reintento {backend}/{denoiser}): mean={mean_v:.4f} max={max_v:.4f}")
-                scene.render.use_persistent_data = (next_zone == zone)
+                scene.render.use_persistent_data = (next_zone == zone) and not (zone == "INTERIOR_PB" and args.res_x >= 2000)
             if max_v < 0.02:
                 raise RuntimeError(
                     f"Frame {frame} salió negro (mean={mean_v:.4f}, max={max_v:.4f}) incluso en {backend}/{denoiser}. "

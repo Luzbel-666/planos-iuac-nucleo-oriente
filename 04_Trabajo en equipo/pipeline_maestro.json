@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "nombre": "Pipeline Maestro Reproducible — Planos IUAC / SVBC (09R Unificado)",
+  "ultima_actualizacion": "2026-12-26",
+  "commit_base": "f5f1b32",
+  "regla_dos_versiones": {
+    "edicion_guardado": "3.6.23",
+    "render_qa_video": "4.5.9",
+    "view_transform": "AgX",
+    "look": "AgX - Medium High Contrast",
+    "denoiser": "OPENIMAGEDENOISE"
+  },
+  "maestro_inmutable_default": "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
+  "etapas": [
+    {
+      "id": "09_MAESTRO_VIALIDAD_BASE",
+      "orden": 1,
+      "descripcion": "Copia y verifica la escena base certificada con Vialidad B1+B2+B3+Empate (8/8 PASS).",
+      "tipo": "copy_input",
+      "script": null,
+      "owner": "VIAL_W1/W2/W3",
+      "input_default": "04_Trabajo en equipo/Auditoria_Vialidad_Centralizada/Consenso/09_MAESTRO_VIALIDAD_INTEGRADA_ESTANDAR.blend",
+      "output_default": "01_vialidad_base.blend",
+      "expected_md5": "6882a0459195c20fd4a5ff34cd12d65a"
+    },
+    {
+      "id": "integrar_pb_02b_y_fachada_34v",
+      "orden": 2,
+      "descripcion": "Reconstruye fachada Este/NE 34v (u0..u11) e integra PB 02B solo interior en (+3.44, +0.44, 0.00).",
+      "tipo": "blender_env_workspace",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/integrar_pb_02b_y_fachada_34v_en_09_maestro.py",
+      "owner": "Coord/PB",
+      "output_default": "02_pb_02b_y_fachada_34v.blend",
+      "notas": "Usa un IUAC_PROJECT_ROOT temporal con copia de trabajo de 09_MAESTRO_REALISMO.blend y 02B_PB_Ala_Este_Modificada_Optimizada.blend para no pisar la entrada."
+    },
+    {
+      "id": "organizar_sectores_y_viewlayers",
+      "orden": 3,
+      "descripcion": "Organiza los 9 macro-sectores, View Layers y perfiles de culling (propiedad exclusiva Worker C).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/organizar_sectores_y_viewlayers_maestro.py",
+      "owner": "Worker C",
+      "optional_if_missing": true,
+      "args_template": [
+        "--output",
+        "{output}",
+        "--report-json",
+        "{trace_dir}/03_sectores_report.json"
+      ],
+      "output_default": "03_sectores_viewlayers.blend"
+    },
+    {
+      "id": "optimizar_geometria_y_purga",
+      "orden": 4,
+      "descripcion": "Optimización 3D, reducción de polígonos fuera de presupuesto y purga profunda (propiedad exclusiva Worker S).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/optimizar_geometria_y_purga_maestra.py",
+      "owner": "Worker S",
+      "optional_if_missing": true,
+      "args_template": [
+        "--output",
+        "{output}",
+        "--report-json",
+        "{trace_dir}/04_optimizacion_report.json"
+      ],
+      "output_default": "04_geometria_optimizada.blend"
+    },
+    {
+      "id": "estandarizar_blend_iuac",
+      "orden": 5,
+      "descripcion": "Filtro Estándar IUAC (dedup SHA-256, colorspace sRGB/Non-Color, SUBSURF<=1, zstd compress=True, defaults seguros).",
+      "tipo": "python_cli",
+      "script": "scripts/estandarizar_blend_iuac.py",
+      "owner": "Core/Worker S",
+      "args_template": [
+        "--input",
+        "{input}",
+        "--output",
+        "{output}",
+        "--stats-json",
+        "{trace_dir}/05_estandarizacion_stats.json"
+      ],
+      "output_default": "05_maestro_estandar.blend"
+    },
+    {
+      "id": "validar_gate_vialidad_svbc",
+      "orden": 6,
+      "descripcion": "Validación automática de solo lectura de los 8 gates viales SVBC/IUAC (exit 0 obligatorio = 8/8 PASS).",
+      "tipo": "blender_validate",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/validar_gate_vialidad_svbc.py",
+      "owner": "VIAL_W3",
+      "args_template": [
+        "--out-json",
+        "{trace_dir}/06_validador_vialidad.json",
+        "--out-md",
+        "{trace_dir}/06_validador_vialidad.md"
+      ],
+      "output_default": null
+    }
+  ]
+}

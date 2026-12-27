@@ -1,0 +1,26 @@
+[project]
+name = "planos-iuac-nucleo-oriente"
+version = "0.1.0"
+description = "Reconstrucción arquitectónica, urbana y aeroportuaria 3D (IUAC Núcleo Oriente / SVBC)."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "scripts"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = [
+    ".git",
+    "__pycache__",
+    "Banco de Fotos",
+    "escenas",
+    "assets",
+    "renders",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

@@ -20,7 +20,7 @@ Arquitectura:
 Uso:
   $HOME/.local/bin/blender -b --python-exit-code 1 \
       --python scripts/video/preparar_escena_video.py -- \
-      --input escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_completa.blend \
+      --input escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend \
       --output escenas/trabajo/00_video_produccion/09_MAESTRO_VIDEO_T4.blend \
       --stats-json escenas/trabajo/00_video_produccion/09_maestro_video_stats.json
 """
@@ -547,18 +547,49 @@ def run_blender(args: argparse.Namespace) -> int:
             purged_passes.append(str(exc))
             break
 
-    # Configurar escena para producción de video T4 (1280x720 @ 24 fps, Filmic, Cycles+EEVEE calibrados)
+    # Configurar escena para producción de video T4 (1920x1080 @ 24 fps, AgX en 4.x, OIDN, Cycles+EEVEE calibrados)
     scene = bpy.context.scene
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
+    scene.render.resolution_x = int(args.res_x)
+    scene.render.resolution_y = int(args.res_y)
     scene.render.resolution_percentage = 100
     scene.render.fps = 24
     scene.render.fps_base = 1.0
     scene.render.image_settings.file_format = "PNG"
-    scene.view_settings.view_transform = "Filmic"
+    if bpy.app.version >= (4, 0, 0):
+        try:
+            scene.view_settings.view_transform = "AgX"
+            try:
+                scene.view_settings.look = "AgX - Medium High Contrast"
+            except Exception:
+                scene.view_settings.look = "None"
+        except Exception:
+            scene.view_settings.view_transform = "Filmic"
+            scene.view_settings.look = "None"
+    else:
+        scene.view_settings.view_transform = "Filmic"
+        try:
+            scene.view_settings.look = "Medium High Contrast"
+        except Exception:
+            scene.view_settings.look = "None"
+    scene.view_settings.gamma = 1.0
     scene.render.use_persistent_data = True
     scene.cycles.use_auto_tile = True
     scene.cycles.tile_size = 512
+    scene.cycles.use_denoising = True
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        if hasattr(scene.cycles, "denoising_prefilter"):
+            scene.cycles.denoising_prefilter = "ACCURATE"
+    except Exception:
+        pass
+    if hasattr(scene.cycles, "pixel_filter_type"):
+        scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
+    if hasattr(scene.cycles, "filter_width"):
+        scene.cycles.filter_width = float(args.filter_width)
+    scene.cycles.use_animated_seed = True
+    if hasattr(scene.cycles, "adaptive_min_samples"):
+        scene.cycles.adaptive_min_samples = 16
     # EEVEE calibrado
     scene.eevee.use_gtao = True
     scene.eevee.use_ssr = True
@@ -648,6 +679,12 @@ def run_blender(args: argparse.Namespace) -> int:
             "resolution_percentage": scene.render.resolution_percentage,
             "fps": scene.render.fps,
             "view_transform": scene.view_settings.view_transform,
+            "look": scene.view_settings.look,
+            "color_management_target": "AgX / AgX - Medium High Contrast",
+            "denoiser": getattr(scene.cycles, "denoiser", "OPENIMAGEDENOISE"),
+            "denoising_input_passes": getattr(scene.cycles, "denoising_input_passes", "RGB_ALBEDO_NORMAL"),
+            "filter_width": round(float(getattr(scene.cycles, "filter_width", 1.5)), 3),
+            "use_animated_seed": bool(getattr(scene.cycles, "use_animated_seed", False)),
             "use_persistent_data": scene.render.use_persistent_data,
             "cycles_use_auto_tile": scene.cycles.use_auto_tile,
             "cycles_tile_size": scene.cycles.tile_size,
@@ -676,7 +713,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Optimiza escena maestra para video en Colab T4.")
     p.add_argument(
         "--input",
-        default="escenas/trabajo/00_integracion_final/escena_maestra_svbc_iuac_completa.blend",
+        default="escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
     )
     p.add_argument(
         "--output",
@@ -688,6 +725,9 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--jpeg-quality", type=int, default=85)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--res-x", type=int, default=1920)
+    p.add_argument("--res-y", type=int, default=1080)
+    p.add_argument("--filter-width", type=float, default=1.12)
     return p.parse_args(argv)
 
 

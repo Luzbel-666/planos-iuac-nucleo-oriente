@@ -1,369 +1,158 @@
 # Planos IUAC — Núcleo Oriente (Anzoátegui / SVBC)
 
-Documentación técnica, láminas arquitectónicas vectoriales 2D, levantamiento fotográfico y audiovisual de campo, reconstrucción 3D en **Blender 3.6 LTS**, pipeline de renderizado **Cycles GPU en Google Colab** y compilación de video con **FFmpeg** para el **Instituto Universitario de Aeronáutica Civil (IUAC) — Núcleo Oriente** (Aeropuerto Internacional G/D José Antonio Anzoátegui, Barcelona, SVBC).
+Documentación técnica, láminas arquitectónicas vectoriales 2D, levantamiento fotográfico y audiovisual de campo, reconstrucción 3D fotorrealista en **Blender 3.6.23 LTS** (edición/guardado), renderizado **Blender 4.5.9 LTS + AgX + Cycles GPU (`OPTIX`/`CUDA` + `OPENIMAGEDENOISE`)** en Google Colab y compilación de video con **FFmpeg** para el **Instituto Universitario de Aeronáutica Civil (IUAC) — Núcleo Oriente** (Aeropuerto Internacional G/D José Antonio Anzoátegui, Barcelona, SVBC).
 
-- **Tamaño total actual del proyecto:** `157` carpetas | `1,924` archivos | `~7.29 GB`
-- **Entorno principal:** Windows 10/11 x64 (local) + Linux x64 GPU (Google Colab)
-
----
-
-## 1. Estrategia de Almacenamiento: GitHub vs. Google Drive
-
-GitHub impone un límite estricto de **100 MB por archivo** (con advertencias desde **50 MB**). Este proyecto contiene escenas `.blend` de hasta **828.5 MB**, presentaciones `.pptx` de **118–137 MB** y un banco multimedia que supera los **3.5 GB**, por lo que debe dividirse entre **GitHub** (código, scripts, notebooks y entregables ligeros) y **Google Drive** (escenas 3D, banco de fotos/videos, assets pesados y renders).
-
-| Carpeta / Archivo raíz | Tamaño aprox. | Destino recomendado | Contenido |
-| :--- | ---: | :--- | :--- |
-| `README.md` | <0.1 MB | **GitHub** | Esta guía de proyecto y entorno. |
-| `ÁREAS RECUPERADAS Y OCUPADAS DEL IUAC NÚCLEO ORIENTE (ANZOÁTEGUI).docx` | 3.3 MB | **GitHub** | Documento base descriptivo de áreas recuperadas y ocupadas. |
-| `01_Entregables y Finales/` | 2.3 MB | **GitHub** | 7 láminas PDF finales listas para impresión y presentación. |
-| `03_Recursos y Scripts/` | 23.7 MB | **GitHub** | Membretes vectoriales, leyendas, láminas de investigación de fachada y 15 scripts Python 2D/3D. |
-| `scripts/` | 1.9 MB | **GitHub** | 26 scripts Python de construcción 3D, texturas, señalización, QA y video. |
-| `colab/` | <0.1 MB | **GitHub** | 4 notebooks `.ipynb` (incl. `render_por_modulo.ipynb`) y 2 scripts auxiliares para Cycles GPU en Colab. |
-| `Banco de Fotos/` | ~3,587.8 MB | **Google Drive** | Levantamiento de campo, originales `.DNG`/`.HEIC`, 11 videos `.mp4`, 14 audios y dossier `.pptx` (>100 MB). |
-| `escenas/` | ~3,455.3 MB | **Google Drive** | 7 escenas `.blend` maestras (90–828.5 MB) y librería `assets/` (HDRIs, materiales PBR, modelos y 254 texturas). |
-| `assets/` | ~264.7 MB | **Google Drive** | Aeropuerto SVBC convertido (28 modelos `.glb` y 350 texturas `.png`). |
-| `renders/` | ~123.5 MB | **Google Drive** | 124 imágenes `.png` de QA, previews y vistas de estudio. |
-| `02_Editables y CAD/` | 0 MB | **Google Drive** | Carpeta vacía; reservada para editables pesados (`.af`, `.dwg`, `.dxf`). |
-| `04_Trabajo en equipo/` | <0.1 MB | **GitHub (`.md`/`.json`) + Drive (binarios)** | Manual del equipo, `empalme_maestro.json`, `estado_modulos.json` y guías `M1`..`M4`. |
-
-- **Total aproximado en GitHub:** `~31 MB`
-- **Total aproximado en Google Drive:** `~7.26 GB`
-
-### Cómo combinar GitHub y Google Drive
-
-1. En **Google Drive**, coloca las carpetas pesadas dentro de una carpeta raíz llamada exactamente **`Planos IUAC`** en `Mi unidad` (`/content/drive/MyDrive/Planos IUAC`).
-   - Los notebooks de `colab/` usan por defecto `DRIVE_PROJECT_REL_PATH = "Planos IUAC"`.
-   - **Para colaboradores con la carpeta compartida:** en Google Drive haz clic derecho sobre la carpeta compartida → **Organizar** → **Añadir acceso directo a Drive** → **Mi unidad** y asegúrate de que el acceso directo se llame exactamente **`Planos IUAC`**.
-2. Clona el repositorio de **GitHub** (o sincroniza los scripts) dentro de esa misma estructura de carpetas para que las rutas relativas (`escenas/`, `renders/`, `assets/`, `colab/`, `scripts/`) coincidan tanto en local como en Google Colab.
-3. Si sincronizas todo en una PC con Google Drive para escritorio, también puedes mantener el `.git` únicamente sobre los archivos ligeros usando el `.gitignore` sugerido.
-
-### `.gitignore` recomendado para GitHub
-
-```gitignore
-# Python cache y entornos virtuales
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# Carpetas pesadas alojadas en Google Drive
-Banco de Fotos/
-escenas/
-assets/
-renders/
-video/
-02_Editables y CAD/
-
-# 04_Trabajo en equipo: versionar solo control/configuración (.md, .json); binarios en Drive
-04_Trabajo en equipo/**
-!04_Trabajo en equipo/**/
-!04_Trabajo en equipo/**/*.md
-!04_Trabajo en equipo/**/*.json
-
-# Archivos pesados y temporales de Blender / CAD / multimedia
-*.blend
-*.blend1
-*.blend2
-*.glb
-*.gltf
-*.bin
-*.exr
-*.DNG
-*.HEIC
-*.mp4
-*.pptx
-*.zip
-```
+- **Estado del proyecto (`2026-12-26`, base `f5f1b32`):**
+  - **Maestro unificado oficial (`09R`):** `escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend` (**`1,435.13 MB`**, MD5 `4cf239131213ee7f5b778ae4324b4a7d`, `15,035` objetos, `8,962` mallas, `2,430` imágenes empaquetadas, `0` sin empaquetar, defaults seguros `64 spp + OPENIMAGEDENOISE`).
+  - **Integraciones certificadas en `09R`:** **Vialidad SVBC `8/8 PASS`** (Bloques 1+2+3+Empate en WGS84 ENU exacto) + **Fachada Este/NE 34v (`u0..u11`)** + **PB Ala Este `02B` (100 % solo interior, `302.77 MB`, MD5 `ba7fe26b4e0c6d41aeab702fe35ad965`)** + **Estándar IUAC** + **Entorno real 50 km**.
+  - **Código:** `~162+` scripts Python (incluye librería compartida **`scripts/iuac_core/`**, pipeline declarativo **`scripts/build_master_pipeline.py`**, suite **`tests/`** y CI en **GitHub Actions**).
+  - **Carpeta Google Drive ACTIVA:** https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-
 
 ---
 
-## 2. Requisitos del Entorno (Environment)
+## 1. Regla de las Dos Versiones de Blender (Obligatoria)
 
-### Software base
-
-| Herramienta | Versión requerida / probada | Uso principal |
+| Rol | Versión exacta | Uso |
 | :--- | :--- | :--- |
-| **Sistema Operativo** | Windows 10/11 x64 (local) · Linux x64 (Colab) | Desarrollo/generación local y render headless remoto. |
-| **Python (sistema)** | `3.10+` (probado: **Python 3.14.2**) | Planos 2D PDF, texturas/señalización, descargas y compilación de video. |
-| **Blender** | **Blender 3.6 LTS** (probado: **3.6.23 LTS**) | Construcción 3D, QA y render Cycles. Incluye Python embebido `3.10.13` y `numpy 1.23.5`. |
-| **FFmpeg** | Con soporte `libx264` en `PATH` (probado: **8.1.2**) | Compilación de secuencias PNG a `.mp4` (`scripts/compilar_video.py` y Colab). |
-| **Google Colab** *(opcional)* | GPU NVIDIA (`T4`, `L4` o `A100`) | Renderizado Cycles GPU (`OPTIX` con fallback a `CUDA` + `OPENIMAGEDENOISE`). |
+| **Edición, modelado, ensamblaje y guardado `.blend`** | **Blender `3.6.23 LTS`** | Todos los scripts de construcción/integración y guardado de maestros (`compress=True`). |
+| **Render QA, lookdev visual y video final** | **Blender `4.5.9 LTS` + `AgX`** | `view_transform = "AgX"`, `look = "AgX - Medium High Contrast"`, `gamma = 1.0`, Cycles GPU (`OPTIX` con fallback `CUDA`), denoiser **`OPENIMAGEDENOISE`** (`RGB_ALBEDO_NORMAL`, `ACCURATE`, `denoising_use_gpu = True`). |
 
-> [!WARNING]
-> **Usa estrictamente Blender 3.6 LTS (`3.6.23`).** NO ejecutes los scripts en Blender 4.x o 5.x sin migrarlos previamente, ya que existen cambios incompatibles en los sockets de `Principled BSDF` y en las APIs de materiales y mallas.
-> En Windows, los comandos de referencia asumen la instalación estándar en:
-> `C:\Program Files\Blender Foundation\Blender 3.6\blender.exe`
-
-- **Nota sobre Google Colab:** Los notebooks de `colab/` descargan e instalan automáticamente **Blender 3.6.23 Linux x64** en `/content/blender` y, si faltan librerías gráficas en modo headless, instalan `libxrender1`, `libxi6`, `libxxf86vm1`, `libxfixes3` y `libgl1`.
-
-### Fuentes tipográficas del sistema
-
-Varios scripts de generación de señalización, gráficas y texto 3D (`scripts/construir_fachada_360.py`, `scripts/crear_logos_3d.py`, `scripts/generar_comedor_3d.py`, `scripts/preparar_grafica_planta_alta.py`, `03_Recursos y Scripts/Scripts/generar_texturas_rao.py` y `scripts/descargar_pbr_y_satelite_fachada.py`) cargan fuentes TrueType desde `C:\Windows\Fonts\`:
-
-- `arial.ttf`, `arialbd.ttf`, `ARIALNB.TTF`
-- `calibri.ttf`, `calibrib.ttf`
-- `segoeui.ttf`, `segoeuib.ttf`
-- `impact.ttf`
-
-Si ejecutas esos scripts en Linux o macOS, instala fuentes compatibles (por ejemplo Liberation/Carlito) o actualiza las rutas de fuente antes de ejecutarlos.
+> [!CAUTION]
+> **PROHIBIDO usar `denoiser = "OPTIX"`** en GPUs Colab T4 (genera frames negros). `OPTIX` solo se usa como *backend de trazado de rayos*; el denoiser obligatorio es siempre `OPENIMAGEDENOISE`. La librería `scripts/iuac_core/render_profile.py` bloquea automáticamente cualquier intento de activar `denoiser = "OPTIX"`.
 
 ---
 
-## 3. Dependencias de Python e Instalación Paso a Paso
+## 2. Arquitectura Modular y Plataforma `scripts/iuac_core/`
 
-Este proyecto usa **dos intérpretes Python distintos**:
+### Librería compartida `scripts/iuac_core/` (Python 3.10+, sin dependencias pesadas obligatorias)
+| Módulo | Responsabilidad |
+| :--- | :--- |
+| `scripts/iuac_core/paths.py` | Resolución multiplataforma CLI → env (`IUAC_PROJECT_ROOT`, `IUAC_DRIVE_ROOT`, `IUAC_BLENDER_BIN`, `IUAC_BLENDER_45_BIN`) → autodetección (Colab, Windows, Linux/macOS) y `resolve_font()`. |
+| `scripts/iuac_core/geo.py` | Única implementación elipsoidal exacta WGS84 ↔ ENU (Bowring + ECEF), leyendo origen SSOT desde `04_Trabajo en equipo/empalme_maestro.json` (`10.107926° N, -64.685611° W, 5.0 m MSL`). |
+| `scripts/iuac_core/render_profile.py` | Perfil único **Blender 4.5.9 LTS + AgX + Cycles GPU + `OPENIMAGEDENOISE`** (con `use_persistent_data = False` si RAM `< 20 GB`) y verificador rápido `verify_rendered_png()` (negro, quemado, magenta `#FF00FF`). |
+| `scripts/iuac_core/mesh_ops.py` | `enforce_up_z_normals()` para tiras viales/planas abiertas y `safe_save_blend()` atómico (`.tmp` → `replace`, bloqueando sobrescritura de maestros). |
+| `scripts/iuac_core/sectores.py` *(lazy / Worker C)* | Taxonomía y culling de los **9 macro-sectores / View Layers** de la escena maestra. |
 
-1. **Python del sistema** (necesita los paquetes listados abajo): ejecuta los generadores de planos 2D, texturas con Pillow, descargas de assets, envío de correo y compilación FFmpeg.
-2. **Python embebido de Blender 3.6.23** (no requiere `pip install`): ejecuta los scripts con `bpy`, `bmesh`, `mathutils` y `numpy` integrados.
+### Arquitectura de 9 Macro-Sectores / View Layers
+Para evitar tiempos elevados de BVH y OOM en Colab T4 (`12.7 GB RAM`), el maestro unificado `09R` se organiza en **9 macro-sectores** (`04_Trabajo en equipo/sectores_escena.json`, provisto por Worker C):
+1. Terreno, topografía DEM y entorno urbano/bosques `50 km`.
+2. Pistas `15/33` y `02/20`, rodajes, aprons y señalización airside.
+3. Red vial pública georreferenciada (`SEG-01..SEG-09C`, `8/8 PASS`) y flota `V01..V14`.
+4. Aeropuerto SVBC externo (Terminal Comercial, `HANGARES_1/2` / `HANAGARES_1/2`, SENIAT, aeronaves y GSE).
+5. Zona Deportiva, Comedor, FoodKart, Estacionamiento y Plaza JAA (`M3`).
+6. Envolvente exterior del edificio IUAC (`01_Ext..06_Ext`, Fachada `34v`, Torre Semicilíndrica y azoteas).
+7. Planta Baja Ala Este `02B` (100 % solo interior, origen local-B `(+3.44, +0.44, 0.00)`).
+8. Planta Alta (`M1_PA_*`), Simulador APP Piso 2 (`M5_*`) y Torre TWR Piso 3 (`M2_*`).
+9. Cámaras QA, iluminación, farolas y rig de producción de video.
 
-### Paquetes de Python (sistema)
+---
 
-| Paquete (`pip`) | Import | Versión probada | Propósito |
-| :--- | :--- | :--- | :--- |
-| `numpy` | `numpy` | `2.4.4` | Cálculos geométricos, planos 2D y manipulación de imágenes. |
-| `matplotlib` | `matplotlib` | `3.10.9` | Renderizado vectorial de las 6 láminas PDF y láminas de fachada. |
-| `pillow` | `PIL` | `12.3.0` | Generación de texturas PBR, señalización, gráficas y conversión de texturas SVBC. |
-| `PyMuPDF` | `fitz` | `1.27.1` | Ensamblaje del dossier multipágina en `generar_todos_los_planos.py`. |
-| `reportlab` | `reportlab` | `4.5.1` | Generación del membrete institucional PDF/SVG en `build_header.py`. |
-| `python-docx` | `docx` | `1.2.0` | *Opcional.* Lectura/automatización de documentos `.docx`. |
+## 3. Estrategia de Almacenamiento: GitHub vs. Google Drive
 
-> **Entorno automatizado en Antigravity:** el repositorio incluye [`.agents/environment.json`](.agents/environment.json), que instala automáticamente `requirements.txt`, `ffmpeg`, las librerías headless y **Blender 3.6.23 LTS** al preparar una VM o entorno remoto de Antigravity.
+GitHub impone un límite de **100 MB por archivo**. Todo el código, contratos JSON/MD, notebooks y CI viven en **GitHub**; las escenas `.blend`, `Banco de Fotos/`, `assets/` y `renders/` viven en **Google Drive** (`/content/drive/MyDrive/Planos IUAC` en Colab, `G:\Mi unidad\Planos IUAC` en Windows).
 
-### Instalación en Windows (PowerShell)
+| Ruta | Destino | Contenido |
+| :--- | :--- | :--- |
+| `scripts/` (`iuac_core/`, `realismo/`, `pb_ala_este/`, `modulos/`, `video/`) | **GitHub** | `~162+` scripts reproducibles de construcción, integración, QA, estandarización y validación. |
+| `colab/` | **GitHub** | `5` notebooks `.ipynb` unificados en **Blender 4.5.9 LTS + AgX + `OPENIMAGEDENOISE`** y scripts auxiliares. |
+| `04_Trabajo en equipo/` | **GitHub** (`.md`/`.json`) + **Drive** (binarios) | Contratos SSOT (`empalme_maestro.json`, `pipeline_maestro.json`, `estado_modulos.json`, `catalogo_nombres_claros.json`). |
+| `tests/`, `.github/workflows/ci.yml`, `pyproject.toml` | **GitHub** | Suite `pytest`, configuración `ruff` y CI automático (compile, warnings, tests, límite de tamaño). |
+| `01_Entregables y Finales/` | **GitHub** (PDFs base) + **Drive** (renders/videos/accesos directos) | Láminas PDF oficiales, renders 1080p y entregas `Escenas_3D_Nombres_Claros/` (`releases.json`, modo `copy` o `shortcut`). |
+| `escenas/`, `assets/`, `Banco de Fotos/`, `renders/` | **Google Drive** | `.blend` maestros/módulos, assets PBR/DEM/Date Palm, levantamiento de campo y renders QA. |
 
-```powershell
-# 1. Crear y activar entorno virtual
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+> [!TIP]
+> Para publicar `Escenas_3D_Nombres_Claros/` sin duplicar `~5.7 GB` de archivos `.blend` en Drive, usa:
+> `python scripts/publicar_entregables_limpios.py --mode shortcut` (genera manifiestos y `releases.json` con MD5).
 
-# 2. Instalar dependencias (versiones probadas)
-pip install --upgrade pip
-pip install numpy==2.4.4 matplotlib==3.10.9 pillow==12.3.0 PyMuPDF==1.27.1 reportlab==4.5.1 python-docx==1.2.0
+---
 
-# 3. Verificar entorno completo
-python --version
-python -c "import numpy, matplotlib, PIL, fitz, reportlab, docx; print('OK: paquetes Python listos')"
-& "C:\Program Files\Blender Foundation\Blender 3.6\blender.exe" --version
-ffmpeg -version
-```
+## 4. Requisitos del Entorno e Instalación
 
-### Instalación en Linux / macOS (Bash)
-
+### Python (sistema) + Blender `3.6.23` y `4.5.9` + FFmpeg
 ```bash
-# 1. Crear y activar entorno virtual
+# Linux / macOS
 python3 -m venv .venv
 source .venv/bin/activate
-
-# 2. Instalar dependencias
-pip install --upgrade pip
-pip install numpy==2.4.4 matplotlib==3.10.9 pillow==12.3.0 PyMuPDF==1.27.1 reportlab==4.5.1 python-docx==1.2.0
-
-# 3. Verificar entorno completo
-python3 --version
-python3 -c "import numpy, matplotlib, PIL, fitz, reportlab, docx; print('OK: paquetes Python listos')"
-blender --version
-ffmpeg -version
+pip install --upgrade pip && pip install -r requirements.txt
 ```
-
----
-
-## 4. Servicios Externos, Red y Variables de Entorno
-
-### Servicios externos (opcionales)
-
-Si sincronizas `escenas/` y `assets/` desde Google Drive, todos los recursos ya están en disco y **no** necesitas conexión a APIs externas. Solo se usan si deseas volver a descargar o regenerar assets desde cero:
-
-- **Poly Haven API** (`https://api.polyhaven.com`): descarga pública de HDRIs y materiales PBR (sin API key).
-- **BlenderKit API pública** (`https://www.blenderkit.com/api/v1/search/`): consulta de modelos y materiales gratuitos.
-- **Tiles satelitales** (ArcGIS World Imagery y Google Maps Satellite): ortofotos descargadas por `scripts/convertir_texturas_svbc.py` y `scripts/descargar_pbr_y_satelite_fachada.py`.
-- **Gmail SMTP SSL** (`smtp.gmail.com:465`): utilidad opcional `03_Recursos y Scripts/Scripts/enviar_correo.py`, que recibe credenciales por argumentos CLI:
-  ```bash
-  python "03_Recursos y Scripts/Scripts/enviar_correo.py" <tu_correo_gmail> <contraseña_aplicacion_16_digitos> [destinatario]
-  ```
-  > [!IMPORTANT]
-  > **Privacidad y seguridad:** Nunca subas contraseñas ni tokens al repositorio. Antes de publicar el repo como público en GitHub, revisa y ajusta (si lo prefieres) el correo destinatario preconfigurado en `03_Recursos y Scripts/Scripts/enviar_correo.py`.
-
-### Variables de entorno soportadas
-
-| Script | Variable | Valores / Uso |
-| :--- | :--- | :--- |
-| `colab/colab_render_override.py` | `RENDER_MODE` | `PREVIEW` o `FINAL` (define calidad, sobrescritura y placeholders). |
-| `colab/colab_render_override.py` | `RES_X` / `RES_Y` | Resolución base en píxeles (ej. `1920` / `1080` o `3840` / `2160`). |
-| `colab/colab_render_override.py` | `RES_PERCENT` | Porcentaje de escala (`1..100`, por defecto `50` en preview, `100` en final). |
-| `colab/colab_render_override.py` | `SAMPLES` | Muestras Cycles (por defecto `32` en preview, `128` en final). |
-| `colab/colab_render_override.py` | `NOISE_THRESHOLD` | Umbral adaptativo de ruido Cycles (ej. `0.05`, `0.02`, `0.015`). |
-| `colab/colab_render_override.py` | `OUTPUT_PATTERN` | Patrón de salida para frames PNG (ej. `.../frame_####`). |
-| `scripts/qa_render_area_deportiva.py` | `DEPORTIVA_SAMPLES` | Muestras Cycles QA (por defecto `22`). |
-| `scripts/qa_render_area_deportiva.py` | `DEPORTIVA_RES_X` / `DEPORTIVA_RES_Y` | Resolución QA (por defecto `1120` × `630`). |
-| `scripts/qa_render_area_deportiva.py` | `DEPORTIVA_RENDER_ONLY` | Filtro opcional para renderizar solo cámaras específicas. |
-| `scripts/qa_render_comedor.py` | `COMEDOR_RENDER_ONLY` | Filtro opcional de vistas QA del comedor. |
-| `scripts/qa_render_planta_alta.py` | `PA_RENDER_ONLY` | Filtro opcional de vistas QA de planta alta. |
-| `03_Recursos y Scripts/Scripts/generar_3d_rao_blender.py` | `RAO_RENDER_ONLY` | Filtro opcional de vistas QA del modelo RAO. |
-
----
-
-## 5. Estructura Completa del Directorio
-
-```text
-Planos IUAC/
-├── README.md
-├── ÁREAS RECUPERADAS Y OCUPADAS DEL IUAC NÚCLEO ORIENTE (ANZOÁTEGUI).docx
-│
-├── 01_Entregables y Finales/       # 7 láminas PDF finales (2.3 MB)
-│   ├── Planos_IUAC_Completo_Nucleo_Oriente.pdf   # Dossier maestro multipágina:
-│   │   # 1. Planta Alta Recuperada (Área Recuperada y Ocupada)
-│   │   # 2. Planta Baja RAO (Área Solicitada)
-│   │   # 3. Segundo Piso - APP / Torre de Control (Área Solicitada)
-│   │   # 4. Tercer Piso - Torre de Control TWR (Área Solicitada)
-│   │   # 5. Comedor General y Sanitarios (Área Solicitada)
-│   │   # 6. Área Deportiva y Recreativa (Área Solicitada)
-│   ├── Planos_IUAC_Planta_Alta_Recuperada.pdf
-│   ├── Planos_IUAC_Distribucion_General_RAO.pdf
-│   ├── Planos_IUAC_Piso2.pdf
-│   ├── Planos_IUAC_Piso3.pdf
-│   ├── Planos_IUAC_Comedor.pdf
-│   └── Planos_IUAC_Area_Deportiva.pdf
-│
-├── 02_Editables y CAD/             # Vacía (reservada para editables pesados)
-│
-├── 03_Recursos y Scripts/          # Recursos gráficos 2D y scripts de planos (23.7 MB)
-│   ├── Recursos/                   # header_iuac.pdf/.svg, leyenda_zonas.svg, previews e Investigacion_Fachada/
-│   └── Scripts/                    # 15 scripts Python (exportar_lamina_*.py, generar_todos_los_planos.py, build_header.py, etc.)
-│
-├── 04_Trabajo en equipo/           # Manual del equipo, contratos JSON y guías M1..M4
-│   ├── README_EQUIPO.md            # Reglas anti-colisión y matriz de propiedad exclusiva
-│   ├── empalme_maestro.json        # Coordenadas, cotas Z y fronteras entre módulos
-│   ├── estado_modulos.json         # Tablero de avance por módulo
-│   ├── M1_Ensamblaje_Edificio_Fachada360/INSTRUCCIONES_M1.md
-│   ├── M2_Torre_Control_TWR_Interior/INSTRUCCIONES_M2.md
-│   ├── M3_Macro_Zona_Deportiva_Comedor/INSTRUCCIONES_M3.md
-│   └── M4_Ecosistema_Mapa_SVBC/INSTRUCCIONES_M4.md
-│
-├── assets/                         # Aeropuerto SVBC convertido desde FSX (264.7 MB — Drive)
-│   └── aeropuerto_svbc_fsx/converted/  # models/ (28 .glb), textures/ (350 .png), JSONs de referencia
-│
-├── Banco de Fotos/                 # Levantamiento fotográfico, videos, audios y dossier (~3.59 GB — Drive)
-│   ├── 1..21 [Zonas numeradas]     # Fachada, recepción, pasillos, aulas, coordinación, baños, dirección, etc.
-│   ├── Comedor/, Zona Azotea y Terraza Tecnica/, Zona Cancha/, Zona Escaleras/,
-│   │   Zona Planta Alta - Pasillos y Escaleras/, Zona Torre De control/
-│   ├── Croquis de Planos/, Audio Notas/, Videos por Zona/, Dossier De fotos/, Originales_Respaldo/
-│   └── INDICE_BANCO_DE_FOTOS.md, Propuesta.pdf, inventario_zonas.json
-│
-├── colab/                          # Notebooks y scripts para render Cycles GPU en Google Colab
-│   ├── colab_render_override.py
-│   ├── render_ala_este_planta_baja_colab.ipynb
-│   ├── render_coordinacion_8vistas_colab.ipynb
-│   ├── render_orbital_fachada_colab.ipynb
-│   ├── render_por_modulo.ipynb     # Parametrizado para los 7 .blend
-│   └── render_sesion_coordinacion_colab.py
-│
-├── escenas/                        # Escenas maestras Blender 3.6 LTS y librería 3D (~3.46 GB — Drive)
-│   ├── escena_aeropuerto_svbc.blend
-│   ├── escena_ala_este_planta_baja.blend
-│   ├── escena_area_deportiva_colab.blend
-│   ├── escena_comedor.blend
-│   ├── escena_fachada_360.blend
-│   ├── escena_fachada_360_orbital_colab.blend
-│   ├── planta_alta_colab.blend
-│   └── assets/                     # hdri/, materials/, models/ y textures/ (254 texturas)
-│
-├── renders/                        # Renders de QA, previews y vistas de estudio (123.5 MB — Drive)
-│   └── aeropuerto_svbc_qa/, area_deportiva_qa/, comedor_qa/, coordinacion_academica/,
-│       coordinacion_academica_colab/, fachada_360/, final/, logos/, orbital_dron_preview/, planta_alta_qa/
-│
-└── scripts/                        # 26 scripts Python base (solo lectura) + scripts/modulos/ (trabajo en equipo)
-    └── modulos/                    # _common.py + m1_ensamblaje_edificio/, m2_torre_control_twr/, m3_macro_zona_deportiva/, m4_ecosistema_svbc/
-```
-
----
-
-## 5B. Trabajo en Equipo — División en 4 Módulos (`M1`..`M4`)
-
-El trabajo paralelo del equipo se organiza sin mover ni romper los 7 `.blend` raíz ni los scripts legacy. Consulta [`04_Trabajo en equipo/README_EQUIPO.md`](04_Trabajo%20en%20equipo/README_EQUIPO.md) y [`04_Trabajo en equipo/empalme_maestro.json`](04_Trabajo%20en%20equipo/empalme_maestro.json).
-
-| Módulo | Objetivo | Rama Git | Carpeta Scripts | `.blend` salida (Drive) | Guía |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **`M1`** | Ensamblaje fiel de PB Ala Este, Planta Alta y Piso 2 APP dentro de Fachada 360 | `mod/m1-ensamblaje-edificio` | `scripts/modulos/m1_ensamblaje_edificio/` | `escenas/trabajo/M1_ensamblaje_edificio/escena_edificio_completo_m1.blend` | [`INSTRUCCIONES_M1.md`](04_Trabajo%20en%20equipo/M1_Ensamblaje_Edificio_Fachada360/INSTRUCCIONES_M1.md) |
-| **`M2`** | Auditoría cascarón clonado + interior realista de la Torre de Control (Cabina TWR, Piso 3) | `mod/m2-torre-control-twr` | `scripts/modulos/m2_torre_control_twr/` | `escenas/trabajo/M2_torre_control_twr/escena_twr_interior_m2.blend` *(base: `base_clonada_twr_piso3.blend`)* | [`INSTRUCCIONES_M2.md`](04_Trabajo%20en%20equipo/M2_Torre_Control_TWR_Interior/INSTRUCCIONES_M2.md) |
-| **`M3`** | Análisis satelital y macro-zona deportiva + comedor + estacionamiento + pista/óvalo | `mod/m3-macro-zona-deportiva` | `scripts/modulos/m3_macro_zona_deportiva/` | `escenas/trabajo/M3_macro_zona_deportiva/escena_macro_zona_deportiva_m3.blend` | [`INSTRUCCIONES_M3.md`](04_Trabajo%20en%20equipo/M3_Macro_Zona_Deportiva_Comedor/INSTRUCCIONES_M3.md) |
-| **`M4`** | Ecosistema y mapa maestro SVBC (pistas, terreno y vegetación prioritaria lado IUAC) | `mod/m4-ecosistema-svbc` | `scripts/modulos/m4_ecosistema_svbc/` | `escenas/trabajo/M4_ecosistema_svbc/escena_aeropuerto_svbc_m4.blend` | [`INSTRUCCIONES_M4.md`](04_Trabajo%20en%20equipo/M4_Ecosistema_Mapa_SVBC/INSTRUCCIONES_M4.md) |
-
----
-
-## 6. Guía Rápida de Ejecución (Pipelines)
-
-### A. Planos Arquitectónicos 2D (PDF)
-
 ```powershell
-# Regenerar membrete institucional PDF/SVG
-python "03_Recursos y Scripts/Scripts/build_header.py"
+# Windows (PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install --upgrade pip; pip install -r requirements.txt
+```
+- **Entorno automatizado (`.agents/environment.json`):** instala `requirements.txt`, `ffmpeg`, librerías headless (`libxrender1`, `libgl1`, `libegl1`, `xvfb`), fuentes `fonts-liberation`/`fonts-dejavu-core`, **Blender `3.6.23 LTS`** (`blender`) y **Blender `4.5.9 LTS`** (`blender45`).
+- **Variables de entorno soportadas:** `IUAC_PROJECT_ROOT`, `IUAC_DRIVE_ROOT`, `IUAC_BLENDER_BIN`, `IUAC_BLENDER_45_BIN`, `SMTP_USER`, `SMTP_APP_PASSWORD`, `IUAC_DEST_EMAIL`.
 
-# Regenerar las 6 láminas y compilar Planos_IUAC_Completo_Nucleo_Oriente.pdf
+---
+
+## 5. Flujo de Trabajo y Comandos Clave
+
+### A. Pipeline Maestro Declarativo (`pipeline_maestro.json`)
+```bash
+# Simulación limpia (sin modificar archivos)
+python scripts/build_master_pipeline.py --dry-run
+
+# Ejecución de un rango de etapas con trazabilidad MD5
+python scripts/build_master_pipeline.py \
+  --input copia_vialidad_8_8.blend \
+  --output salida_09r_estandar.blend \
+  --from-stage integrar_pb_02b_y_fachada_34v \
+  --to-stage validar_gate_vialidad_svbc \
+  --trace-json trace_build.json
+```
+
+### B. Validador Automático Vial (8 Gates, solo lectura)
+```bash
+blender --background copia_09r.blend --python-exit-code 1 \
+  --python scripts/realismo/validar_gate_vialidad_svbc.py -- \
+  --out-json reporte_vialidad.json --out-md reporte_vialidad.md
+```
+
+### C. Flujo Google Colab T4 CLI (`google-colab-cli`) y Notebooks
+Todos los notebooks en `colab/` usan **Blender 4.5.9 LTS + `AgX - Medium High Contrast` + Cycles GPU (`OPTIX`/`CUDA`) + `OPENIMAGEDENOISE`** y verifican automáticamente los PNGs con `verify_rendered_png()`:
+- `colab/render_por_modulo.ipynb` (incluye `09R` y `02B`, además de `M1..M4`, `INT_A/B/FINAL` y granja).
+- `colab/render_videos_t4.ipynb` (producción reanudable Videos 1 y 2).
+- `colab/render_ala_este_planta_baja_colab.ipynb`
+- `colab/render_coordinacion_8vistas_colab.ipynb`
+- `colab/render_orbital_fachada_colab.ipynb`
+
+Flujo rápido con CLI (cada worker con su propia cuenta/sesión T4):
+```bash
+colab new -s worker_t4 --gpu T4
+colab drivemount -s worker_t4
+colab exec -s worker_t4 --timeout 600 < tu_script_render.py
+colab stop -s worker_t4
+```
+
+### D. Pruebas Unitarias, Lint y CI
+```bash
+pytest -v
+ruff check scripts/iuac_core scripts/build_master_pipeline.py tests
+python3 -W error::SyntaxWarning -m py_compile scripts/iuac_core/*.py scripts/build_master_pipeline.py scripts/publicar_entregables_limpios.py
+```
+
+### E. Planos 2D, Envío de Correo Seguro y Publicación Limpia
+```bash
 python "03_Recursos y Scripts/Scripts/generar_todos_los_planos.py"
+SMTP_USER="tu@gmail.com" SMTP_APP_PASSWORD="xxxx xxxx xxxx xxxx" IUAC_DEST_EMAIL="dest@dominio.com" \
+  python "03_Recursos y Scripts/Scripts/enviar_correo.py"
+python scripts/publicar_entregables_limpios.py --mode shortcut --dry-run
 ```
 
-### B. Texturas, Gráfica y Señalización
+---
 
-```powershell
-python scripts/preparar_senalizacion.py
-python scripts/preparar_senalizacion_comedor.py
-python scripts/preparar_senalizacion_planta_alta.py
-python scripts/preparar_grafica_planta_alta.py
-python scripts/preparar_texturas_fachada_360.py
-python scripts/preparar_texturas_interior_fachada.py
-```
-
-### C. Construcción y QA en Blender 3.6 LTS (Headless)
-
-Define el alias en PowerShell para simplificar los comandos:
-
-```powershell
-$BLENDER = "C:\Program Files\Blender Foundation\Blender 3.6\blender.exe"
-
-# Construir escenas principales
-& $BLENDER --factory-startup -b --python-exit-code 1 --python "scripts/construir_fachada_360.py"
-& $BLENDER --factory-startup -b --python-exit-code 1 --python "scripts/generar_planta_alta_3d.py"
-& $BLENDER --factory-startup -b --python-exit-code 1 --python "scripts/generar_comedor_3d.py"
-& $BLENDER --factory-startup -b --python-exit-code 1 --python "scripts/construir_escena_area_deportiva.py"
-& $BLENDER -b --python "scripts/construir_aeropuerto_svbc_blender.py"
-& $BLENDER --factory-startup -b --python "scripts/crear_logos_3d.py"
-
-# Renders QA locales
-& $BLENDER --factory-startup -b "escenas/escena_fachada_360.blend" --python-exit-code 1 --python "scripts/qa_render_fachada_360.py" -- --samples 48
-& $BLENDER --factory-startup -b "escenas/planta_alta_colab.blend" --python-exit-code 1 --python "scripts/qa_render_planta_alta.py"
-& $BLENDER --factory-startup -b "escenas/escena_comedor.blend" --python-exit-code 1 --python "scripts/qa_render_comedor.py"
-& $BLENDER --factory-startup -b "escenas/escena_area_deportiva_colab.blend" --python-exit-code 1 --python "scripts/qa_render_area_deportiva.py"
-
-# Empaquetar una escena .blend con texturas embebidas para Google Colab
-& $BLENDER -b "escenas/mi_escena.blend" --python "scripts/preparar_colab.py"
-```
-
-### D. Render GPU en Google Colab
-
-1. Abre cualquiera de los notebooks de `colab/` en Google Colab:
-   - `colab/render_por_modulo.ipynb` *(selector parametrizado para cualquiera de los 7 `.blend`: `planta_alta_colab`, `escena_comedor`, `escena_area_deportiva_colab`, `escena_aeropuerto_svbc`, `escena_ala_este_planta_baja`, `escena_fachada_360_orbital_colab`, `escena_fachada_360`).*
-   - `colab/render_orbital_fachada_colab.ipynb` (animación orbital dron 360°, 360 frames @ 24 fps).
-   - `colab/render_ala_este_planta_baja_colab.ipynb` (secuencia PNG reanudable `PREVIEW` / `FINAL`).
-   - `colab/render_coordinacion_8vistas_colab.ipynb` (sesión de 8 vistas Full HD de Coordinación Académica).
-   > Si eres colaborador con la carpeta compartida, crea primero el acceso directo en **`Mi unidad/Planos IUAC`** (clic derecho → *Organizar → Añadir acceso directo a Drive*).
-2. Selecciona **Entorno de ejecución → Cambiar tipo de entorno de ejecución → GPU (`T4`, `L4` o `A100`)**.
-3. Ejecuta las celdas en orden: verifica la GPU, monta Drive (`MyDrive/Planos IUAC`), instala Blender `3.6.23 LTS` Linux x64 y renderiza.
-4. Al terminar y verificar las salidas en Google Drive, ve a **Entorno de ejecución → Desconectar y eliminar el entorno de ejecución** para detener el consumo de unidades de cómputo.
-
-### E. Compilación de Video Local (FFmpeg)
-
-```powershell
-python scripts/compilar_video.py --input-dir renders/final --output video/render_final.mp4 --fps 24 --crf 18
-```
-
-*(Añade `--allow-gaps` si deseas compilar una secuencia incompleta usando lista `concat`.)*
+## 6. Contratos Fuente Única de Verdad (SSOT)
+- [`04_Trabajo en equipo/empalme_maestro.json`](04_Trabajo%20en%20equipo/empalme_maestro.json) — Origen WGS84 (`10.107926, -64.685611, 5.0 m MSL`), transformación real de `INT_FINAL_Edificio_IUAC_Root` (`[-47.14, 16.39, 0.105]`, `+100.217°`), regla de dos versiones y catálogo de módulos `M1..M6`, `02B`, `VIALIDAD_8_8`, `09R`.
+- [`04_Trabajo en equipo/pipeline_maestro.json`](04_Trabajo%20en%20equipo/pipeline_maestro.json) — DAG declarativo de construcción y validación.
+- [`04_Trabajo en equipo/estado_modulos.json`](04_Trabajo%20en%20equipo/estado_modulos.json) — Tablero vivo de estado, MD5 y validaciones.
+- [`04_Trabajo en equipo/catalogo_nombres_claros.json`](04_Trabajo%20en%20equipo/catalogo_nombres_claros.json) — Mapeo entre rutas técnicas y nombres humanos claros.
+- [`MAPA_DEL_PROYECTO.md`](MAPA_DEL_PROYECTO.md) — Guía rápida de dónde editar cada módulo.
 
 ---
 
 ## 7. Solución de Problemas Frecuentes
-
-- **Errores de API / materiales en Blender:** Verifica que la versión sea exactamente **Blender 3.6 LTS (`3.6.23`)**. Blender 4.x/5.x rompe compatibilidad con los sockets de `Principled BSDF`.
-- **GitHub rechaza `git push` por archivos >100 MB:** Comprueba tu `.gitignore` antes de hacer `git add`. Las carpetas `escenas/`, `Banco de Fotos/`, `assets/` y `renders/` deben subirse a Google Drive, no a GitHub.
-- **Texturas faltantes al abrir en Linux o Google Colab:** Ejecuta `scripts/preparar_colab.py` en local para empaquetar las texturas dentro del `.blend` y convertir/sanear rutas absolutas de Windows.
-- **`'ffmpeg' no se encontró en el PATH`:** Instala FFmpeg, añade su carpeta `bin/` a la variable de entorno `PATH` y reinicia la terminal.
-- **Fuentes no encontradas en Linux/macOS:** Instala equivalentes TrueType o ajusta las rutas `C:\Windows\Fonts\...` en los scripts de gráfica y texto 3D.
+- **Frames negros en Colab T4:** confirma que `denoiser = "OPENIMAGEDENOISE"` (`RGB_ALBEDO_NORMAL`) y nunca `"OPTIX"`.
+- **OOM en T4 (12.67 GiB RAM):** copia el `.blend` al SSD `/content/`, usa `texture_limit_render="1024"`, `simplify_subdivision_render=0` y `use_persistent_data=False` (automático en `iuac_core.render_profile`).
+- **Rutas Windows en Linux/Colab:** usa siempre `iuac_core.paths` (`IUAC_PROJECT_ROOT` / `IUAC_DRIVE_ROOT` / `IUAC_BLENDER_BIN`) y `resolve_font()`.
+- **Protección contra sobrescritura:** `safe_save_blend()` impide sobrescribir directamente `09_MAESTRO_REALISMO.blend` u otros maestros protegidos.

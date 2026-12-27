@@ -1,31 +1,49 @@
 #!/usr/bin/env python3
-"""
-scripts/publicar_entregables_limpios.py
+"""Publica entregables con nombres claros en `Escenas_3D_Nombres_Claros/` (copy o shortcut).
 
-Copia incrementalmente (100% SOLO LECTURA sobre escenas/trabajo/) las escenas
-.blend disponibles hacia:
-    <drive-root>/01_Entregables y Finales/Escenas_3D_Nombres_Claros/
-usando nombres claros y descriptivos en español definidos en:
-    04_Trabajo en equipo/catalogo_nombres_claros.json
-
-No renombra ni mueve ningún archivo técnico interno (M1..M6, INT_A/B/FINAL).
+Lee `04_Trabajo en equipo/catalogo_nombres_claros.json` (100% solo lectura sobre `escenas/trabajo/`).
+Soporta:
+- `--mode copy`: copia incremental atómica `.tmp` -> destino (comportamiento clásico).
+- `--mode shortcut`: evita duplicar ~5.7 GB de `.blend` en Drive creando punteros JSON
+  (`.shortcut.json`) y, opcionalmente, accesos directos nativos de Drive vía CLI `gdrive`
+  si se pasa `--gdrive-parent-id`.
+En ambos modos genera `LEEME_ESCENAS.md` y `releases.json` (con tamaño y MD5).
 """
+
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
+import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from iuac_core.paths import resolve_drive_root  # noqa: E402
+
 DEFAULT_CATALOG = REPO_ROOT / "04_Trabajo en equipo" / "catalogo_nombres_claros.json"
-DEFAULT_DRIVE_ROOT = Path(r"G:\Mi unidad\Planos IUAC")
 
 
 def fmt_mtime(ts: float) -> str:
     return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+
+
+def compute_md5(path: Path, chunk_size: int = 4 * 1024 * 1024) -> str:
+    digest = hashlib.md5()
+    with path.open("rb") as fh:
+        while True:
+            buf = fh.read(chunk_size)
+            if not buf:
+                break
+            digest.update(buf)
+    return digest.hexdigest()
 
 
 def resolve_drive_source(drive_root: Path, rel_str: str) -> Path | None:
@@ -53,13 +71,13 @@ def needs_copy(src: Path, dst: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Publica copias con nombres claros de las escenas .blend sin tocar escenas/trabajo/."
+        description="Publica entregables con nombres claros sin tocar escenas/trabajo/."
     )
     parser.add_argument(
         "--drive-root",
         type=Path,
-        default=DEFAULT_DRIVE_ROOT,
-        help="Raíz de Planos IUAC en Google Drive Desktop (default: G:\\Mi unidad\\Planos IUAC).",
+        default=None,
+        help="Raíz de Planos IUAC (default: IUAC_DRIVE_ROOT o detección automática).",
     )
     parser.add_argument(
         "--catalog",
@@ -68,32 +86,45 @@ def main() -> int:
         help="Ruta al archivo catalogo_nombres_claros.json.",
     )
     parser.add_argument(
+        "--mode",
+        choices=("copy", "shortcut"),
+        default="copy",
+        help="copy: copia física incremental; shortcut: punteros + releases.json sin duplicar GB.",
+    )
+    parser.add_argument(
+        "--gdrive-parent-id",
+        default="",
+        help="ID de carpeta Drive opcional para crear accesos directos nativos en modo shortcut.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Muestra qué se copiaría sin escribir archivos.",
+        help="Muestra acciones sin escribir archivos ni invocar gdrive.",
     )
     args = parser.parse_args()
 
+    drive_root = resolve_drive_root(args.drive_root)
     if not args.catalog.is_file():
         print(f"ERROR: No existe el catálogo: {args.catalog}", file=sys.stderr)
         return 2
 
-    if not args.drive_root.is_dir():
-        print(f"ERROR: No existe la carpeta Drive: {args.drive_root}", file=sys.stderr)
+    if not drive_root.is_dir():
+        print(f"ERROR: No existe la carpeta Drive: {drive_root}", file=sys.stderr)
         return 2
 
     catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
-    out_dir = args.drive_root / Path(catalog["carpeta_entregables_limpios"])
+    out_dir = drive_root / Path(catalog["carpeta_entregables_limpios"])
     if not args.dry_run:
         out_dir.mkdir(parents=True, exist_ok=True)
 
     rows: list[dict[str, str]] = []
-    copied = 0
+    releases: list[dict[str, Any]] = []
+    processed = 0
     skipped = 0
     missing = 0
 
     for entry in catalog["entradas"]:
-        src = resolve_drive_source(args.drive_root, entry["ruta_tecnica_blend"])
+        src = resolve_drive_source(drive_root, entry["ruta_tecnica_blend"])
         dst = out_dir / entry["archivo_limpio"]
         code = entry["codigo_interno"]
         clean_name = entry["archivo_limpio"]
@@ -112,26 +143,64 @@ def main() -> int:
                     "contenido": entry["que_contiene"],
                 }
             )
+            releases.append(
+                {
+                    "numero": entry["numero"],
+                    "codigo": code,
+                    "archivo": clean_name,
+                    "ruta_tecnica": entry["ruta_tecnica_blend"],
+                    "modo": args.mode,
+                    "estado": "EN CURSO",
+                    "size_bytes": None,
+                    "size_mb": None,
+                    "md5": None,
+                    "fecha": None,
+                }
+            )
             print(f"[EN CURSO] {clean_name} (aún no existe {entry['ruta_tecnica_blend']})")
             continue
 
         st = src.stat()
         size_mb = f"{st.st_size / (1024 * 1024):.2f}"
         fecha = fmt_mtime(st.st_mtime)
+        md5_val = None if args.dry_run else compute_md5(src)
 
-        if needs_copy(src, dst):
-            if args.dry_run:
-                print(f"[DRY-RUN COPY] {clean_name} ({size_mb} MB) <- {entry['ruta_tecnica_blend']}")
+        if args.mode == "copy":
+            if needs_copy(src, dst):
+                if args.dry_run:
+                    print(f"[DRY-RUN COPY] {clean_name} ({size_mb} MB) <- {entry['ruta_tecnica_blend']}")
+                else:
+                    print(f"[COPIANDO] {clean_name} ({size_mb} MB)...", flush=True)
+                    tmp = dst.with_name(dst.name + ".tmp")
+                    shutil.copy2(src, tmp)
+                    tmp.replace(dst)
+                    print(f"[LISTO]    {clean_name} ({size_mb} MB, {fecha})")
+                processed += 1
             else:
-                print(f"[COPIANDO] {clean_name} ({size_mb} MB)...", flush=True)
-                tmp = dst.with_name(dst.name + ".tmp")
-                shutil.copy2(src, tmp)
-                tmp.replace(dst)
-                print(f"[LISTO]    {clean_name} ({size_mb} MB, {fecha})")
-            copied += 1
+                skipped += 1
+                print(f"[SIN CAMBIOS] {clean_name} ({size_mb} MB, {fecha})")
         else:
-            skipped += 1
-            print(f"[SIN CAMBIOS] {clean_name} ({size_mb} MB, {fecha})")
+            pointer_path = out_dir / f"{clean_name}.shortcut.json"
+            pointer_payload = {
+                "archivo_limpio": clean_name,
+                "codigo_interno": code,
+                "ruta_tecnica_blend": entry["ruta_tecnica_blend"],
+                "drive_file_id": entry.get("drive_file_id"),
+                "size_bytes": st.st_size,
+                "md5": md5_val,
+                "fecha": fecha,
+            }
+            if args.dry_run:
+                print(f"[DRY-RUN SHORTCUT] {pointer_path.name} -> {entry['ruta_tecnica_blend']} ({size_mb} MB)")
+            else:
+                pointer_path.write_text(json.dumps(pointer_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+                if args.gdrive_parent_id and entry.get("drive_file_id") and shutil.which("gdrive"):
+                    subprocess.run(
+                        ["gdrive", "mutate", "create-shortcut", str(entry["drive_file_id"]), args.gdrive_parent_id],
+                        check=False,
+                    )
+                print(f"[SHORTCUT] {pointer_path.name} ({size_mb} MB, {fecha})")
+            processed += 1
 
         rows.append(
             {
@@ -145,13 +214,28 @@ def main() -> int:
                 "contenido": entry["que_contiene"],
             }
         )
+        releases.append(
+            {
+                "numero": entry["numero"],
+                "codigo": code,
+                "archivo": clean_name,
+                "ruta_tecnica": entry["ruta_tecnica_blend"],
+                "drive_file_id": entry.get("drive_file_id"),
+                "modo": args.mode,
+                "estado": "LISTO",
+                "size_bytes": st.st_size,
+                "size_mb": round(st.st_size / (1024 * 1024), 2),
+                "md5": md5_val,
+                "fecha": fecha,
+            }
+        )
 
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
     md_lines = [
         "# Escenas 3D — Nombres Claros (Planos IUAC)",
         "",
-        f"> Última publicación: **{now_str}**  ",
-        "> Copias de consulta y entrega con nombres claros. **NO** borres ni muevas `escenas/trabajo/` — los scripts y agentes siguen usando los nombres técnicos internos.",
+        f"> Última publicación: **{now_str}** · Modo: **`{args.mode}`**  ",
+        "> **NO** borres ni muevas `escenas/trabajo/` — los scripts y agentes siguen usando los nombres técnicos internos.",
         "",
         "## Estado actual",
         "",
@@ -171,20 +255,35 @@ def main() -> int:
             "",
             "Para refrescar esta carpeta después de nuevos avances:",
             "",
-            "```powershell",
-            "python scripts/publicar_entregables_limpios.py",
+            "```bash",
+            "python scripts/publicar_entregables_limpios.py --mode shortcut",
             "```",
             "",
         ]
     )
 
     readme_path = out_dir / "LEEME_ESCENAS.md"
+    releases_path = out_dir / "releases.json"
     if not args.dry_run:
         readme_path.write_text("\n".join(md_lines), encoding="utf-8")
+        releases_path.write_text(
+            json.dumps(
+                {
+                    "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "mode": args.mode,
+                    "drive_root": str(drive_root),
+                    "releases": releases,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
         print(f"[INDEX]    {readme_path}")
+        print(f"[RELEASES] {releases_path}")
 
     print(
-        f"\nRESUMEN: copiados={copied} | sin_cambios={skipped} | en_curso={missing} | destino={out_dir}"
+        f"\nRESUMEN: modo={args.mode} | procesados={processed} | sin_cambios={skipped} | en_curso={missing} | destino={out_dir}"
     )
     return 0
 

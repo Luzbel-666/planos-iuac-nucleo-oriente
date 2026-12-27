@@ -1,21 +1,21 @@
 # Reporte Técnico — Módulo Aislado `PB_ALA_ESTE_MODIFICADA` (`02B`)
 
-> **Fecha:** `2026-12-26`  
-> **Estado:** **Completado, validado visualmente en GPU T4 (`Blender 4.5.9 LTS + AgX`) y aprobado por dirección.**  
-> **Alcance:** Únicamente el **módulo aislado de Planta Baja Ala Este** (`escenas/escena_ala_este_planta_baja.blend`, sin fachada fusionada). `escena_fachada_360.blend`, `09_MAESTRO_REALISMO.blend`, `02_M6_PB_RAO_ESTANDAR.blend` y `escena_rao_pb_m6.blend` permanecen **sin modificar**.
+> **Fecha:** `2026-12-26` (`commit f5f1b32`)  
+> **Estado:** **Completado, limpiado a 100 % solo interior (`302.77 MB`), validado visualmente en GPU T4 (`Blender 4.5.9 LTS + AgX`) e INTEGRADO dentro del maestro unificado `09_MAESTRO_REALISMO.blend`.**  
+> **Alcance:** Módulo aislado `02B` (`4,754` objetos solo interior tras remover `391` elementos exteriores/fachada/acera/pérgola/matas/puertas y vidrios de recepción vía `scripts/pb_ala_este/limpiar_exterior_y_frente_02b.py`). Los módulos base legados (`escena_fachada_360.blend`, `02_M6_PB_RAO_ESTANDAR.blend` y `escena_rao_pb_m6.blend`) permanecen intactos.
 
 ---
 
-## 1. Archivos Publicados y Verificación de Integridad
+## 1. Archivos Publicados y Verificación de Integridad (`f5f1b32`)
 
-| Ubicación | Ruta | Tamaño | SHA-256 |
+| Ubicación | Ruta | Tamaño | Hash verificado |
 | :--- | :--- | ---: | :--- |
-| **Módulo aislado raíz (local + Drive)** | `escenas/escena_ala_este_planta_baja.blend` | `312.66 MB` (`312,662,244 B`) | `4197952cf1e6f9587778578b96b07a74ae4361adb2ce1ede7e8dc93d82cf62c1` |
-| **Copia de trabajo (local + Drive)** | `escenas/trabajo/00_realismo/02B_PB_Ala_Este_Modificada_Optimizada.blend` | `312.66 MB` (`312,662,244 B`) | `4197952cf1e6f9587778578b96b07a74ae4361adb2ce1ede7e8dc93d82cf62c1` |
-| **Entregable con nombre claro (Drive)** | `01_Entregables y Finales/Escenas_3D_Nombres_Claros/02B_Edificio_IUAC_Planta_Baja_Ala_Este_Modificada_Optimizada.blend` | `312.66 MB` (`312,662,244 B`) | `4197952cf1e6f9587778578b96b07a74ae4361adb2ce1ede7e8dc93d82cf62c1` |
+| **Copia de trabajo (local + Drive)** | `escenas/trabajo/00_realismo/02B_PB_Ala_Este_Modificada_Optimizada.blend` | **`302.77 MB`** | MD5 `ba7fe26b4e0c6d41aeab702fe35ad965` · SHA-256 `36d0fb8f7ac9c39e2d012a9c59fa8b0e6646eecc27ad60958be6a125fcea709c` |
+| **Entregable con nombre claro (Drive)** | `01_Entregables y Finales/Escenas_3D_Nombres_Claros/02B_Edificio_IUAC_Planta_Baja_Ala_Este_Modificada_Optimizada.blend` | **`302.77 MB`** | MD5 `ba7fe26b4e0c6d41aeab702fe35ad965` · SHA-256 `36d0fb8f7ac9c39e2d012a9c59fa8b0e6646eecc27ad60958be6a125fcea709c` |
+| **Maestro unificado con `02B` integrado** | `escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend` (`09R`) | **`1,435.13 MB`** (`1,435,130,095 B`) | MD5 `4cf239131213ee7f5b778ae4324b4a7d` · SHA-256 `98cc1ac4871da72d375c7c9692d77025193d6a2873855a10147c4e7322438b71` |
 | **Renders QA T4 (local + Drive)** | `renders/trabajo/00_pb_ala_este_modificada_qa/*.png` | `3` vistas (`1920×1350`) | `AgX - Medium High Contrast` |
 | **Planos limpios 1:100 (Drive)** | `renders/trabajo/00_pb_ala_este_modificada_qa/planos_limpios_1_100/` | `00`–`09` (PDF/PNG + overlays) | Calibrados al origen `(0,0)` |
-| **Scripts reproducibles (Git + Drive)** | `scripts/pb_ala_este/` | `4` scripts Python | Ver §4 |
+| **Scripts reproducibles (Git + Drive)** | `scripts/pb_ala_este/` + `scripts/realismo/integrar_pb_02b_y_fachada_34v_en_09_maestro.py` | `6` scripts Python | Ver §4 y §5 |
 
 ---
 
@@ -28,18 +28,20 @@
 | **Baño Norte ampliado** | Ensanchado simétricamente (`3.50 → 6.50 m`, `X_door = [10.34, 16.84]`, `Y_door = [28.00, 35.30]`); WCs, cambiador y 3 duchas desplazados al Oeste; lavamanos y banca al Este; ducha #3 cerrada (`Mesh_885_close`) | `A4_wc_moved=40`, `A4_sh_moved=25`, `A4_sh_close=1`, `A4_bn_mob=20`, `max_Y_wall = 35.31 m` (`≤ 35.34`) |
 | **Puerta Este `INAC`** | Reubicada `-1.08 m` al Sur (`Y_door = [27.00, 27.84]`, división de muro `Mesh_788/789`) | `A3_inac_split=2` |
 | **Parches QA finales** | `Bano_Ducha_001..003` ajustadas a `X ≥ 15.60, Y ≤ 35.15`; `Rodapies_Faltantes_Globales` recortados (`max_y_w = 34.675`, `max_y_all = 35.280`); `Mesh_37` bajada `-0.003 m` (`Z = 0.237 m`) eliminando Z-fighting con `Mesh_32` en Secretaría | `0` sillas fuera del muro, `0` recuadro negro en Secretaría, `0` Z-fighting |
+| **Limpieza solo interior (`02B` final)** | Remoción de **`391` elementos exteriores** (fachada, acera, pérgola, matas, puertas y vidrios de recepción) mediante `scripts/pb_ala_este/limpiar_exterior_y_frente_02b.py` | **`4,754` objetos** solo interior, `0` imágenes sin empaquetar, `302.77 MB` |
 
 ---
 
 ## 3. Optimización Aplicada
 
-| Métrica | Original (`868.74 MB`) | Optimizado (`312.66 MB`) | Mejora |
-| :--- | ---: | ---: | ---: |
-| **Tamaño en disco** | `868.74 MB` | **`312.66 MB`** | **`-556.08 MB (-64.0%)`** |
-| **Mallas únicas** | `3,462` | `2,215` | `1,289` vínculos instanciados seguros (excluyendo `01_Estructura` y `02_Techos_LED`) |
-| **Polígonos únicos** | `3,274,070` | `1,702,702` | `44` props pesados decimados (`-1,267,972` polis) + `27` `SUBSURF` eliminados / `215` limitados a nivel `1` |
-| **Texturas empaquetadas** | `748.19 MB` | `231.27 MB` | `53` duplicados SHA-256 unificados + `249` texturas reescaladas (`512/1024/2048 px`) |
-| **Errores `Auto Smooth`** | `243` | `0` | Corregidos en origen |
+| Métrica | Original (`868.74 MB`) | Etapa pre-limpieza (`312.66 MB`) | **`02B` final solo interior (`302.77 MB`)** | Mejora total |
+| :--- | ---: | ---: | ---: | ---: |
+| **Tamaño en disco** | `868.74 MB` | `312.66 MB` (`-64.0%`) | **`302.77 MB`** | **`-565.97 MB (-65.1%)`** |
+| **Objetos** | — | `5,145` | **`4,754`** | `-391` elementos exteriores |
+| **Mallas únicas** | `3,462` | `2,215` | Deduplicadas (sin `01_Estructura` ni `02_Techos_LED`) | `1,289` vínculos instanciados seguros |
+| **Polígonos únicos** | `3,274,070` | `1,702,702` | `44` props decimados (`-1,267,972` polis) | `27 SUBSURF` eliminados / `215` limitados a nivel `1` |
+| **Texturas empaquetadas** | `748.19 MB` | `231.27 MB` | **`0` sin empaquetar** | `53` duplicados SHA-256 unificados + `249` reescaladas |
+| **Errores `Auto Smooth`** | `243` | `0` | **`0`** | Corregidos en origen |
 
 ---
 
@@ -56,16 +58,19 @@
 - **Scripts versionados en `scripts/pb_ala_este/`:**
   - `modificar_y_optimizar_ala_este_pb.py`
   - `patch_qa_ala_este_pb.py`
+  - `limpiar_exterior_y_frente_02b.py`
   - `generar_planos_limpios_sin_leyenda.py`
   - `colab_t4_render_validacion_pb.py`
 
 ---
 
-## 5. Próximo Paso Oficial (Integración en `09_MAESTRO_REALISMO.blend`)
+## 5. Estado de Integración en `09_MAESTRO_REALISMO.blend` (`COMPLETADO`)
 
-Con el módulo aislado `02B` aprobado y resguardado de forma independiente, el siguiente paso es:
-1. **Modificar la geometría de la fachada Este/NE** directamente sobre **`09_MAESTRO_REALISMO.blend`** (modelo maestro de alta calidad) siguiendo los `34` vértices calibrados en Google Satellite `z=20` (`u0..u11` + OSM `v13..v34`, `SAT_Y_OFFSET_M = +1.7240 m`, `ΔX = 0.000 m`):
-   - `u0=(30.15, 0.00)`, `u1=(30.15, 6.49)`, `u2=(33.94, 6.49)`, `u3=(33.94, 10.51)`, `u4=(30.90, 10.51)`, `u5=(30.90, 19.36)`, `u6=(33.49, 19.36)`, `u7=(33.49, 27.25)`, `u8=(42.31, 27.25)`, `u9=(42.31, 35.78)`, `u10=(20.65, 35.78)`, `u11=(20.65, 45.60)`.
-   - Alinear `IUAC_Este_Ventana_Aluminio` y `IUAC_Este_Visera_Gris` a `X_ext = 30.15` y mantener `Airside_Porton_Embarque_05` dentro de `X_ext ≤ 20.65`.
-2. **Integrar este módulo aislado (`02B`)** alineado al origen universal `Origen (0,0) = Centro Puerta Principal` (`X_ext = X_esc + 3.44 m`, `Y_ext = Y_esc + 0.44 m`), excluyendo plantillas `*_Tpl_*` del parentado para preservar el posicionamiento exacto de instancias (`Auditorio_Sillas_Estudiantes`, etc.).
-3. Re-validar en **Blender 4.5.9 LTS + AgX** sobre GPU T4 y resolver el pequeño tramo de losa frontal SE (`Aula November`), el patio/caseta Este vacío (`u7..u9`) y la ventanería definitiva de los tramos Este/NE modificados.
+La integración en **`09_MAESTRO_REALISMO.blend` (`09R`)** fue **completada y validada el 2026-12-26** mediante `scripts/realismo/integrar_pb_02b_y_fachada_34v_en_09_maestro.py` (parte de la etapa 2 de `04_Trabajo en equipo/pipeline_maestro.json`):
+
+1. **Fachada Este/NE 34v (`u0..u11` + OSM `v13..v34`, `SAT_Y_OFFSET_M = +1.7240 m`):** `16` muros y `12` copings con `0` solapes 3D, entrecalles unidas en `u10`, muro azul divisorio extendido hasta `X=42.46` con botagua y remate exterior, barandilla perimetral roja de `46` postes dividida en ambas caras del muro azul, alero SE limpio (`u0_u1_Alero Z<=3.45`, cierre Este `X=30.35`), equipos NE asentados en `Z=3.89`, acera frontal al ras del muro amarillo (`Y=-2.05, X=3.60`) y `Mesh_4054` recortada a `X<=33.75`.
+2. **Integración `02B` 100 % solo interior:** insertada en origen local-B `(+3.44, +0.44, 0.00)` dentro de `INT_FINAL_Edificio_IUAC_Root`, excluyendo plantillas `*_Tpl_*` del parentado para preservar instancias (`Auditorio_Sillas_Estudiantes`, etc.).
+3. **Certificación del maestro unificado `09R` (`f5f1b32`):**
+   - `1,435.13 MB` (`1,435,130,095 B`), MD5 `4cf239131213ee7f5b778ae4324b4a7d`, SHA-256 `98cc1ac4871da72d375c7c9692d77025193d6a2873855a10147c4e7322438b71`.
+   - `15,035` objetos · `8,962` mallas · `2,430` imágenes empaquetadas (`0` sin empaquetar) · defaults seguros `64 spp + OPENIMAGEDENOISE`.
+   - **`10/10` vistas Tesla T4 (`Blender 4.5.9 LTS + AgX + OPTIX + OPENIMAGEDENOISE`)** y **Vialidad `8/8 PASS`** (`validar_gate_vialidad_svbc.py`).

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CI dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest ruff pillow numpy
+
+      - name: Compile check (fail on SyntaxWarning)
+        run: |
+          git ls-files -z '*.py' | xargs -0 python -W error::SyntaxWarning -m py_compile
+
+      - name: Ruff lint (core, pipeline, tests)
+        run: |
+          ruff check scripts/iuac_core scripts/build_master_pipeline.py tests
+
+      - name: Run pytest suite
+        run: |
+          pytest -v
+
+      - name: Master pipeline dry-run
+        run: |
+          python scripts/build_master_pipeline.py --dry-run
+
+      - name: Reject new or modified files > 5 MB
+        run: |
+          BASE_REF="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE_REF" ] || [ "$BASE_REF" = "0000000000000000000000000000000000000000" ]; then
+            BASE_REF="HEAD~1"
+          fi
+          git diff --name-only --diff-filter=AM "$BASE_REF" HEAD | while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            SZ=$(stat -c%s "$f")
+            if [ "$SZ" -gt 5242880 ]; then
+              echo "::error::Archivo > 5 MB detectado: $f ($SZ bytes)"
+              exit 1
+            fi
+          done

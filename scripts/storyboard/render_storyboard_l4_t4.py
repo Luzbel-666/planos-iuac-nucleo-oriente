@@ -1,0 +1,1707 @@
+"""
+scripts/storyboard/render_storyboard_l4_t4.py
+
+Runner headless para renderizar las 34 viñetas del Storyboard IUAC (1.5 -> 7.5)
+DIRECTAMENTE desde `10_MAESTRO_REALISMO_L4.blend` (ESTRICTAMENTE SOLO LECTURA)
+en una instancia dedicada Google Colab GPU Tesla T4 (`sb_l4_t4`).
+
+Perfil estricto T4 / Blender 4.5.9 LTS:
+  - AgX - Medium High Contrast, gamma=1.0
+  - Cycles GPU ONLY (CUDA en host RAM < 20 GiB para evitar OOM de OptiX; CERO CPU fallback)
+  - OPENIMAGEDENOISE GPU (RGB_ALBEDO_NORMAL, ACCURATE) — JAMAS denoiser="OPTIX"
+  - Un subproceso Blender aislado por zona + prune_excluded_in_memory() para caber holgado
+    en 12.67 GiB RAM de Colab T4; fallback automatico a 1 toma por subproceso si una zona falla.
+  - Respaldo progresivo a Google Drive tras cada zona completada.
+
+Variables de entorno (para `colab exec --env ... -f ...`) o flags CLI:
+  SB_PROBE=1 / --probe             -> 960x540 @ 16 spp, out_subdir=l4_t4_probe
+  SB_ONLY=v1_5,v2_1 / --shots      -> subconjunto de tomas
+  SB_ZONES=exterior_day / --zones  -> subconjunto de zonas
+  SB_RES=1280x720 / --res
+  SB_SPP=48 / --spp
+  SB_SKIP_EXISTING=1 / --skip-existing
+  SB_OUT_SUBDIR=l4_t4 / --out-subdir
+  SB_ISOLATED=1 / --isolated-per-shot
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes
+import gc
+import importlib.util
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+B45_DIR = Path("/content/blender45")
+B45_BIN = B45_DIR / "blender"
+B45_URL = "https://download.blender.org/release/Blender4.5/blender-4.5.9-linux-x64.tar.xz"
+DRIVE_ROOT = Path("/content/drive/MyDrive/Planos IUAC")
+DRIVE_BLEND_DEFAULT = DRIVE_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L4.blend"
+LOCAL_BLEND_DEFAULT = Path("/content/10_MAESTRO_REALISMO_L4.blend")
+ASSETS_DIR = Path("/content/l4_assets")
+GOLDEN_HDRI_4K = ASSETS_DIR / "qwantani_late_afternoon_puresky_4k.exr"
+GOLDEN_HDRI_2K = ASSETS_DIR / "qwantani_late_afternoon_puresky_2k.exr"
+UA = {"User-Agent": "Mozilla/5.0"}
+
+# Orden canonico de zonas y tomas (34 shots: v1_5 .. v7_5)
+ZONE_ORDER = [
+    "exterior_day",
+    "staircase_fpv",
+    "planta_alta",
+    "pb_02b",
+    "app_m5",
+    "twr_sim",
+    "twr_real_golden",
+    "exterior_golden",
+]
+
+SHOT_ORDER = [
+    "v1_5",
+    "v2_1", "v2_2", "v2_3", "v2_4", "v2_5", "v4_2", "v4_3",
+    "v2_6", "v2_7", "v2_8",
+    "v3_1", "v3_2", "v3_3", "v3_4", "v3_5", "v3_6",
+    "v3_7", "v4_1", "v5_1", "v5_2", "v5_3", "v5_4",
+    "v5_5", "v6_1", "v6_2",
+    "v6_3", "v6_4",
+    "v6_5",
+    "v7_1", "v7_2", "v7_3", "v7_4", "v7_5",
+]
+
+SHOT_TO_ZONE = {
+    "v1_5": "exterior_day",
+    "v2_1": "exterior_day", "v2_2": "exterior_day", "v2_3": "exterior_day",
+    "v2_4": "exterior_day", "v2_5": "exterior_day", "v4_2": "exterior_day", "v4_3": "exterior_day",
+    "v2_6": "staircase_fpv", "v2_7": "staircase_fpv", "v2_8": "staircase_fpv",
+    "v3_1": "planta_alta", "v3_2": "planta_alta", "v3_3": "planta_alta",
+    "v3_4": "planta_alta", "v3_5": "planta_alta", "v3_6": "planta_alta",
+    "v3_7": "pb_02b", "v4_1": "pb_02b", "v5_1": "pb_02b",
+    "v5_2": "pb_02b", "v5_3": "pb_02b", "v5_4": "pb_02b",
+    "v5_5": "app_m5", "v6_1": "app_m5", "v6_2": "app_m5",
+    "v6_3": "twr_sim", "v6_4": "twr_sim",
+    "v6_5": "twr_real_golden",
+    "v7_1": "exterior_golden", "v7_2": "exterior_golden", "v7_3": "exterior_golden",
+    "v7_4": "exterior_golden", "v7_5": "exterior_golden",
+}
+
+
+def check_gpu() -> dict[str, Any]:
+    res = subprocess.run(
+        ["nvidia-smi", "--query-gpu=name,memory.total,memory.used", "--format=csv,noheader"],
+        capture_output=True,
+        text=True,
+    )
+    info = res.stdout.strip()
+    print(f"[SB_L4] GPU: {info} {res.stderr.strip()}", flush=True)
+    if res.returncode != 0 or not info:
+        raise RuntimeError("No se detecto GPU NVIDIA en Colab — abortando (sin fallback CPU).")
+    free = subprocess.run(["free", "-h"], capture_output=True, text=True)
+    print(free.stdout.strip(), flush=True)
+    return {"nvidia_smi": info}
+
+
+def ensure_blender45() -> None:
+    if not B45_BIN.is_file():
+        t0 = time.time()
+        print("[SB_L4] Descargando Blender 4.5.9 LTS...", flush=True)
+        tar_p = Path("/content/blender-4.5.9.tar.xz")
+        subprocess.run(["wget", "-q", "-O", str(tar_p), B45_URL], check=True)
+        B45_DIR.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["tar", "-xf", str(tar_p), "-C", str(B45_DIR), "--strip-components=1"], check=True)
+        tar_p.unlink(missing_ok=True)
+        print(f"[SB_L4] Blender 4.5.9 LTS listo en {time.time() - t0:.1f}s", flush=True)
+    ver = subprocess.run([str(B45_BIN), "--version"], capture_output=True, text=True)
+    if ver.returncode != 0:
+        subprocess.run(["apt-get", "update", "-qq"], check=True)
+        subprocess.run(
+            [
+                "apt-get", "install", "-y", "-qq",
+                "libxrender1", "libxi6", "libxxf86vm1", "libxfixes3", "libgl1", "libegl1", "xvfb",
+            ],
+            check=True,
+        )
+        ver = subprocess.run([str(B45_BIN), "--version"], capture_output=True, text=True, check=True)
+    print("[SB_L4] " + ver.stdout.splitlines()[0], flush=True)
+
+
+def ensure_golden_hdri() -> Path:
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    if GOLDEN_HDRI_4K.is_file() and GOLDEN_HDRI_4K.stat().st_size > 1_000_000:
+        print(f"[SB_L4] HDRI Golden 4K listo: {GOLDEN_HDRI_4K.stat().st_size / 1048576:.1f} MB", flush=True)
+        return GOLDEN_HDRI_4K
+    try:
+        req = urllib.request.Request("https://api.polyhaven.com/files/qwantani_late_afternoon_puresky", headers=UA)
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        for res_key, dst in (("4k", GOLDEN_HDRI_4K), ("2k", GOLDEN_HDRI_2K)):
+            try:
+                url = data["hdri"][res_key]["exr"]["url"]
+                print(f"[SB_L4] Descargando Poly Haven Golden {res_key}...", flush=True)
+                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+                    dst.write_bytes(r.read())
+                print(f"[SB_L4] HDRI Golden {res_key} OK: {dst.stat().st_size / 1048576:.1f} MB", flush=True)
+                return dst
+            except Exception as e:
+                print(f"[SB_L4] WARN fallo descarga {res_key}: {e}", flush=True)
+    except Exception as e:
+        print(f"[SB_L4] WARN no se pudo consultar Poly Haven: {e}", flush=True)
+    return GOLDEN_HDRI_2K if GOLDEN_HDRI_2K.is_file() else GOLDEN_HDRI_4K
+
+
+def sync_blend(blend_path: Path) -> Path:
+    if blend_path.is_file() and blend_path.stat().st_size > 100_000_000:
+        print(f"[SB_L4] Blend presente: {blend_path} ({blend_path.stat().st_size / 1048576:.1f} MB)", flush=True)
+        return blend_path
+    if blend_path == LOCAL_BLEND_DEFAULT and DRIVE_BLEND_DEFAULT.is_file():
+        t0 = time.time()
+        print(f"[SB_L4] Copiando {DRIVE_BLEND_DEFAULT.name} a SSD local...", flush=True)
+        shutil.copy2(DRIVE_BLEND_DEFAULT, LOCAL_BLEND_DEFAULT)
+        print(f"[SB_L4] Copia lista en {time.time() - t0:.1f}s ({LOCAL_BLEND_DEFAULT.stat().st_size / 1048576:.1f} MB)", flush=True)
+        return LOCAL_BLEND_DEFAULT
+    raise FileNotFoundError(f"No se encontro {blend_path} ni en Drive ({DRIVE_BLEND_DEFAULT}).")
+
+
+def _get_vram_used_mb() -> int:
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+        )
+        return int(r.stdout.strip().splitlines()[0]) if r.returncode == 0 and r.stdout.strip() else -1
+    except Exception:
+        return -1
+
+
+def _host_ram_gib() -> float:
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                kb = int(line.split()[1])
+                return kb / (1024.0 * 1024.0)
+    except Exception:
+        pass
+    return 64.0
+
+
+def _ensure_pillow() -> bool:
+    try:
+        import PIL  # noqa: F401
+        return True
+    except ImportError:
+        try:
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "Pillow"], check=True)
+            return True
+        except Exception as exc:
+            print(f"[SB_L4] WARN no se pudo instalar Pillow: {exc}", flush=True)
+            return False
+
+
+def _build_contact_sheet(img_dir: Path, shot_ids: list[str], title: str) -> Path | None:
+    if not _ensure_pillow():
+        return None
+    from PIL import Image, ImageDraw, ImageFont
+
+    present = [sid for sid in shot_ids if (img_dir / f"{sid}.png").is_file() and (img_dir / f"{sid}.png").stat().st_size > 10_000]
+    if not present:
+        return None
+    cols = 5 if len(present) > 12 else min(4, max(1, len(present)))
+    tw, th, pad, hh = 384, 216, 10, 48
+    rows = (len(present) + cols - 1) // cols
+    canvas = Image.new("RGB", (cols * tw + (cols + 1) * pad, hh + rows * th + (rows + 1) * pad), (10, 15, 26))
+    draw = ImageDraw.Draw(canvas)
+    try:
+        ft = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
+        fl = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+    except Exception:
+        ft = ImageFont.load_default()
+        fl = ImageFont.load_default()
+    draw.text((pad, 13), title, fill=(240, 246, 255), font=ft)
+    for i, sid in enumerate(present):
+        r, c = divmod(i, cols)
+        x0 = pad + c * (tw + pad)
+        y0 = hh + pad + r * (th + pad)
+        p = img_dir / f"{sid}.png"
+        try:
+            with Image.open(p).convert("RGB") as im:
+                im = im.resize((tw, th), Image.Resampling.LANCZOS)
+                canvas.paste(im, (x0, y0))
+        except Exception:
+            draw.rectangle([x0, y0, x0 + tw, y0 + th], fill=(80, 20, 20))
+        draw.rectangle([x0, y0, x0 + 96, y0 + 24], fill=(8, 16, 32))
+        draw.text((x0 + 8, y0 + 4), sid.upper().replace("_", "."), fill=(250, 204, 21), font=fl)
+    out = img_dir / "contact_sheet_l4.png"
+    canvas.save(out, format="PNG")
+    print(f"[SB_L4] Contact sheet -> {out} ({len(present)} frames)", flush=True)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Codigo ejecutado dentro de Blender 4.5.9 LTS (--in-blender)
+# ---------------------------------------------------------------------------
+def _run_in_blender(args: argparse.Namespace) -> int:
+    import bpy
+    from mathutils import Vector
+
+    out_dir = Path(args.out_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    res_x, res_y = [int(v) for v in args.res.lower().split("x")]
+    spp = int(args.spp)
+    selected = [s.strip().lower() for s in args.shots.split(",") if s.strip()]
+    golden_hdri_path = Path(args.golden_hdri) if args.golden_hdri else GOLDEN_HDRI_4K
+    zone_name = str(args.zone_override or "").strip().lower()
+    if not zone_name and selected:
+        zone_name = SHOT_TO_ZONE.get(selected[0], "")
+
+    # Cargar soporte opcional Worker C (scripts/iuac_core/sectores.py)
+    sectores_mod = None
+    sectores_json = None
+    cand_roots = [DRIVE_ROOT, Path("/content/iuac_repo"), Path("/content")]
+    here_parents = Path(__file__).resolve().parents
+    if len(here_parents) >= 3:
+        cand_roots.append(here_parents[2])
+    for root_cand in cand_roots:
+        sec_cand = root_cand / "scripts" / "iuac_core" / "sectores.py"
+        if sec_cand.is_file():
+            try:
+                spec_mod = importlib.util.spec_from_file_location("iuac_core_sectores_sb", str(sec_cand))
+                if spec_mod and spec_mod.loader:
+                    _sec = importlib.util.module_from_spec(spec_mod)
+                    sys.modules["iuac_core_sectores_sb"] = _sec
+                    spec_mod.loader.exec_module(_sec)
+                    sectores_mod = _sec
+                    json_cand = root_cand / "04_Trabajo en equipo" / "sectores_escena.json"
+                    sectores_json = json_cand if json_cand.is_file() else None
+                    print(f"[SB_L4_BL] sectores.py cargado desde {sec_cand} (json={sectores_json}).", flush=True)
+                    break
+            except Exception as exc:
+                print(f"[SB_L4_BL] WARN no se pudo cargar sectores.py ({sec_cand}): {exc}", flush=True)
+
+    def mem_mb():
+        rss = hwm = -1.0
+        try:
+            for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+                if line.startswith("VmRSS:"):
+                    rss = round(int(line.split()[1]) / 1024.0, 1)
+                elif line.startswith("VmHWM:"):
+                    hwm = round(int(line.split()[1]) / 1024.0, 1)
+        except Exception:
+            pass
+        return rss, hwm
+
+    def trim_ram():
+        gc.collect()
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass
+
+    def zone_tex_limit(z: str) -> str:
+        req = str(args.tex_limit).upper()
+        if req != "AUTO":
+            return req
+        if z in ("planta_alta", "pb_02b", "app_m5"):
+            return "2048"
+        return "1024"
+
+    def setup_cycles_l4(scene, tex_lim: str):
+        scene.view_settings.view_transform = "AgX"
+        try:
+            scene.view_settings.look = "AgX - Medium High Contrast"
+        except Exception:
+            scene.view_settings.look = "None"
+        scene.view_settings.exposure = 0.0
+        scene.view_settings.gamma = 1.0
+
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        backend_used = "CPU"
+        gpus_used = []
+        req_backend = str(args.backend).upper()
+        host_ram = _host_ram_gib()
+        if req_backend == "CUDA" or (req_backend == "AUTO" and host_ram < 20.0):
+            backends_to_try = ("CUDA",)
+        else:
+            backends_to_try = ("OPTIX", "CUDA")
+        for backend in backends_to_try:
+            try:
+                prefs.compute_device_type = backend
+                prefs.get_devices()
+                gpus = [d for d in prefs.devices if d.type == backend]
+                if gpus:
+                    for d in prefs.devices:
+                        d.use = (d.type == backend)
+                        if d.use:
+                            gpus_used.append(f"{d.name} ({d.type})")
+                    backend_used = backend
+                    break
+            except Exception as e:
+                print(f"[SB_L4_BL] Backend {backend} no disp: {e}", flush=True)
+        if backend_used == "CPU":
+            raise RuntimeError("No hay backend GPU Cycles disponible — abortando (sin fallback CPU).")
+
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "GPU"
+        scene.cycles.samples = spp
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = 0.03 if spp <= 20 else 0.018
+        if hasattr(scene.cycles, "adaptive_min_samples"):
+            scene.cycles.adaptive_min_samples = min(16, spp)
+        scene.cycles.use_animated_seed = True
+        if hasattr(scene.cycles, "pixel_filter_type"):
+            scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
+        if hasattr(scene.cycles, "filter_width"):
+            scene.cycles.filter_width = 1.00
+
+        # Siempre OPENIMAGEDENOISE GPU (jamas denoiser="OPTIX")
+        scene.cycles.use_denoising = True
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        if hasattr(scene.cycles, "denoising_prefilter"):
+            scene.cycles.denoising_prefilter = "ACCURATE"
+        if hasattr(scene.cycles, "denoising_use_gpu"):
+            scene.cycles.denoising_use_gpu = True
+
+        scene.cycles.max_bounces = 10
+        scene.cycles.diffuse_bounces = 5
+        scene.cycles.glossy_bounces = 5
+        scene.cycles.transmission_bounces = 8
+        scene.cycles.transparent_max_bounces = 12
+        if hasattr(scene.cycles, "volume_bounces"):
+            scene.cycles.volume_bounces = 0
+        if hasattr(scene.cycles, "use_light_tree"):
+            scene.cycles.use_light_tree = False
+        if hasattr(scene.cycles, "texture_limit_render"):
+            scene.cycles.texture_limit_render = tex_lim
+        scene.cycles.use_auto_tile = True
+        scene.cycles.tile_size = 1024
+
+        scene.render.use_simplify = True
+        scene.render.simplify_subdivision = 0
+        scene.render.simplify_subdivision_render = 0
+        scene.render.use_persistent_data = False
+        scene.render.resolution_x = res_x
+        scene.render.resolution_y = res_y
+        scene.render.resolution_percentage = 100
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_mode = "RGB"
+
+        print(
+            f"[SB_L4_BL] Blender={bpy.app.version_string} | CM={scene.view_settings.view_transform}/{scene.view_settings.look} "
+            f"| Backend={backend_used} {gpus_used} | OIDN GPU | {res_x}x{res_y} | {spp} spp | tex={tex_lim} | zone={zone_name}",
+            flush=True,
+        )
+        return backend_used
+
+    def snapshot_layer_cols(scene):
+        snap_ex, snap_hr = {}, {}
+
+        def walk(lc):
+            snap_ex[lc.name] = bool(lc.exclude)
+            snap_hr[lc.name] = bool(lc.collection.hide_render)
+            for ch in lc.children:
+                walk(ch)
+
+        walk(scene.view_layers[0].layer_collection)
+        return snap_ex, snap_hr
+
+    def _sync_compositor_rlayers(scene, vl_name: str):
+        if getattr(scene, "use_nodes", False) and getattr(scene, "node_tree", None):
+            for node in scene.node_tree.nodes:
+                if node.type == "R_LAYERS" and node.layer != vl_name:
+                    node.layer = vl_name
+
+    def _unexclude_branch(target_vl, col_name: str):
+        """Des-excluye la coleccion y sus ancestros SIN encender hermanas no deseadas."""
+        c = bpy.data.collections.get(col_name)
+        if c is not None:
+            c.hide_viewport = False
+            c.hide_render = False
+        on_path = set()
+
+        def find_path(lc):
+            hit = (lc.collection.name == col_name)
+            for ch in lc.children:
+                if find_path(ch):
+                    hit = True
+            if hit:
+                on_path.add(lc.collection.name)
+            return hit
+
+        find_path(target_vl.layer_collection)
+        if not on_path:
+            return False
+
+        def apply_path(lc):
+            cn = lc.collection.name
+            if cn == col_name:
+                lc.exclude = False
+                lc.collection.hide_render = False
+                return
+            if cn in on_path:
+                was_ex = bool(lc.exclude)
+                if was_ex:
+                    lc.exclude = False
+                    lc.collection.hide_render = False
+                    for ch in lc.children:
+                        if ch.collection.name not in on_path:
+                            ch.exclude = True
+                for ch in lc.children:
+                    if ch.collection.name in on_path:
+                        apply_path(ch)
+
+        apply_path(target_vl.layer_collection)
+        target_vl.update()
+        return True
+
+    def force_twr_real_visible(target_vl):
+        for cname in ("SEC_02D_Piso3_Torre_TWR", "M2_TWR_Interior_Realista", "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL"):
+            c = bpy.data.collections.get(cname)
+            if c is not None:
+                c.hide_viewport = False
+                c.hide_render = False
+
+        def _col_objs(root_col):
+            out = []
+            stack = [root_col]
+            seen = set()
+            while stack:
+                cc = stack.pop()
+                if cc is None or cc.name in seen:
+                    continue
+                seen.add(cc.name)
+                out.extend(list(cc.objects))
+                stack.extend(list(cc.children))
+            return out
+
+        sim_c = bpy.data.collections.get("M2_Sim_Estado_SIMULADOR")
+        if sim_c is not None:
+            sim_c.hide_viewport = True
+            sim_c.hide_render = True
+            for o in _col_objs(sim_c):
+                try:
+                    o.hide_render = True
+                except Exception:
+                    pass
+        real_c = bpy.data.collections.get("M2_Sim_Estado_REAL")
+        if real_c is not None:
+            for o in _col_objs(real_c):
+                try:
+                    o.hide_render = False
+                except Exception:
+                    pass
+
+        for nm in ("M2_TWR_Interior_Realista", "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL"):
+            _unexclude_branch(target_vl, nm)
+
+        def hide_sim_lc(lc):
+            if lc.collection.name == "M2_Sim_Estado_SIMULADOR":
+                lc.exclude = True
+                lc.collection.hide_render = True
+                return
+            for ch in lc.children:
+                hide_sim_lc(ch)
+
+        hide_sim_lc(target_vl.layer_collection)
+        target_vl.update()
+
+    def set_twr_mode(scene, sim_active: bool):
+        col_fixed = bpy.data.collections.get("M2_Sim_Hardware_Fijo")
+        col_real = bpy.data.collections.get("M2_Sim_Estado_REAL")
+        col_sim = bpy.data.collections.get("M2_Sim_Estado_SIMULADOR")
+        if col_fixed:
+            col_fixed.hide_viewport = False
+            col_fixed.hide_render = False
+        if col_real:
+            col_real.hide_viewport = sim_active
+            col_real.hide_render = sim_active
+            for o in list(col_real.all_objects):
+                try:
+                    o.hide_viewport = sim_active
+                    o.hide_render = sim_active
+                except Exception:
+                    pass
+        if col_sim:
+            col_sim.hide_viewport = not sim_active
+            col_sim.hide_render = not sim_active
+            for o in list(col_sim.all_objects):
+                try:
+                    o.hide_viewport = not sim_active
+                    o.hide_render = not sim_active
+                except Exception:
+                    pass
+
+        target_vl = bpy.context.view_layer
+
+        def sync_lc(lc):
+            cn = lc.collection.name
+            if cn == "M2_Sim_Estado_REAL":
+                lc.exclude = sim_active
+            elif cn == "M2_Sim_Estado_SIMULADOR":
+                lc.exclude = not sim_active
+            elif cn == "M2_Sim_Hardware_Fijo":
+                lc.exclude = False
+            for ch in lc.children:
+                sync_lc(ch)
+
+        sync_lc(target_vl.layer_collection)
+
+        led_mat = bpy.data.materials.get("LED_Techo_Cabina_TWR")
+        if led_mat and led_mat.use_nodes and led_mat.node_tree:
+            bsdf = next((n for n in led_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf and "Emission Strength" in bsdf.inputs and not bsdf.inputs["Emission Strength"].is_linked:
+                bsdf.inputs["Emission Strength"].default_value = 0.15 if sim_active else 2.2
+
+        targets = {
+            "M2_Luz_Techo_Norte": (0.5, (0.55, 0.78, 1.0)) if sim_active else (18.0, (0.85, 0.92, 1.0)),
+            "M2_Luz_Techo_Sur": (0.4, (0.55, 0.78, 1.0)) if sim_active else (14.0, (0.85, 0.92, 1.0)),
+            "M2_Luz_Consola_O": (2.6, (0.50, 0.78, 1.0)) if sim_active else (6.5, (0.55, 0.80, 1.0)),
+            "M2_Luz_Consola_E": (2.6, (0.50, 0.78, 1.0)) if sim_active else (6.5, (0.55, 0.80, 1.0)),
+        }
+        for lname, (en, col) in targets.items():
+            lo = bpy.data.objects.get(lname)
+            if lo and lo.type == "LIGHT":
+                lo.hide_render = False
+                lo.data.energy = en
+                lo.data.color = col
+        target_vl.update()
+
+    def apply_fallback_zone(scene, zone, snap_ex, snap_hr, target_vl):
+        def should_exclude(name, parent_ex):
+            if parent_ex:
+                return True
+            nl = name.lower()
+            if name == "Scene Collection":
+                return False
+            if zone in ("exterior_day", "exterior_golden"):
+                return any(k in nl for k in ("m1_pa_", "m5_", "pb_ala_este_02b", "m6_", "07b_int_", "realismo_volumetria_hero"))
+            if zone == "pb_02b":
+                return any(k in nl for k in (
+                    "m5_", "m1_pa_", "m2_twr_interior", "entorno_50km",
+                    "grama_3d", "terreno_modulos", "pantano", "cerros", "hangar",
+                    "m4_", "m3_", "bismarckia", "cerca", "garita", "vias_acceso",
+                    "carport", "vehic", "auto", "estacionamiento", "deportiv",
+                    "horizonte", "conas", "postes", "flora", "arbol", "palma",
+                    "realismo_cloud_gobo", "realismo_volumetria_hero",
+                ))
+            if zone in ("planta_alta", "staircase_fpv"):
+                drop = [
+                    "m5_", "pb_ala_este_02b", "m6_", "m2_twr_interior", "entorno_50km",
+                    "terreno_modulos", "pantano", "cerros", "hangar",
+                    "m4_", "m3_", "deportiv", "horizonte", "conas", "realismo_cloud_gobo",
+                ]
+                if zone == "planta_alta":
+                    drop.extend(["grama_3d", "bismarckia", "cerca", "garita", "vias_acceso", "carport", "vehic", "auto", "estacionamiento", "postes", "flora", "arbol", "palma"])
+                return any(k in nl for k in drop)
+            if zone == "app_m5":
+                return any(k in nl for k in (
+                    "pb_ala_este_02b", "m6_", "m1_pa_", "m2_twr_interior", "entorno_50km",
+                    "grama_3d", "terreno_modulos", "pantano", "cerros", "hangar",
+                    "m4_", "m3_", "bismarckia", "cerca", "garita", "vias_acceso",
+                    "carport", "vehic", "auto", "estacionamiento", "deportiv",
+                    "horizonte", "conas", "postes", "flora", "arbol", "palma",
+                    "realismo_cloud_gobo",
+                ))
+            if zone in ("twr_sim", "twr_real_golden"):
+                return any(k in nl for k in ("pb_ala_este_02b", "m6_", "m1_pa_", "m5_", "m3_comedor", "realismo_volumetria_hero"))
+            return False
+
+        def walk(lc, parent_ex=False):
+            name = lc.collection.name
+            if name == "Scene Collection":
+                for ch in lc.children:
+                    walk(ch, False)
+                return
+            nl = name.lower()
+            force_keep = (
+                (zone == "pb_02b" and "pb_ala_este_02b" in nl)
+                or (zone == "app_m5" and ("m5_" in nl or "07b_int_" in nl))
+                or (zone in ("planta_alta", "staircase_fpv") and ("m1_pa_" in nl or "07b_int_" in nl))
+                or (zone == "staircase_fpv" and ("bismarckia" in nl or "estacionamiento" in nl))
+                or (zone in ("exterior_day", "exterior_golden") and "realismo_cloud_gobo" in nl)
+            )
+            ex = should_exclude(name, parent_ex)
+            lc.exclude = False if force_keep else (snap_ex.get(name, False) or ex)
+            lc.collection.hide_render = False if force_keep else (snap_hr.get(name, False) or ex)
+            for ch in lc.children:
+                walk(ch, lc.exclude)
+
+        walk(target_vl.layer_collection, False)
+        _sync_compositor_rlayers(scene, target_vl.name)
+        target_vl.update()
+
+    def set_zone(scene, zone, snap_ex, snap_hr):
+        vl_map = {
+            "exterior_day": "VL_Exterior_Aereo_50km",
+            "exterior_golden": "VL_Exterior_Aereo_50km",
+            "staircase_fpv": "VL_Interior_PA",
+            "planta_alta": "VL_Interior_PA",
+            "pb_02b": "VL_Interior_PB_Ala_Este",
+            "app_m5": "VL_Interior_APP",
+            "twr_sim": "VL_Interior_TWR",
+            "twr_real_golden": "VL_Interior_TWR",
+        }
+        desired_name = vl_map.get(zone, "ViewLayer")
+        target_vl = scene.view_layers.get(desired_name) or scene.view_layers[0]
+        for vl in scene.view_layers:
+            vl.use = (vl.name == target_vl.name)
+        try:
+            bpy.context.window.view_layer = target_vl
+        except Exception:
+            pass
+
+        has_vl = any(vl.name.startswith("VL_") for vl in scene.view_layers)
+        if sectores_mod is not None and has_vl and zone in vl_map:
+            try:
+                sectores_mod.aplicar_perfil_sector(
+                    scene,
+                    target_vl.name,
+                    view_layer=target_vl,
+                    sync_compositor=True,
+                    json_path=sectores_json,
+                )
+            except Exception as exc:
+                print(f"[SB_L4_BL] WARN aplicar_perfil_sector fallo ({exc}), usando fallback.", flush=True)
+                apply_fallback_zone(scene, zone, snap_ex, snap_hr, target_vl)
+        else:
+            apply_fallback_zone(scene, zone, snap_ex, snap_hr, target_vl)
+            _sync_compositor_rlayers(scene, target_vl.name)
+
+        # Ajustes puntuales por zona ANTES de prune_excluded_in_memory
+        if zone in ("exterior_day", "exterior_golden"):
+            force_twr_real_visible(target_vl)
+        elif zone == "staircase_fpv":
+            # Mostrar estacionamiento real y palmeras Bismarckia por los ventanales turquesa
+            _unexclude_branch(target_vl, "SEC_03_Vialidad_Estacionamiento_y_Accesos")
+            _unexclude_branch(target_vl, "Realismo_Palmas_Bismarckia")
+            _unexclude_branch(target_vl, "Realismo_Estacionamiento_Satelital")
+        elif zone == "app_m5":
+            # Mostrar pasillo exterior Piso 2 para la transicion v5_5 desde corredor neutro hacia puerta M5
+            _unexclude_branch(target_vl, "SEC_02E_Recorrido_Comun")
+            _unexclude_branch(target_vl, "07b_Int_Recorrido_Aeropuerto")
+        elif zone == "twr_sim":
+            set_twr_mode(scene, True)
+        elif zone == "twr_real_golden":
+            set_twr_mode(scene, False)
+
+        # Asegurar que Plantillas Tecnicas Ocultas sigan excluidas de render
+        for tpl_sec in ("SEC_09_Plantillas_Tecnicas_Ocultas",):
+            def _ex_tpl(lc):
+                if lc.collection.name == tpl_sec:
+                    lc.exclude = True
+                    lc.collection.hide_render = True
+                    return
+                for ch in lc.children:
+                    _ex_tpl(ch)
+            _ex_tpl(target_vl.layer_collection)
+
+        target_vl.update()
+        return target_vl
+
+    def _collect_vl_active_objs(target_vl):
+        active_objs = set()
+        active_lights = set()
+
+        def walk(lc, parent_ex=False):
+            eff_ex = parent_ex or bool(lc.exclude)
+            if not eff_ex and not lc.collection.hide_render:
+                for o in lc.collection.objects:
+                    active_objs.add(o)
+                    if o.type == "LIGHT" and not o.hide_render:
+                        active_lights.add(o)
+            for ch in lc.children:
+                walk(ch, eff_ex)
+
+        walk(target_vl.layer_collection, False)
+        return active_objs, active_lights
+
+    def prune_excluded_in_memory(scene, target_vl):
+        n_objs_before = len(bpy.data.objects)
+        n_imgs_before = len(bpy.data.images)
+        protected_objs, _ = _collect_vl_active_objs(target_vl)
+
+        for nm in ("INT_FINAL_Edificio_IUAC_Root", "Sol_SVBC_Barcelona"):
+            o = bpy.data.objects.get(nm)
+            if o is not None:
+                protected_objs.add(o)
+        for o in bpy.data.objects:
+            if o.type == "CAMERA":
+                protected_objs.add(o)
+
+        template_cols = set()
+        seen_cols = set()
+        seen_objs = set()
+        seen_ngs = set()
+
+        def _scan_node_tree(nt):
+            if nt is None or nt in seen_ngs:
+                return
+            seen_ngs.add(nt)
+            for node in nt.nodes:
+                for attr in ("object", "collection"):
+                    ref = getattr(node, attr, None)
+                    if isinstance(ref, bpy.types.Object):
+                        protected_objs.add(ref)
+                    elif isinstance(ref, bpy.types.Collection):
+                        template_cols.add(ref)
+                for inp in node.inputs:
+                    dv = getattr(inp, "default_value", None)
+                    if isinstance(dv, bpy.types.Object):
+                        protected_objs.add(dv)
+                    elif isinstance(dv, bpy.types.Collection):
+                        template_cols.add(dv)
+                if node.type == "GROUP" and getattr(node, "node_tree", None) is not None:
+                    _scan_node_tree(node.node_tree)
+
+        changed = True
+        while changed:
+            changed = False
+            for c in list(template_cols):
+                if c in seen_cols:
+                    continue
+                seen_cols.add(c)
+                changed = True
+                for ch in c.children:
+                    if ch not in template_cols:
+                        template_cols.add(ch)
+                for o in c.objects:
+                    if o not in protected_objs:
+                        protected_objs.add(o)
+            for o in list(protected_objs):
+                if o in seen_objs:
+                    continue
+                seen_objs.add(o)
+                changed = True
+                if o.parent is not None and o.parent not in protected_objs:
+                    protected_objs.add(o.parent)
+                if o.type == "EMPTY" and getattr(o, "instance_collection", None) is not None:
+                    ic = o.instance_collection
+                    if ic not in template_cols:
+                        template_cols.add(ic)
+                for mod in o.modifiers:
+                    if mod.type == "NODES":
+                        for k in mod.keys():
+                            val = mod[k]
+                            if isinstance(val, bpy.types.Object) and val not in protected_objs:
+                                protected_objs.add(val)
+                            elif isinstance(val, bpy.types.Collection) and val not in template_cols:
+                                template_cols.add(val)
+                        _scan_node_tree(getattr(mod, "node_group", None))
+
+        to_remove = [o for o in bpy.data.objects if o not in protected_objs]
+        if to_remove:
+            if hasattr(bpy.data, "batch_remove"):
+                bpy.data.batch_remove(to_remove)
+            else:
+                for o in to_remove:
+                    bpy.data.objects.remove(o, do_unlink=True)
+
+        for _ in range(2):
+            try:
+                bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+            except Exception:
+                pass
+        trim_ram()
+        rss, hwm = mem_mb()
+        print(
+            f"[SB_L4_BL] PRUNE_EXCLUDED: objs={n_objs_before}->{len(bpy.data.objects)} "
+            f"imgs={n_imgs_before}->{len(bpy.data.images)} RAM={rss}/{hwm}MB",
+            flush=True,
+        )
+
+    def world_env_snapshot(scene):
+        info = {"nodes": [], "sun": None, "bg_sky": None, "mix_fac_link": None, "mix_node": None, "mix_fac_val": 0.0}
+        w = scene.world
+        if w and w.use_nodes and w.node_tree:
+            for n in w.node_tree.nodes:
+                if n.type == "TEX_ENVIRONMENT":
+                    info["nodes"].append((n, n.image))
+                elif n.type == "BACKGROUND":
+                    ci = n.inputs.get("Color")
+                    if ci and ci.is_linked and ci.links[0].from_node.type == "TEX_ENVIRONMENT":
+                        info["bg"] = (n, float(n.inputs["Strength"].default_value))
+                    else:
+                        info["bg_sky"] = (n, float(n.inputs["Strength"].default_value))
+                elif n.type == "MAPPING":
+                    info["mapping"] = (n, n.inputs["Rotation"].default_value[:])
+                elif n.type == "MIX_SHADER":
+                    info["mix_node"] = n
+                    info["mix_fac_val"] = float(n.inputs["Fac"].default_value)
+                    if n.inputs["Fac"].is_linked:
+                        lk = n.inputs["Fac"].links[0]
+                        info["mix_fac_link"] = (lk.from_node, lk.from_socket.name)
+        sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
+        if sun and sun.type == "LIGHT":
+            info["sun"] = (
+                sun,
+                sun.rotation_euler.copy(),
+                float(sun.data.energy),
+                tuple(sun.data.color),
+                float(getattr(sun.data, "angle", 0.015)),
+            )
+        return info
+
+    def set_golden_mist_compositor(scene, active: bool, target_vl):
+        if not scene.use_nodes or scene.node_tree is None:
+            return
+        nt = scene.node_tree
+        old_mix = nt.nodes.get("IUAC_L4_GoldenMistMix")
+        if old_mix is not None:
+            src_in = old_mix.inputs[1] if old_mix.bl_idname == "CompositorNodeMixRGB" else old_mix.inputs[6]
+            out_s = old_mix.outputs[0] if old_mix.bl_idname == "CompositorNodeMixRGB" else old_mix.outputs[2]
+            if src_in.is_linked:
+                prev = src_in.links[0].from_socket
+                for lk in list(out_s.links):
+                    nt.links.new(prev, lk.to_socket)
+        for n in list(nt.nodes):
+            if n.name.startswith("IUAC_L4_GoldenMist"):
+                nt.nodes.remove(n)
+
+        if not active:
+            return
+
+        target_vl.use_pass_mist = True
+        scene.world.mist_settings.start = 380.0
+        scene.world.mist_settings.depth = 4200.0
+        scene.world.mist_settings.falloff = "QUADRATIC"
+
+        rl = next((n for n in nt.nodes if n.type == "R_LAYERS"), None)
+        comp = next((n for n in nt.nodes if n.type == "COMPOSITE"), None)
+        if rl is None or comp is None or "Mist" not in rl.outputs:
+            return
+        tgt_in = comp.inputs["Image"]
+        if not tgt_in.is_linked:
+            return
+        src = tgt_in.links[0].from_socket
+
+        mr = nt.nodes.new("CompositorNodeMapRange")
+        mr.name = "IUAC_L4_GoldenMistRng"
+        mr.use_clamp = True
+        mr.inputs["From Min"].default_value = 0.0
+        mr.inputs["From Max"].default_value = 1.0
+        mr.inputs["To Min"].default_value = 0.0
+        mr.inputs["To Max"].default_value = 0.22
+        mr.location = (comp.location.x - 380, comp.location.y - 200)
+        nt.links.new(rl.outputs["Mist"], mr.inputs["Value"])
+
+        try:
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MIX"
+            mx.name = "IUAC_L4_GoldenMistMix"
+            mx.location = (comp.location.x - 180, comp.location.y)
+            mx.inputs[7].default_value = (1.0, 0.78, 0.50, 1.0)
+            nt.links.new(mr.outputs["Value"], mx.inputs[0])
+            nt.links.new(src, mx.inputs[6])
+            nt.links.new(mx.outputs[2], tgt_in)
+        except Exception:
+            mx = nt.nodes.new("CompositorNodeMixRGB")
+            mx.blend_type = "MIX"
+            mx.name = "IUAC_L4_GoldenMistMix"
+            mx.location = (comp.location.x - 180, comp.location.y)
+            mx.inputs[2].default_value = (1.0, 0.78, 0.50, 1.0)
+            nt.links.new(mr.outputs["Value"], mx.inputs[0])
+            nt.links.new(src, mx.inputs[1])
+            nt.links.new(mx.outputs[0], tgt_in)
+
+    def apply_golden_world(scene, snap, active: bool, target_vl, rot_z_deg: float = 120.0):
+        wnt = scene.world.node_tree if (scene.world and scene.world.use_nodes and scene.world.node_tree) else None
+        # Limpiar nodos temporales previos de cielo dorado
+        if wnt is not None:
+            for nd in list(wnt.nodes):
+                if nd.name.startswith("IUAC_SB_GoldSky_"):
+                    wnt.nodes.remove(nd)
+        if active and golden_hdri_path.is_file():
+            img = bpy.data.images.load(str(golden_hdri_path), check_existing=True)
+            for cs in ("Linear Rec.709", "Linear", "Non-Color"):
+                try:
+                    img.colorspace_settings.name = cs
+                    break
+                except Exception:
+                    pass
+            for n, _orig in snap["nodes"]:
+                n.image = img
+            # Usar HDRI real para iluminacion fisica y un cielo gradiente dorado->ceruleo en rayos de camara/glossy
+            if snap.get("mix_node") is not None and wnt is not None:
+                tc = wnt.nodes.new("ShaderNodeTexCoord")
+                tc.name = "IUAC_SB_GoldSky_TC"
+                sep = wnt.nodes.new("ShaderNodeSeparateXYZ")
+                sep.name = "IUAC_SB_GoldSky_Sep"
+                ramp = wnt.nodes.new("ShaderNodeValToRGB")
+                ramp.name = "IUAC_SB_GoldSky_Ramp"
+                ramp.color_ramp.interpolation = "B_SPLINE"
+                els = ramp.color_ramp.elements
+                els[0].position = 0.00
+                els[0].color = (1.00, 0.50, 0.18, 1.0)
+                els[1].position = 0.52
+                els[1].color = (0.14, 0.34, 0.72, 1.0)
+                e1 = ramp.color_ramp.elements.new(0.08)
+                e1.color = (1.00, 0.72, 0.38, 1.0)
+                e2 = ramp.color_ramp.elements.new(0.22)
+                e2.color = (0.68, 0.72, 0.80, 1.0)
+                bg_g = wnt.nodes.new("ShaderNodeBackground")
+                bg_g.name = "IUAC_SB_GoldSky_BG"
+                bg_g.inputs["Strength"].default_value = 1.25
+                wnt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+                wnt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+                wnt.links.new(ramp.outputs["Color"], bg_g.inputs["Color"])
+                wnt.links.new(bg_g.outputs["Background"], snap["mix_node"].inputs[2])
+                fac_in = snap["mix_node"].inputs["Fac"]
+                if snap.get("mix_fac_link") is not None and not fac_in.is_linked:
+                    fn, fs = snap["mix_fac_link"]
+                    wnt.links.new(fn.outputs[fs], fac_in)
+            if "bg" in snap:
+                snap["bg"][0].inputs["Strength"].default_value = 0.62
+            if "bg_sky" in snap and snap["bg_sky"] is not None:
+                snap["bg_sky"][0].inputs["Strength"].default_value = 1.05
+            if "mapping" in snap:
+                rx, ry, _ = snap["mapping"][1]
+                snap["mapping"][0].inputs["Rotation"].default_value = (rx, ry, math.radians(rot_z_deg))
+            if snap["sun"]:
+                sun = snap["sun"][0]
+                sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
+                sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
+                sun.data.energy = 10.5
+                sun.data.color = (1.0, 0.72, 0.42)
+                sun.data.angle = math.radians(0.65)
+        else:
+            for n, orig_img in snap["nodes"]:
+                n.image = orig_img
+            if snap.get("mix_node") is not None and wnt is not None:
+                if snap.get("bg_sky") is not None:
+                    wnt.links.new(snap["bg_sky"][0].outputs["Background"], snap["mix_node"].inputs[2])
+                fac_in = snap["mix_node"].inputs["Fac"]
+                fac_in.default_value = snap.get("mix_fac_val", 0.0)
+                if snap.get("mix_fac_link") is not None and not fac_in.is_linked:
+                    fn, fs = snap["mix_fac_link"]
+                    wnt.links.new(fn.outputs[fs], fac_in)
+            if "bg" in snap:
+                snap["bg"][0].inputs["Strength"].default_value = snap["bg"][1]
+            if "bg_sky" in snap and snap["bg_sky"] is not None:
+                snap["bg_sky"][0].inputs["Strength"].default_value = snap["bg_sky"][1]
+            if "mapping" in snap:
+                snap["mapping"][0].inputs["Rotation"].default_value = snap["mapping"][1]
+            if snap["sun"]:
+                sun, orig_rot, orig_e, orig_c, orig_a = snap["sun"]
+                sun.rotation_euler = orig_rot
+                sun.data.energy = orig_e
+                sun.data.color = orig_c
+                sun.data.angle = orig_a
+        set_golden_mist_compositor(scene, active, target_vl)
+        target_vl.update()
+
+    def apply_p4_sunbeams(scene, snap, active: bool, r_rot, saved=None):
+        if active:
+            saved_panels = []
+            for pname in ("Panel_L_Alfa_1_Luz", "Panel_L_Alfa_2_Luz"):
+                po = bpy.data.objects.get(pname)
+                if po and po.type == "LIGHT":
+                    saved_panels.append((po, float(po.data.energy), tuple(po.data.color)))
+                    po.data.energy = 72.0
+                    po.data.color = (0.95, 0.98, 1.0)
+            saved_sun = None
+            if snap["sun"]:
+                sun = snap["sun"][0]
+                saved_sun = (sun.rotation_euler.copy(), float(sun.data.energy), tuple(sun.data.color), float(sun.data.angle))
+                to_sun = (r_rot @ Vector((0.45, -0.82, 0.34)).normalized()).normalized()
+                sun.rotation_euler = (-to_sun).to_track_quat("-Z", "Y").to_euler()
+                sun.data.energy = 14.0
+                sun.data.color = (1.0, 0.90, 0.74)
+                sun.data.angle = math.radians(1.0)
+            saved_bg = None
+            if "bg" in snap:
+                saved_bg = float(snap["bg"][0].inputs["Strength"].default_value)
+                snap["bg"][0].inputs["Strength"].default_value = 0.95
+            return (saved_panels, saved_sun, saved_bg)
+        if saved:
+            saved_panels, saved_sun, saved_bg = saved
+            for po, oe, oc in saved_panels:
+                po.data.energy = oe
+                po.data.color = oc
+            if saved_sun and snap["sun"]:
+                sun = snap["sun"][0]
+                sun.rotation_euler, sun.data.energy, sun.data.color, sun.data.angle = saved_sun
+            if saved_bg is not None and "bg" in snap:
+                snap["bg"][0].inputs["Strength"].default_value = saved_bg
+        return None
+
+    def make_cam(scene, name, loc, tgt, lens, fstop):
+        cd = bpy.data.cameras.get(name) or bpy.data.cameras.new(name)
+        cd.lens = float(lens)
+        cd.sensor_width = 36.0
+        cd.clip_start = 0.08
+        cd.clip_end = 60000.0
+        cd.dof.use_dof = True
+        cd.dof.aperture_blades = 9
+        cd.dof.aperture_fstop = float(fstop)
+        cd.dof.focus_distance = max(1.0, (Vector(tgt) - Vector(loc)).length)
+        co = bpy.data.objects.get(name)
+        if co is None:
+            co = bpy.data.objects.new(name, cd)
+            scene.collection.objects.link(co)
+        co.data = cd
+        co.location = Vector(loc)
+        co.rotation_euler = (Vector(tgt) - co.location).to_track_quat("-Z", "Y").to_euler()
+        return co
+
+    def add_temp_light(scene, name, loc, energy=65.0, color=(1.0, 0.96, 0.90), size=1.1, spread_deg=105.0):
+        ld = bpy.data.lights.new(name, type="AREA")
+        ld.energy = float(energy) * 0.65
+        ld.color = color
+        ld.shape = "SQUARE"
+        ld.size = size
+        if hasattr(ld, "spread"):
+            ld.spread = math.radians(spread_deg)
+        lo = bpy.data.objects.new(name, ld)
+        lo.location = Vector(loc)
+        scene.collection.objects.link(lo)
+        return lo
+
+    def check_ray_clear(scene, loc, tgt, max_block_dist=0.55):
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        direction = Vector(tgt) - Vector(loc)
+        dist = direction.length
+        if dist < 1e-3:
+            return True, None, 0.0
+        hit, hit_loc, _normal, _idx, hit_obj, _mat = scene.ray_cast(
+            depsgraph, Vector(loc), direction.normalized(), distance=dist
+        )
+        if hit and hit_obj is not None:
+            hd = (hit_loc - Vector(loc)).length
+            if hd < max_block_dist:
+                return False, hit_obj.name, round(hd, 2)
+            return True, hit_obj.name, round(hd, 2)
+        return True, None, round(dist, 2)
+
+    def verify_png(png_path: Path) -> dict[str, Any]:
+        img = bpy.data.images.load(str(png_path), check_existing=False)
+        try:
+            px = img.pixels[:]
+            n = len(px) // 4
+            if n <= 0:
+                return {"mean_luma": 0.0, "max_luma": 0.0, "magenta_pct": 0.0}
+            step = max(1, n // 4000)
+            s = mx = 0.0
+            mag = 0
+            cnt = 0
+            for i in range(0, n, step):
+                b = i * 4
+                r, g, bl = px[b], px[b + 1], px[b + 2]
+                luma = 0.2126 * r + 0.7152 * g + 0.0722 * bl
+                s += luma
+                mx = max(mx, r, g, bl)
+                if r > 0.85 and g < 0.15 and bl > 0.85:
+                    mag += 1
+                cnt += 1
+            return {
+                "mean_luma": round(s / max(1, cnt), 4),
+                "max_luma": round(mx, 4),
+                "magenta_pct": round(100.0 * mag / max(1, cnt), 3),
+            }
+        finally:
+            bpy.data.images.remove(img)
+
+    scene = bpy.context.scene
+    tex_lim = zone_tex_limit(zone_name)
+    backend = setup_cycles_l4(scene, tex_lim)
+    root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
+    assert root is not None, "Falta INT_FINAL_Edificio_IUAC_Root"
+    R = root.matrix_world.copy()
+
+    def bw(x, y, z):
+        return R @ Vector((x, y, z))
+
+    snap_ex, snap_hr = snapshot_layer_cols(scene)
+    ws = world_env_snapshot(scene)
+
+    # Catalogo exacto de las 34 tomas (1.5 -> 7.5)
+    catalog: dict[str, dict[str, Any]] = {
+        # --- ZONA 1: EXTERIOR DAY (8 shots, 0% mar) ---
+        "v1_5": {
+            "zone": "exterior_day", "loc": bw(15.0, -45.0, 620.0), "tgt": bw(15.0, 30.0, 0.0),
+            "lens": 28.0, "fstop": 8.0, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v2_1": {
+            "zone": "exterior_day", "loc": bw(-88.0, -24.0, 30.0), "tgt": bw(-4.0, 8.0, 5.0),
+            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v2_2": {
+            "zone": "exterior_day", "loc": bw(-44.0, -78.0, 28.0), "tgt": bw(4.0, 8.0, 5.0),
+            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v2_3": {
+            "zone": "exterior_day", "loc": bw(58.0, -44.0, 26.0), "tgt": bw(0.0, 8.0, 5.5),
+            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v2_4": {
+            "zone": "exterior_day", "loc": bw(90.0, -10.0, 28.0), "tgt": bw(-8.0, 12.0, 5.0),
+            "lens": 26.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v2_5": {
+            "zone": "exterior_day", "loc": bw(4.5, -16.5, 2.3), "tgt": bw(-1.8, -1.0, 2.6),
+            "lens": 20.0, "fstop": 5.6, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v4_2": {
+            "zone": "exterior_day", "loc": bw(-5.5, 68.0, 13.0), "tgt": bw(-3.0, 28.0, 8.6),
+            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+        },
+        "v4_3": {
+            "zone": "exterior_day", "loc": bw(-22.0, 74.0, 22.0), "tgt": bw(16.0, 18.0, 4.5),
+            "lens": 24.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+        },
+
+        # --- ZONA 2: STAIRCASE FPV (3 shots, ventanas ven estacionamiento real/palmas) ---
+        "v2_6": {
+            "zone": "staircase_fpv", "loc": bw(-2.05, 1.35, 1.55), "tgt": bw(-3.15, -3.40, 2.85),
+            "lens": 18.0, "fstop": 4.0, "exp": 0.10, "golden": False, "tlights": [],
+        },
+        "v2_7": {
+            "zone": "staircase_fpv", "loc": bw(-4.74, -2.05, 3.88), "tgt": bw(-4.74, 4.48, 5.75),
+            "lens": 20.0, "fstop": 4.0, "exp": 0.10, "golden": False, "tlights": [],
+        },
+        "v2_8": {
+            "zone": "staircase_fpv", "loc": bw(-4.30, 1.85, 5.75), "tgt": bw(-0.28, 2.65, 5.65),
+            "lens": 20.0, "fstop": 4.0, "exp": 0.12, "golden": False, "tlights": [],
+        },
+
+        # --- ZONA 3: PLANTA ALTA (6 shots, coords verificadas en render_piloto_l4.py) ---
+        "v3_1": {
+            "zone": "planta_alta", "loc": bw(-7.20, 3.62, 6.00), "tgt": bw(-27.70, 3.62, 5.70),
+            "lens": 22.0, "fstop": 4.0, "exp": 0.15, "golden": False, "tlights": [],
+        },
+        "v3_2": {
+            "zone": "planta_alta", "loc": bw(-15.42, 1.72, 6.12), "tgt": bw(-20.90, -0.55, 5.55),
+            "lens": 17.5, "fstop": 4.0, "exp": 0.15, "golden": False, "p4_sunbeams": True, "tlights": [],
+        },
+        "v3_3": {
+            "zone": "planta_alta", "loc": bw(-12.15, -0.68, 6.05), "tgt": bw(-6.50, 0.55, 5.45),
+            "lens": 17.5, "fstop": 4.0, "exp": 0.15, "golden": False, "tlights": [],
+        },
+        "v3_4": {
+            "zone": "planta_alta", "loc": bw(-1.60, 7.00, 6.08), "tgt": bw(4.30, 7.00, 5.65),
+            "lens": 21.0, "fstop": 4.0, "exp": 0.15, "golden": False, "tlights": [],
+        },
+        "v3_5": {
+            "zone": "planta_alta", "loc": bw(-3.75, 31.18, 6.25), "tgt": bw(-1.60, 27.55, 5.55),
+            "lens": 18.0, "fstop": 4.0, "exp": 0.15, "golden": False, "tlights": [],
+        },
+        "v3_6": {
+            "zone": "planta_alta", "loc": bw(-12.85, 26.10, 6.12), "tgt": bw(-8.40, 30.20, 5.85),
+            "lens": 18.0, "fstop": 4.0, "exp": 0.15, "golden": False, "tlights": [],
+        },
+
+        # --- ZONA 4: PLANTA BAJA ALA ESTE 02B (6 shots) ---
+        "v3_7": {
+            "zone": "pb_02b", "loc": bw(7.80, 1.15, 1.60), "tgt": bw(6.45, 7.60, 1.42),
+            "lens": 20.0, "fstop": 3.8, "exp": -0.15, "golden": False,
+            "tlights": [
+                {"loc": bw(6.8, 2.8, 2.65), "e": 80.0, "c": (1.0, 0.97, 0.92)},
+                {"loc": bw(6.2, 6.8, 2.65), "e": 65.0, "c": (1.0, 0.97, 0.92)},
+            ],
+        },
+        "v4_1": {
+            "zone": "pb_02b", "loc": bw(9.95, 15.95, 1.62), "tgt": bw(24.50, 15.95, 1.50),
+            "lens": 22.0, "fstop": 3.8, "exp": -0.15, "golden": False,
+            "tlights": [
+                {"loc": bw(12.0, 16.0, 2.75), "e": 65.0, "c": (1.0, 0.97, 0.92)},
+                {"loc": bw(21.0, 16.0, 2.75), "e": 75.0, "c": (1.0, 0.97, 0.92)},
+            ],
+        },
+        "v5_1": {
+            "zone": "pb_02b", "loc": bw(13.80, 16.30, 1.62), "tgt": bw(26.50, 16.30, 1.50),
+            "lens": 22.0, "fstop": 3.8, "exp": -0.10, "golden": False,
+            "tlights": [
+                {"loc": bw(15.5, 16.3, 2.75), "e": 65.0, "c": (0.97, 0.98, 1.0)},
+                {"loc": bw(22.5, 16.3, 2.75), "e": 70.0, "c": (0.97, 0.98, 1.0)},
+            ],
+        },
+        "v5_2": {
+            "zone": "pb_02b", "loc": bw(26.15, 26.25, 1.68), "tgt": bw(29.55, 22.15, 1.12),
+            "lens": 17.5, "fstop": 3.8, "exp": 0.0, "golden": False,
+            "tlights": [{"loc": bw(27.94, 24.00, 2.70), "e": 80.0, "c": (0.96, 0.98, 1.0)}],
+        },
+        "v5_3": {
+            "zone": "pb_02b", "loc": bw(16.25, 5.80, 1.66), "tgt": bw(17.00, 1.50, 1.05),
+            "lens": 16.5, "fstop": 3.8, "exp": 0.0, "golden": False,
+            "tlights": [{"loc": bw(16.44, 3.69, 2.70), "e": 75.0, "c": (0.96, 0.98, 1.0)}],
+        },
+        "v5_4": {
+            "zone": "pb_02b", "loc": bw(26.25, 18.25, 1.48), "tgt": bw(29.10, 19.85, 1.12),
+            "lens": 18.0, "fstop": 3.8, "exp": 0.0, "golden": False,
+            "tlights": [{"loc": bw(27.94, 19.44, 2.70), "e": 85.0, "c": (1.0, 0.98, 0.94)}],
+        },
+
+        # --- ZONA 5: SIMULADOR APP PISO 2 M5 (3 shots, dim_m5_cool=True) ---
+        "v5_5": {
+            "zone": "app_m5", "loc": bw(-1.60, 26.72, 9.38), "tgt": bw(-1.60, 31.80, 9.15),
+            "lens": 18.0, "fstop": 3.8, "exp": 0.08, "golden": False, "dim_m5_cool": True,
+            "hide_subs": [
+                "IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O", "M5_Arq_PuertaSE_Hoja", "M5_Arq_PuertaSE_ZocaloInox",
+                "M5_Arq_PuertaSE_Manilla", "M5_Arq_PuertaSE_Brazo", "M5_Arq_PuertaSE_Cierrapuertas",
+                "M5_Arq_SenalRestringida_",
+            ],
+            "tlights": [
+                {"loc": bw(-1.60, 26.85, 10.20), "e": 65.0, "c": (1.0, 0.98, 0.96)},
+                {"loc": bw(-2.85, 30.60, 10.40), "e": 80.0, "c": (0.22, 0.65, 1.0)},
+            ],
+        },
+        "v6_1": {
+            "zone": "app_m5", "loc": bw(-0.90, 27.95, 9.65), "tgt": bw(-3.80, 32.00, 9.10),
+            "lens": 19.0, "fstop": 3.8, "exp": 0.05, "golden": False, "dim_m5_cool": True,
+            "cam_existing": "CAM_M5_QA_01_General_Puerta_SE",
+            "tlights": [{"loc": bw(-3.10, 30.50, 10.40), "e": 32.0, "c": (0.30, 0.68, 1.0)}],
+        },
+        "v6_2": {
+            "zone": "app_m5", "loc": bw(-2.90, 30.85, 9.32), "tgt": bw(-2.95, 32.30, 9.12),
+            "lens": 34.0, "fstop": 2.4, "exp": 0.05, "golden": False, "dim_m5_cool": True,
+            "cam_existing": "CAM_M5_QA_03_PrimerPlano_Radar_VCCS",
+            "tlights": [{"loc": bw(-2.95, 31.30, 9.95), "e": 14.0, "c": (0.35, 0.72, 1.0)}],
+        },
+
+        # --- ZONA 6: TORRE TWR PISO 3 SIMULADOR 360 (2 shots) ---
+        "v6_3": {
+            "zone": "twr_sim", "loc": bw(-1.65, 29.05, 14.85), "tgt": bw(-3.60, 32.10, 14.55),
+            "lens": 18.0, "fstop": 4.0, "exp": 0.12, "golden": False,
+            "cam_existing": "CAM_M2_QA_08_Sim_Diagonal_Inmersion", "tlights": [],
+        },
+        "v6_4": {
+            "zone": "twr_sim", "loc": bw(-4.55, 28.75, 15.10), "tgt": bw(-2.40, 32.00, 14.45),
+            "lens": 17.0, "fstop": 4.0, "exp": 0.12, "golden": False,
+            "cam_existing": "CAM_M2_QA_07_Sim_Evaluadores_270", "tlights": [],
+        },
+
+        # --- ZONA 7: TORRE TWR PISO 3 REAL + ATARDECER DORADO (1 shot) ---
+        "v6_5": {
+            "zone": "twr_real_golden", "loc": bw(-1.85, 29.20, 14.82), "tgt": bw(-6.20, 29.05, 14.35),
+            "lens": 22.0, "fstop": 4.0, "exp": 0.0, "golden": True, "golden_rot": 140.0,
+            "hide_subs": ["TWR_Puerta_Hoja", "M2_Puerta_Oeste_Hoja", "M2_Sim_Blackout_"], "tlights": [],
+        },
+
+        # --- ZONA 8: EXTERIORES ATARDECER DORADO (5 shots, 0% mar) ---
+        "v7_1": {
+            "zone": "exterior_golden", "loc": bw(-12.5, 36.5, 16.0), "tgt": bw(-1.5, 28.0, 14.2),
+            "lens": 24.0, "fstop": 5.6, "exp": -0.10, "golden": True, "golden_rot": 110.0, "tlights": [],
+        },
+        "v7_2": {
+            "zone": "exterior_golden", "loc": Vector((-95.0, 48.0, 44.0)), "tgt": Vector((75.0, -25.0, 6.0)),
+            "lens": 26.0, "fstop": 7.1, "exp": -0.18, "golden": True, "golden_rot": 120.0, "tlights": [],
+        },
+        "v7_3": {
+            "zone": "exterior_golden", "loc": Vector((-160.0, 65.0, 72.0)), "tgt": Vector((240.0, -85.0, 46.0)),
+            "lens": 24.0, "fstop": 7.1, "exp": -0.15, "golden": True, "golden_rot": 125.0, "tlights": [],
+        },
+        "v7_4": {
+            "zone": "exterior_golden", "loc": Vector((-190.0, 75.0, 82.0)), "tgt": Vector((260.0, -95.0, 195.0)),
+            "lens": 24.0, "fstop": 8.0, "exp": -0.10, "golden": True, "golden_rot": 120.0, "tlights": [],
+        },
+        "v7_5": {
+            "zone": "exterior_golden", "loc": Vector((-210.0, 82.0, 110.0)), "tgt": Vector((260.0, -95.0, 265.0)),
+            "lens": 24.0, "fstop": 8.0, "exp": -0.10, "golden": True, "golden_rot": 120.0, "tlights": [],
+        },
+    }
+
+    target_vl = set_zone(scene, zone_name, snap_ex, snap_hr)
+    act_objs, act_lights = _collect_vl_active_objs(target_vl)
+    print(f"[SB_L4_BL] ZONE={zone_name} VL={target_vl.name} active_objs={len(act_objs)} active_lights={len(act_lights)}", flush=True)
+
+    if args.prune_excluded:
+        prune_excluded_in_memory(scene, target_vl)
+
+    # Reemplazo in-memory de pantallas M5 con displays ATC realistas (NUNCA guarda el .blend)
+    if zone_name == "app_m5" and getattr(args, "m5_screens_dir", ""):
+        scr_dir = Path(args.m5_screens_dir)
+        scr_map = {
+            "M5_Scr_PPI_APP1": ("m5_radar_ppi_app1.png", 1.75),
+            "M5_Scr_PPI_APP2": ("m5_radar_ppi_app2.png", 1.75),
+            "M5_Scr_PPI_APP3": ("m5_radar_ppi_app3.png", 1.75),
+            "M5_Scr_EFS": ("m5_upper_efs_fichas.png", 1.55),
+            "M5_Scr_METAR_TAF": ("m5_upper_metar_taf_svbc.png", 1.55),
+            "M5_Scr_STAR_IAC": ("m5_upper_star_iac_chart.png", 1.55),
+            "M5_Scr_VCCS": ("m5_vccs_touch_panel.png", 1.65),
+            "M5_Scr_Wall_TMA_70": ("m5_wall_tma_barcelona_70in.png", 1.70),
+            "M5_Scr_Inst_Left": ("m5_instructor_sim_left.png", 1.60),
+            "M5_Scr_Inst_Right": ("m5_instructor_sim_right.png", 1.60),
+        }
+        swapped = 0
+        for mname, (fname, em_str) in scr_map.items():
+            mat = bpy.data.materials.get(mname)
+            fp = scr_dir / fname
+            if mat is None or not mat.use_nodes or mat.node_tree is None or not fp.is_file():
+                continue
+            img_new = bpy.data.images.load(str(fp), check_existing=False)
+            try:
+                img_new.colorspace_settings.name = "sRGB"
+            except Exception:
+                pass
+            for nd in mat.node_tree.nodes:
+                if nd.type == "TEX_IMAGE":
+                    nd.image = img_new
+                    swapped += 1
+                elif nd.type == "EMISSION":
+                    nd.inputs["Strength"].default_value = em_str
+                elif nd.type == "BSDF_PRINCIPLED":
+                    es = nd.inputs.get("Emission Strength")
+                    if es is not None and not es.is_linked:
+                        es.default_value = em_str
+        print(f"[SB_L4_BL] M5_SCREENS_SWAPPED={swapped} from {scr_dir}", flush=True)
+
+    m5_light_backups = []
+
+    def set_m5_cool(active: bool):
+        nonlocal m5_light_backups
+        if active and not m5_light_backups:
+            for lo in bpy.data.objects:
+                if lo.type == "LIGHT" and ("m5_" in lo.name.lower() or "app_" in lo.name.lower()):
+                    m5_light_backups.append((lo, float(lo.data.energy), tuple(lo.data.color)))
+                    lo.data.energy = float(lo.data.energy) * 0.25
+                    lo.data.color = (0.35, 0.70, 1.0)
+        elif not active and m5_light_backups:
+            for lo, oe, oc in m5_light_backups:
+                try:
+                    lo.data.energy = oe
+                    lo.data.color = oc
+                except Exception:
+                    pass
+            m5_light_backups = []
+
+    t_wall0 = time.time()
+    results = []
+
+    for sid in selected:
+        if sid not in catalog:
+            print(f"[SB_L4_BL] WARN shot desconocido: {sid}", flush=True)
+            continue
+        out_p = out_dir / f"{sid}.png"
+        if args.skip_existing and out_p.is_file() and out_p.stat().st_size > 50_000:
+            print(f"[SB_L4_BL] SKIP {sid} (ya existe)", flush=True)
+            results.append({"id": sid, "zone": zone_name, "file": out_p.name, "skipped": True, "status": "OK"})
+            continue
+
+        spec = catalog[sid]
+        apply_golden_world(scene, ws, bool(spec.get("golden")), target_vl, rot_z_deg=float(spec.get("golden_rot", 120.0)))
+        set_m5_cool(bool(spec.get("dim_m5_cool", False)))
+        p4_saved = apply_p4_sunbeams(scene, ws, bool(spec.get("p4_sunbeams")), R.to_3x3())
+
+        hidden_prev = []
+        hide_subs = spec.get("hide_subs", [])
+        if hide_subs:
+            for o in bpy.data.objects:
+                if any(sub.lower() in o.name.lower() for sub in hide_subs):
+                    hidden_prev.append((o, bool(o.hide_render)))
+                    o.hide_render = True
+
+        tmp_lights = [
+            add_temp_light(scene, f"_tmp_sb_{sid}_{i}", tl["loc"], energy=tl["e"], color=tl["c"])
+            for i, tl in enumerate(spec.get("tlights", []))
+        ]
+
+        cam_used = None
+        if spec.get("cam_existing"):
+            cand = bpy.data.objects.get(spec["cam_existing"])
+            if cand and cand.type == "CAMERA":
+                if cand.name not in scene.objects:
+                    try:
+                        scene.collection.objects.link(cand)
+                    except Exception:
+                        pass
+                cam_used = cand
+        if cam_used is None:
+            cam_used = make_cam(scene, f"_SB_L4_CAM_{sid}", spec["loc"], spec["tgt"], spec["lens"], spec["fstop"])
+        elif cam_used.data.type == "PERSP":
+            cam_used.data.dof.use_dof = True
+            cam_used.data.dof.aperture_blades = 9
+            cam_used.data.dof.aperture_fstop = float(spec["fstop"])
+            cam_used.data.dof.focus_distance = max(1.0, (Vector(spec["tgt"]) - cam_used.matrix_world.translation).length)
+
+        scene.camera = cam_used
+        bpy.context.view_layer.update()
+        cam_loc = cam_used.matrix_world.translation
+        cam_fwd = (cam_used.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
+        clear, hit_name, hit_dist = check_ray_clear(scene, cam_loc, cam_loc + cam_fwd * 4.0, max_block_dist=0.55)
+
+        old_exp = scene.view_settings.exposure
+        scene.view_settings.exposure = float(spec["exp"])
+        scene.render.filepath = str(out_p)
+        t0 = time.time()
+        try:
+            bpy.ops.render.render(write_still=True)
+            dt = round(time.time() - t0, 2)
+            qa = verify_png(out_p)
+            rss, hwm = mem_mb()
+            vram = _get_vram_used_mb()
+            sz_kb = round(out_p.stat().st_size / 1024.0, 1) if out_p.is_file() else 0.0
+            status = "OK"
+            if qa["max_luma"] < 0.02:
+                status = "BLACK_FRAME_ALERT"
+            elif qa["magenta_pct"] > 0.1:
+                status = "MAGENTA_TEXTURE_ALERT"
+            row = {
+                "id": sid,
+                "zone": zone_name,
+                "file": out_p.name,
+                "camera": cam_used.name,
+                "loc_w": [round(float(v), 2) for v in cam_loc],
+                "fwd_w": [round(float(v), 3) for v in cam_fwd],
+                "lens": round(float(cam_used.data.lens), 1),
+                "seconds": dt,
+                "size_kb": sz_kb,
+                "ram_rss_mb": rss,
+                "ram_peak_mb": hwm,
+                "vram_used_mb": vram,
+                "backend": backend,
+                "ray_clear": clear,
+                "ray_hit": hit_name,
+                "ray_dist_m": hit_dist,
+                "status": status,
+                **qa,
+            }
+            results.append(row)
+            print(
+                f"[SB_L4_DONE] {sid} ({cam_used.name}) -> {dt:.1f}s | {sz_kb:.0f} KB | "
+                f"luma={qa['mean_luma']}/{qa['max_luma']} mag={qa['magenta_pct']}% | "
+                f"clear={clear} ({hit_name}@{hit_dist}m) | RAM={rss}/{hwm}MB VRAM={vram}MB | {status}",
+                flush=True,
+            )
+        finally:
+            scene.view_settings.exposure = old_exp
+            apply_p4_sunbeams(scene, ws, False, R.to_3x3(), p4_saved)
+            set_m5_cool(False)
+            for o, prev_hr in hidden_prev:
+                try:
+                    o.hide_render = prev_hr
+                except Exception:
+                    pass
+            for lo in tmp_lights:
+                ld = lo.data
+                bpy.data.objects.remove(lo, do_unlink=True)
+                bpy.data.lights.remove(ld)
+            trim_ram()
+
+    wall_min = round((time.time() - t_wall0) / 60.0, 2)
+    report = {
+        "blend": str(args.blend),
+        "blender_version": bpy.app.version_string,
+        "view_transform": scene.view_settings.view_transform,
+        "look": scene.view_settings.look,
+        "res": f"{res_x}x{res_y}",
+        "spp": spp,
+        "tex_limit": tex_lim,
+        "denoiser": "OPENIMAGEDENOISE",
+        "backend": backend,
+        "zone": zone_name,
+        "wall_minutes": wall_min,
+        "shots": results,
+    }
+    rp = out_dir / args.report_name
+    rp.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"[SB_L4_BL] Reporte guardado -> {rp} | wall={wall_min} min", flush=True)
+    return 0
+
+
+def parse_args() -> argparse.Namespace:
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
+    env_probe = os.environ.get("SB_PROBE", "").strip().lower() in ("1", "true", "yes")
+    env_skip = os.environ.get("SB_SKIP_EXISTING", "").strip().lower() in ("1", "true", "yes")
+    env_iso = os.environ.get("SB_ISOLATED", "").strip().lower() in ("1", "true", "yes")
+
+    ap = argparse.ArgumentParser(description="Storyboard L4 T4 renderer (10_MAESTRO_REALISMO_L4.blend, read-only).")
+    ap.add_argument("--blend", default=os.environ.get("SB_BLEND", str(LOCAL_BLEND_DEFAULT)))
+    ap.add_argument("--shots", default=os.environ.get("SB_ONLY", ""))
+    ap.add_argument("--zones", default=os.environ.get("SB_ZONES", ""))
+    ap.add_argument("--probe", action="store_true", default=env_probe)
+    ap.add_argument("--spp", type=int, default=int(os.environ.get("SB_SPP", "0")))
+    ap.add_argument("--res", default=os.environ.get("SB_RES", ""))
+    ap.add_argument("--tex-limit", default=os.environ.get("SB_TEX_LIMIT", "AUTO"))
+    ap.add_argument("--backend", default=os.environ.get("SB_BACKEND", "AUTO"), choices=["AUTO", "OPTIX", "CUDA"])
+    ap.add_argument("--skip-existing", action="store_true", default=env_skip)
+    ap.add_argument("--isolated-per-shot", action="store_true", default=env_iso)
+    ap.add_argument("--prune-excluded", action="store_true")
+    ap.add_argument("--zone-override", default="")
+    ap.add_argument("--out-subdir", default=os.environ.get("SB_OUT_SUBDIR", ""))
+    ap.add_argument("--report-name", default="render_manifest_l4.json")
+    ap.add_argument("--out-dir", default="")
+    ap.add_argument("--golden-hdri", default="")
+    ap.add_argument("--m5-screens-dir", default=os.environ.get("SB_M5_SCREENS_DIR", ""))
+    ap.add_argument("--in-blender", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.probe:
+        if not args.res:
+            args.res = "960x540"
+        if args.spp <= 0:
+            args.spp = 16
+        if not args.out_subdir:
+            args.out_subdir = "l4_t4_probe"
+    else:
+        if not args.res:
+            args.res = "1280x720"
+        if args.spp <= 0:
+            args.spp = 48
+        if not args.out_subdir:
+            args.out_subdir = "l4_t4"
+    return args
+
+
+def _sync_dir_to_drive(local_dir: Path, drive_dir: Path) -> None:
+    if not DRIVE_ROOT.is_dir():
+        print("[SB_L4] WARN Drive no montado, omitiendo respaldo.", flush=True)
+        return
+    drive_dir.mkdir(parents=True, exist_ok=True)
+    cnt = 0
+    for p in sorted(local_dir.glob("*")):
+        if p.is_file():
+            dst = drive_dir / p.name
+            if not dst.is_file() or dst.stat().st_size != p.stat().st_size or p.stat().st_mtime > dst.stat().st_mtime:
+                shutil.copy2(p, dst)
+                cnt += 1
+    print(f"[SB_L4] Sync Drive -> {drive_dir} ({cnt} archivos actualizados)", flush=True)
+
+
+def _run_blender_subproc(blend_p: Path, zone: str, shots: list[str], args: argparse.Namespace, out_local: Path, golden_p: Path, report_name: str) -> int:
+    cmd = [
+        str(B45_BIN), "-b", "--factory-startup",
+        str(blend_p),
+        "--python-exit-code", "1",
+        "--python", str(Path(__file__).resolve()),
+        "--", "--in-blender",
+        "--blend", str(blend_p),
+        "--shots", ",".join(shots),
+        "--zone-override", zone,
+        "--spp", str(args.spp),
+        "--res", str(args.res),
+        "--tex-limit", str(args.tex_limit),
+        "--backend", str(args.backend).upper(),
+        "--report-name", report_name,
+        "--out-dir", str(out_local),
+        "--golden-hdri", str(golden_p),
+        "--prune-excluded",
+    ]
+    if args.skip_existing:
+        cmd.append("--skip-existing")
+    if getattr(args, "m5_screens_dir", ""):
+        cmd.extend(["--m5-screens-dir", str(args.m5_screens_dir)])
+    print(f"[SB_L4] >>> Subproceso zona={zone} shots={shots} res={args.res} spp={args.spp}", flush=True)
+    return subprocess.call(cmd)
+
+
+def main() -> int:
+    args = parse_args()
+    if args.in_blender:
+        return _run_in_blender(args)
+
+    check_gpu()
+    ensure_blender45()
+    golden_p = ensure_golden_hdri()
+    blend_p = sync_blend(Path(args.blend))
+
+    out_local = Path(args.out_dir) if args.out_dir else Path(f"/content/sb_{args.out_subdir}")
+    out_local.mkdir(parents=True, exist_ok=True)
+    out_drive = DRIVE_ROOT / "renders" / "storyboard" / args.out_subdir
+
+    # Si skip-existing, traer PNGs previos desde Drive a local para saltar correctamente
+    if args.skip_existing and out_drive.is_dir():
+        for p in out_drive.glob("*.png"):
+            dst = out_local / p.name
+            if not dst.is_file() and p.stat().st_size > 50_000:
+                shutil.copy2(p, dst)
+
+    # Resolver tomas y zonas solicitadas
+    wanted_shots = [s.strip().lower() for s in args.shots.split(",") if s.strip()] if args.shots else list(SHOT_ORDER)
+    wanted_zones = [z.strip().lower() for z in args.zones.split(",") if z.strip()] if args.zones else list(ZONE_ORDER)
+
+    grouped: dict[str, list[str]] = {}
+    for sid in wanted_shots:
+        z = SHOT_TO_ZONE.get(sid)
+        if not z:
+            print(f"[SB_L4] WARN shot desconocido omitido: {sid}", flush=True)
+            continue
+        if z not in wanted_zones:
+            continue
+        grouped.setdefault(z, []).append(sid)
+
+    host_ram = _host_ram_gib()
+    if str(args.backend).upper() == "AUTO" and host_ram < 20.0:
+        args.backend = "CUDA"
+    print(
+        f"[SB_L4] host_ram={host_ram:.1f} GiB | backend={args.backend} | out={out_local} | "
+        f"drive={out_drive} | zones={list(grouped.keys())} | total_shots={sum(len(v) for v in grouped.values())}",
+        flush=True,
+    )
+
+    t0 = time.time()
+    merged_shots: list[dict[str, Any]] = []
+    merged_path = out_local / "render_manifest_l4.json"
+    if merged_path.is_file():
+        try:
+            old = json.loads(merged_path.read_text(encoding="utf-8"))
+            merged_shots = list(old.get("shots", []))
+        except Exception:
+            merged_shots = []
+    # Indexar por id para reemplazar entradas si se re-renderiza un shot
+    by_id = {row["id"]: row for row in merged_shots if "id" in row}
+    last_meta: dict[str, Any] = {}
+
+    for z in ZONE_ORDER:
+        shots = grouped.get(z)
+        if not shots:
+            continue
+        z_rep = f"manifest_zone_{z}.json"
+        if args.isolated_per_shot and len(shots) > 1:
+            rc = 1
+        else:
+            rc = _run_blender_subproc(blend_p, z, shots, args, out_local, golden_p, z_rep)
+        if rc != 0:
+            # Fallback automatico OOM: reintentar 1 shot por subproceso aislado
+            print(f"[SB_L4] WARN zona {z} rc={rc} -> reintentando 1 shot por subproceso...", flush=True)
+            for sid in shots:
+                p_out = out_local / f"{sid}.png"
+                if args.skip_existing and p_out.is_file() and p_out.stat().st_size > 50_000:
+                    continue
+                s_rep = f"manifest_shot_{sid}.json"
+                rc_s = _run_blender_subproc(blend_p, z, [sid], args, out_local, golden_p, s_rep)
+                if rc_s != 0:
+                    raise RuntimeError(f"Blender fallo en shot {sid} (zona {z}) con rc={rc_s}")
+                sp = out_local / s_rep
+                if sp.is_file():
+                    sdata = json.loads(sp.read_text(encoding="utf-8"))
+                    last_meta = {k: v for k, v in sdata.items() if k != "shots"}
+                    for row in sdata.get("shots", []):
+                        by_id[row["id"]] = row
+        else:
+            zp = out_local / z_rep
+            if zp.is_file():
+                zdata = json.loads(zp.read_text(encoding="utf-8"))
+                last_meta = {k: v for k, v in zdata.items() if k != "shots"}
+                for row in zdata.get("shots", []):
+                    by_id[row["id"]] = row
+
+        # Actualizar manifest global y respaldar progresivamente en Drive tras CADA zona
+        ordered_rows = [by_id[sid] for sid in SHOT_ORDER if sid in by_id]
+        merged_report = {
+            **last_meta,
+            "res": args.res,
+            "spp": args.spp,
+            "wall_minutes_total": round((time.time() - t0) / 60.0, 2),
+            "shots_count": len(ordered_rows),
+            "shots": ordered_rows,
+        }
+        merged_path.write_text(json.dumps(merged_report, indent=2, ensure_ascii=False), encoding="utf-8")
+        _sync_dir_to_drive(out_local, out_drive)
+
+    # Generar contact sheet con todos los PNGs presentes en out_local
+    tag = "PROBE" if args.probe else f"{args.res} @ {args.spp} spp"
+    _build_contact_sheet(out_local, SHOT_ORDER, f"IUAC Storyboard L4 T4 ({tag})")
+    _sync_dir_to_drive(out_local, out_drive)
+
+    print(f"[SB_L4] COMPLETADO en {(time.time() - t0) / 60.0:.2f} min | out={out_local}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

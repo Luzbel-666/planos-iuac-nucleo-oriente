@@ -1,0 +1,460 @@
+{
+  "schema_version": "1.0.0",
+  "proyecto": "Planos IUAC - Nucleo Oriente (SVBC)",
+  "generado_por": "Worker C (feat/sectores-viewlayers-culling)",
+  "base_commit": "f5f1b32",
+  "regla_oro": "NO renombrar colecciones ni objetos internos existentes; agrupar colecciones intactas bajo 9 macro-colecciones raiz SEC_01..SEC_09.",
+  "objetos_protegidos_siempre": [
+    "INT_FINAL_Edificio_IUAC_Root",
+    "Sol_SVBC_Barcelona",
+    "SVBC_Pistas_15_33_y_02_20"
+  ],
+  "colecciones_protegidas_siempre": [
+    "00_Slot_Edificio_IUAC_M1_M2",
+    "00_Camaras_y_Referencia",
+    "09_VIDEO_Produccion_Camaras",
+    "V1_Institucional",
+    "V2_Walkthrough_Drone"
+  ],
+  "twr_dual_collections": {
+    "hardware_fijo": "M2_Sim_Hardware_Fijo",
+    "estado_real": "M2_Sim_Estado_REAL",
+    "estado_simulador": "M2_Sim_Estado_SIMULADOR"
+  },
+  "camaras_subcolecciones": {
+    "parent": "SEC_08_Iluminacion_Global_y_Camaras",
+    "subcolecciones": [
+      "Cams_QA_Ext",
+      "Cams_QA_Int",
+      "Cams_Video"
+    ]
+  },
+  "sectores": {
+    "SEC_01_Edificio_IUAC_Fachada_y_Estructura": {
+      "descripcion": "Envolvente exterior, estructura, cimentacion y raiz INT_FINAL_Edificio_IUAC_Root (siempre activa en su contenedor 00_Slot_Edificio_IUAC_M1_M2).",
+      "colecciones": [
+        "00_Slot_Edificio_IUAC_M1_M2",
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+        "07_Respaldo_Interior_Temporal",
+        "M1_Empalmes_y_Huecos",
+        "Realismo_Luz_Marquesina_BAER",
+        "Realismo_Light_Portals"
+      ],
+      "subcolecciones_preservadas": {
+        "Fachada_Este_34v_Modificada": "01_Ext_Ala_Derecha_IUAC"
+      },
+      "subsectores": {}
+    },
+    "SEC_02_Interiores_IUAC": {
+      "descripcion": "Interiores del edificio IUAC divididos exclusivamente por piso/zona (~5,600 objetos y 117 luces interiores).",
+      "colecciones": [],
+      "subsectores": {
+        "SEC_02A_PB_Ala_Este": {
+          "descripcion": "Planta Baja Ala Este 02B solo interior (con su hija PB_02B_Techos_LED).",
+          "colecciones": [
+            "PB_Ala_Este_02B_Integrada"
+          ],
+          "subcolecciones_preservadas": {
+            "PB_02B_Techos_LED": "PB_Ala_Este_02B_Integrada"
+          }
+        },
+        "SEC_02B_PA_Planta_Alta": {
+          "descripcion": "Planta Alta recuperada (Aula Delta, Eco, Alfa, Bravo, Charlie, Coordinacion, Jefatura).",
+          "colecciones": [
+            "M1_PA_Planta_Alta_Integrada"
+          ]
+        },
+        "SEC_02C_Piso2_Simulador_APP": {
+          "descripcion": "Piso 2 Simulador de Aproximacion APP / TRACON (sala sin ventana).",
+          "colecciones": [
+            "M5_APP_Simulador_Interior",
+            "M5_APP_Reforma_Arquitectonica",
+            "M5_APP_Iluminacion_y_Camaras",
+            "M1_Piso2_APP_Integrado"
+          ]
+        },
+        "SEC_02D_Piso3_Torre_TWR": {
+          "descripcion": "Cabina TWR Piso 3 preservando intacto switch dual M2_Sim_Estado_REAL / SIMULADOR / Hardware_Fijo.",
+          "colecciones": [
+            "M2_TWR_Interior_Realista",
+            "M2_TWR_Iluminacion_y_Camaras"
+          ],
+          "subcolecciones_preservadas": {
+            "M2_Sim_Hardware_Fijo": "M2_TWR_Interior_Realista",
+            "M2_Sim_Estado_REAL": "M2_TWR_Interior_Realista",
+            "M2_Sim_Estado_SIMULADOR": "M2_TWR_Interior_Realista"
+          }
+        },
+        "SEC_02E_Recorrido_Comun": {
+          "descripcion": "Recorrido interior comun y circulacion general.",
+          "colecciones": [
+            "07b_Int_Recorrido_Aeropuerto"
+          ]
+        }
+      }
+    },
+    "SEC_03_Vialidad_Estacionamiento_y_Accesos": {
+      "descripcion": "Red vial reconstruida WGS84 (8/8 PASS), accesos, estacionamientos, cercas, garita y postes.",
+      "colecciones": [
+        "B1_Vialidad_Reconstruida_WGS84",
+        "Realismo_Vialidad_Bloque3_SEG09C",
+        "Realismo_Vias_Acceso_Hangares_Oeste",
+        "Realismo_Vialidad_Acceso_Terminal",
+        "06_Ext_Vialidad_y_Entorno",
+        "06b_Ext_Vehiculos_Estacionamiento",
+        "Realismo_Estacionamiento_Satelital",
+        "Realismo_Cerca_Perimetral_Hangares",
+        "Realismo_Empalme_Cerca_MiniPlaza",
+        "Realismo_Garita_y_Paso_Airside_NE",
+        "Realismo_Postes_Aeropuerto"
+      ],
+      "subsectores": {}
+    },
+    "SEC_04_Macro_Zona_Deportiva_y_Comedor": {
+      "descripcion": "Macro-zona deportiva, estacionamiento/ovalo, galeria/FoodKart, PBR BK (enlace unico) y comedor.",
+      "colecciones": [
+        "00_Slot_Macro_Zona_Deportiva_M3",
+        "M3_Area_Deportiva_Integrada",
+        "M3_Estacionamiento_y_Pista_Ovalo",
+        "M3_Macro_Terreno_y_Vialidad",
+        "M3_Iluminacion_Cancha",
+        "Realismo_Deportiva_Vegetacion_3D",
+        "INT_B_Realismo_BK_PBR"
+      ],
+      "subsectores": {
+        "SEC_04B_Comedor_Interior": {
+          "descripcion": "Comedor general, cocina y sanitarios (M3).",
+          "colecciones": [
+            "M3_Comedor_Integrado"
+          ]
+        }
+      }
+    },
+    "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves": {
+      "descripcion": "Pistas, calles de rodaje, plataformas, terminales, hangares, torres, aeronaves y anexos SVBC.",
+      "colecciones": [
+        "01_Terreno_Satelital_SVBC",
+        "02_Pistas_Calles_Plataformas",
+        "03_Edificios_Terminales_IUAC",
+        "04_Hangares_y_Base_Aerea",
+        "05_Torres_Antenas_Iluminacion",
+        "06_Aeronaves_y_Vehiculos",
+        "M4_SVBC_Pistas_PBR",
+        "M4_SVBC_Terreno_AltaRes",
+        "M4_SVBC_Detalles_Prioritarios",
+        "Realismo_Zona_Tecnica_Subestacion",
+        "Realismo_Hangares_Extra_y_CONAS",
+        "Realismo_Edif_Anexo_SVBC",
+        "Realismo_Borde_Oeste_Anexo_SVBC",
+        "Realismo_Compuesto_Orfa_SO"
+      ],
+      "subsectores": {}
+    },
+    "SEC_06_Vegetacion_y_Suelos_Cercanos": {
+      "descripcion": "Vegetacion cercana SVBC, grama 3D Poly Haven, palmeras Bismarckia, pantano y suelos.",
+      "colecciones": [
+        "M4_SVBC_Vegetacion_Entorno_IUAC",
+        "07_Vegetacion_y_Detalles",
+        "Realismo_Grama_3D_PolyHaven",
+        "Realismo_Palmas_Bismarckia",
+        "Realismo_Canal_Pantanoso_SVBC",
+        "Realismo_Mezcla_Verde_Parche_Oeste",
+        "Realismo_Suelo_Terroso_Oeste",
+        "Realismo_Terreno_Modulos_Tecnicos_Este"
+      ],
+      "subsectores": {}
+    },
+    "SEC_07_Entorno_50km_y_Horizonte": {
+      "descripcion": "Entorno urbano/forestal real 50 km (incl. CONAS-GAES 52) y horizonte satelital/DEM.",
+      "colecciones": [
+        "Realismo_Entorno_50km",
+        "Realismo_Horizonte_SVBC"
+      ],
+      "subcolecciones_preservadas": {
+        "Realismo_CONAS_GAES52_Sede": "Realismo_Entorno_50km"
+      },
+      "subsectores": {}
+    },
+    "SEC_08_Iluminacion_Global_y_Camaras": {
+      "descripcion": "Sol global (Sol_SVBC_Barcelona dentro de 00_Camaras_y_Referencia), iluminacion 360 y camaras organizadas en Cams_QA_Ext / Cams_QA_Int / Cams_Video.",
+      "colecciones": [
+        "00_Camaras_y_Referencia",
+        "08_Iluminacion_y_Camaras_360",
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero",
+        "INT_A_QA_Camaras",
+        "INT_B_Camaras_QA",
+        "INT_FINAL_Camaras_QA",
+        "M4_SVBC_Camaras_QA",
+        "Cams_QA_Ext",
+        "Cams_QA_Int",
+        "Cams_Video"
+      ],
+      "subsectores": {}
+    },
+    "SEC_09_Plantillas_Tecnicas_Ocultas": {
+      "descripcion": "Plantillas fuente de Geometry Nodes y assets tecnicos ocultos (siempre hide_viewport=True, hide_render=True y excluidas de VL_*).",
+      "force_hide_viewport": true,
+      "force_hide_render": true,
+      "colecciones": [
+        "_Tpl_Entorno_50km",
+        "_Tpl_Horizonte_Assets",
+        "_Tpl_Marsh_Foliage"
+      ],
+      "subsectores": {}
+    }
+  },
+  "view_layers": {
+    "ViewLayer": {
+      "descripcion": "ViewLayer maestro con todos los sectores visibles (solo SEC_09 y M2_Sim_Estado_SIMULADOR permanecen ocultos por objeto/coleccion).",
+      "exclude": [],
+      "include_only": null,
+      "use_pass_mist": true
+    },
+    "VL_Exterior_Aereo_50km": {
+      "descripcion": "Renders aereos y panoramicas 50 km. Apaga SEC_02 completo (~5,600 objs y 117 luces interiores) y SEC_04B_Comedor_Interior.",
+      "exclude": [
+        "SEC_02_Interiores_IUAC",
+        "SEC_04B_Comedor_Interior",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Volumetria_Hero"
+      ],
+      "use_pass_mist": true
+    },
+    "VL_Exterior_Cercano_Fachada": {
+      "descripcion": "Fachadas, estacionamiento y entorno inmediato. Excluye SEC_02, SEC_04B y opcionalmente SEC_07 segun flag incluir_horizonte.",
+      "exclude": [
+        "SEC_02_Interiores_IUAC",
+        "SEC_04B_Comedor_Interior",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Volumetria_Hero"
+      ],
+      "optional_horizonte_sector": "SEC_07_Entorno_50km_y_Horizonte",
+      "use_pass_mist": true
+    },
+    "VL_Interior_PB_Ala_Este": {
+      "descripcion": "Interior Planta Baja Ala Este 02B con fachada y estacionamiento visibles por ventanales.",
+      "exclude": [
+        "SEC_02B_PA_Planta_Alta",
+        "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02D_Piso3_Torre_TWR",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero"
+      ],
+      "use_pass_mist": true
+    },
+    "VL_Interior_PA": {
+      "descripcion": "Interior Planta Alta (Aula Delta/Eco/Coordinacion/Jefatura) y recorrido comun.",
+      "exclude": [
+        "SEC_02A_PB_Ala_Este",
+        "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02D_Piso3_Torre_TWR",
+        "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Cloud_Gobo"
+      ],
+      "use_pass_mist": true
+    },
+    "VL_Interior_APP": {
+      "descripcion": "Simulador APP / TRACON Piso 2 (sala cerrada sin ventana).",
+      "exclude": [
+        "SEC_02A_PB_Ala_Este",
+        "SEC_02B_PA_Planta_Alta",
+        "SEC_02D_Piso3_Torre_TWR",
+        "SEC_02E_Recorrido_Comun",
+        "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Cloud_Gobo"
+      ],
+      "use_pass_mist": true
+    },
+    "VL_Interior_TWR": {
+      "descripcion": "Cabina TWR Piso 3 con vista 360 real de pistas, plataformas, zona deportiva exterior y cerros 50 km.",
+      "exclude": [
+        "SEC_02A_PB_Ala_Este",
+        "SEC_02B_PA_Planta_Alta",
+        "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02E_Recorrido_Comun",
+        "SEC_04B_Comedor_Interior",
+        "SEC_09_Plantillas_Tecnicas_Ocultas"
+      ],
+      "use_pass_mist": true
+    },
+    "VL_Interior_Comedor": {
+      "descripcion": "Comedor interior y macro-zona deportiva/accesos. Mantiene SEC_01 -> 00_Slot_Edificio_IUAC_M1_M2 activo para proteger INT_FINAL_Edificio_IUAC_Root y excluye las fachadas pesadas de SEC_01.",
+      "exclude": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+        "07_Respaldo_Interior_Temporal",
+        "M1_Empalmes_y_Huecos",
+        "Realismo_Luz_Marquesina_BAER",
+        "Realismo_Light_Portals",
+        "SEC_02_Interiores_IUAC",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_07_Entorno_50km_y_Horizonte",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero"
+      ],
+      "use_pass_mist": true
+    }
+  },
+  "aliases_perfil": {
+    "full": "ViewLayer",
+    "maestro": "ViewLayer",
+    "all": "ViewLayer",
+    "viewlayer": "ViewLayer",
+    "exterior": "VL_Exterior_Aereo_50km",
+    "exterior_50km": "VL_Exterior_Aereo_50km",
+    "EXTERIOR_SVBC_M3": "VL_Exterior_Aereo_50km",
+    "exterior_cercano": "VL_Exterior_Cercano_Fachada",
+    "fachada": "VL_Exterior_Cercano_Fachada",
+    "pb": "VL_Interior_PB_Ala_Este",
+    "INTERIOR_PB": "VL_Interior_PB_Ala_Este",
+    "pa": "VL_Interior_PA",
+    "INTERIOR_PA": "VL_Interior_PA",
+    "app": "VL_Interior_APP",
+    "INTERIOR_APP": "VL_Interior_APP",
+    "twr": "VL_Interior_TWR",
+    "INTERIOR_TWR": "VL_Interior_TWR",
+    "comedor": "VL_Interior_Comedor",
+    "COMEDOR_INTERIOR": "VL_Interior_Comedor"
+  },
+  "fallback_legacy_excludes": {
+    "VL_Exterior_Aereo_50km": [
+      "PB_Ala_Este_02B_Integrada",
+      "PB_02B_Techos_LED",
+      "M6_PB_RAO_Corregido",
+      "M1_PB_Ala_Este_Integrada",
+      "M1_PA_Planta_Alta_Integrada",
+      "M5_APP_Simulador_Interior",
+      "M5_APP_Reforma_Arquitectonica",
+      "M5_APP_Iluminacion_y_Camaras",
+      "M1_Piso2_APP_Integrado",
+      "M2_TWR_Interior_Realista",
+      "M2_TWR_Iluminacion_y_Camaras",
+      "07b_Int_Recorrido_Aeropuerto",
+      "M3_Comedor_Integrado",
+      "Comedor_Mobiliario_Mesas_Sillas",
+      "Comedor_Cocina_Equipamiento",
+      "Comedor_Sanitarios_Equipamiento"
+    ],
+    "VL_Exterior_Cercano_Fachada": [
+      "PB_Ala_Este_02B_Integrada",
+      "PB_02B_Techos_LED",
+      "M6_PB_RAO_Corregido",
+      "M1_PB_Ala_Este_Integrada",
+      "M1_PA_Planta_Alta_Integrada",
+      "M5_APP_Simulador_Interior",
+      "M5_APP_Reforma_Arquitectonica",
+      "M5_APP_Iluminacion_y_Camaras",
+      "M1_Piso2_APP_Integrado",
+      "M2_TWR_Interior_Realista",
+      "M2_TWR_Iluminacion_y_Camaras",
+      "07b_Int_Recorrido_Aeropuerto",
+      "M3_Comedor_Integrado",
+      "Realismo_Entorno_50km",
+      "Realismo_Horizonte_SVBC"
+    ],
+    "VL_Interior_PB_Ala_Este": [
+      "M1_PA_Planta_Alta_Integrada",
+      "M5_APP_Simulador_Interior",
+      "M5_APP_Reforma_Arquitectonica",
+      "M5_APP_Iluminacion_y_Camaras",
+      "M1_Piso2_APP_Integrado",
+      "M2_TWR_Interior_Realista",
+      "M2_TWR_Iluminacion_y_Camaras",
+      "M3_Comedor_Integrado",
+      "M3_Area_Deportiva_Integrada",
+      "M3_Estacionamiento_y_Pista_Ovalo",
+      "M3_Macro_Terreno_y_Vialidad",
+      "M3_Iluminacion_Cancha",
+      "Realismo_Deportiva_Vegetacion_3D",
+      "INT_B_Realismo_BK_PBR",
+      "Realismo_Entorno_50km",
+      "Realismo_Horizonte_SVBC"
+    ],
+    "VL_Interior_PA": [
+      "PB_Ala_Este_02B_Integrada",
+      "PB_02B_Techos_LED",
+      "M6_PB_RAO_Corregido",
+      "M1_PB_Ala_Este_Integrada",
+      "M5_APP_Simulador_Interior",
+      "M5_APP_Reforma_Arquitectonica",
+      "M5_APP_Iluminacion_y_Camaras",
+      "M1_Piso2_APP_Integrado",
+      "M2_TWR_Interior_Realista",
+      "M2_TWR_Iluminacion_y_Camaras",
+      "M3_Comedor_Integrado",
+      "M3_Area_Deportiva_Integrada",
+      "M3_Estacionamiento_y_Pista_Ovalo",
+      "M3_Macro_Terreno_y_Vialidad",
+      "Realismo_Entorno_50km",
+      "Realismo_Horizonte_SVBC"
+    ],
+    "VL_Interior_APP": [
+      "PB_Ala_Este_02B_Integrada",
+      "PB_02B_Techos_LED",
+      "M6_PB_RAO_Corregido",
+      "M1_PB_Ala_Este_Integrada",
+      "M1_PA_Planta_Alta_Integrada",
+      "M2_TWR_Interior_Realista",
+      "M2_TWR_Iluminacion_y_Camaras",
+      "07b_Int_Recorrido_Aeropuerto",
+      "M3_Comedor_Integrado",
+      "M3_Area_Deportiva_Integrada",
+      "Realismo_Entorno_50km",
+      "Realismo_Horizonte_SVBC"
+    ],
+    "VL_Interior_TWR": [
+      "PB_Ala_Este_02B_Integrada",
+      "PB_02B_Techos_LED",
+      "M6_PB_RAO_Corregido",
+      "M1_PB_Ala_Este_Integrada",
+      "M1_PA_Planta_Alta_Integrada",
+      "M5_APP_Simulador_Interior",
+      "M5_APP_Reforma_Arquitectonica",
+      "M5_APP_Iluminacion_y_Camaras",
+      "M1_Piso2_APP_Integrado",
+      "07b_Int_Recorrido_Aeropuerto",
+      "M3_Comedor_Integrado"
+    ],
+    "VL_Interior_Comedor": [
+      "PB_Ala_Este_02B_Integrada",
+      "PB_02B_Techos_LED",
+      "M6_PB_RAO_Corregido",
+      "M1_PB_Ala_Este_Integrada",
+      "M1_PA_Planta_Alta_Integrada",
+      "M5_APP_Simulador_Interior",
+      "M5_APP_Reforma_Arquitectonica",
+      "M5_APP_Iluminacion_y_Camaras",
+      "M1_Piso2_APP_Integrado",
+      "M2_TWR_Interior_Realista",
+      "M2_TWR_Iluminacion_y_Camaras",
+      "07b_Int_Recorrido_Aeropuerto",
+      "Realismo_Entorno_50km",
+      "Realismo_Horizonte_SVBC"
+    ]
+  }
+}

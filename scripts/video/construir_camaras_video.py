@@ -742,7 +742,25 @@ def _to_world(frames_map, pt):
     return frames_map[space] @ Vector((x, y, z))
 
 
-def _create_all_shots(bpy, scene) -> list[dict[str, Any]]:
+def _add_noise_modifier(id_data, data_path: str, index: int, frame: int, val: float, strength: float, scale: float, phase: float, depth: int = 2) -> None:
+    id_data.keyframe_insert(data_path=data_path, index=index, frame=frame)
+    ad = getattr(id_data, "animation_data", None)
+    if not ad or not ad.action:
+        return
+    fc = next((c for c in ad.action.fcurves if c.data_path == data_path and c.array_index == index), None)
+    if fc is None:
+        return
+    for mod in list(fc.modifiers):
+        if mod.type == "NOISE":
+            fc.modifiers.remove(mod)
+    nm = fc.modifiers.new(type="NOISE")
+    nm.strength = float(strength)
+    nm.scale = float(scale)
+    nm.phase = float(phase)
+    nm.depth = int(depth)
+
+
+def _create_all_shots(bpy, scene, use_dof: bool = True, use_shake: bool = True) -> list[dict[str, Any]]:
     _clear_previous_rig(bpy, scene)
     root = bpy.data.collections.new(CAM_COL_ROOT)
     scene.collection.children.link(root)
@@ -755,7 +773,7 @@ def _create_all_shots(bpy, scene) -> list[dict[str, Any]]:
     specs = build_shot_specs()
     created = []
 
-    for spec in specs:
+    for shot_idx, spec in enumerate(specs):
         col = col_v1 if spec["video"] == 1 else col_v2
         name = spec["name"]
         f_s, f_e = int(spec["start"]), int(spec["end"])
@@ -781,6 +799,31 @@ def _create_all_shots(bpy, scene) -> list[dict[str, Any]]:
         else:
             tgt_curve = _make_nurbs_curve(bpy, f"TPATH_{name}", tgt_pts, col)
             _animate_follow_path(tgt_empty, tgt_curve, f_s, f_e)
+
+        # Depth of Field físico vinculado al objetivo del plano (9 aspas)
+        if use_dof:
+            cam_data.dof.use_dof = True
+            cam_data.dof.aperture_blades = 9
+            cam_data.dof.focus_object = tgt_empty
+            if name in ("V1_S05_Piso2_Sim_APP", "V1_S07_Torre_TWR_Climax", "V2_C3_S01_P2_APP_Interior") or name.startswith("V2_C4_"):
+                cam_data.dof.aperture_fstop = 2.6
+            elif spec["kind"] == "int":
+                cam_data.dof.aperture_fstop = 4.0
+            elif name in ("V1_S02_Aprox_AvAeropuerto", "V1_S08_Zona_Deportiva_Comedor", "V2_C6_S01_FoodKart_Comedor", "V2_C6_S02_Cancha_FIBA_Caney"):
+                cam_data.dof.aperture_fstop = 5.6
+            else:
+                cam_data.dof.aperture_fstop = 7.1
+
+        # Micro-movimiento orgánico gimbal/respiración (compatible con TRACK_TO)
+        if use_shake:
+            is_ext = spec["kind"] == "ext"
+            tgt_amp = 0.06 if is_ext else 0.032
+            cam_z_amp = 0.018 if is_ext else 0.014
+            base_ph = shot_idx * 17.3
+            _add_noise_modifier(tgt_empty, "location", 0, f_s, float(tgt_empty.location.x), tgt_amp, 26.0, base_ph + 1.1)
+            _add_noise_modifier(tgt_empty, "location", 1, f_s, float(tgt_empty.location.y), tgt_amp * 0.7, 29.0, base_ph + 5.7)
+            _add_noise_modifier(tgt_empty, "location", 2, f_s, float(tgt_empty.location.z), tgt_amp * 0.5, 24.0, base_ph + 9.3)
+            _add_noise_modifier(cam_obj, "location", 2, f_s, float(cam_obj.location.z), cam_z_amp, 22.0, base_ph + 3.4)
 
         trk = cam_obj.constraints.new(type="TRACK_TO")
         trk.target = tgt_empty
@@ -1339,7 +1382,7 @@ def main_blender(args: argparse.Namespace) -> int:
         return 0
 
     if args.mode in ("build", "all"):
-        shots = _create_all_shots(bpy, scene)
+        shots = _create_all_shots(bpy, scene, use_dof=(not args.no_dof), use_shake=(not args.no_shake))
         twr_info = _setup_twr_toggle(bpy)
         doors_info, door_sched = _setup_door_keyframes(bpy)
         clamped = _clamp_subsurf(bpy, scene, max_level=1)
@@ -1358,10 +1401,14 @@ def main_blender(args: argparse.Namespace) -> int:
         qa_path.write_text(json.dumps(bvh_report, indent=2, ensure_ascii=False), encoding="utf-8")
 
         scene.frame_set(1)
-        scene.render.resolution_x = 1280
-        scene.render.resolution_y = 720
+        scene.render.resolution_x = int(args.res_x)
+        scene.render.resolution_y = int(args.res_y)
         scene.render.resolution_percentage = 100
         scene.render.fps = 24
+        if hasattr(scene.cycles, "pixel_filter_type"):
+            scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
+        if hasattr(scene.cycles, "filter_width"):
+            scene.cycles.filter_width = 1.12
         bpy.ops.file.pack_all()
         out_blend = Path(args.output_blend).resolve() if args.output_blend else Path(bpy.data.filepath).resolve()
         bpy.ops.wm.save_as_mainfile(filepath=str(out_blend), compress=True)
@@ -1407,6 +1454,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--qa-json", default=str(DEFAULT_QA_JSON))
     p.add_argument("--animatics-dir", default=str(DEFAULT_ANIMATICS_DIR))
     p.add_argument("--bvh-step", type=int, default=8)
+    p.add_argument("--res-x", type=int, default=1920)
+    p.add_argument("--res-y", type=int, default=1080)
+    p.add_argument("--no-dof", action="store_true")
+    p.add_argument("--no-shake", action="store_true")
     return p.parse_args(argv)
 
 

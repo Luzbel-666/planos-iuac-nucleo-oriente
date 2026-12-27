@@ -260,7 +260,11 @@ def compile_single_video(
     width, height = probe_image_size(frames[0][1])
     output_dir = Path(args.output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_mp4 = output_dir / spec["output_name"]
+    res_tag = "1080p" if height >= 1000 else "720p"
+    out_name = re.sub(r"_720p\.mp4$", f"_{res_tag}.mp4", spec["output_name"])
+    output_mp4 = output_dir / out_name
+    grain_s = 0 if args.no_grain else max(0, min(12, int(args.grain_strength)))
+    grain_filter = f",noise=alls={grain_s}:allf=t+u" if grain_s > 0 else ""
 
     with tempfile.TemporaryDirectory(prefix=f"iuac_compile_v{key}_") as tmp_str:
         tmp = Path(tmp_str)
@@ -281,7 +285,7 @@ def compile_single_video(
         filter_args: list[str] = []
 
         if args.no_labels:
-            filter_args = ["-vf", f"scale={width}:{height},fps={args.fps},format=yuv420p"]
+            filter_args = ["-vf", f"scale={width}:{height},fps={args.fps}{grain_filter},format=yuv420p"]
         else:
             # Calcular rangos continuos de índice de salida (0..len(frames)-1) por rótulo
             active_spans: list[tuple[int, int, str]] = []
@@ -300,7 +304,7 @@ def compile_single_video(
                     active_spans.append((idx, idx, active_label))
 
             if not active_spans:
-                filter_args = ["-vf", f"scale={width}:{height},fps={args.fps},format=yuv420p"]
+                filter_args = ["-vf", f"scale={width}:{height},fps={args.fps}{grain_filter},format=yuv420p"]
             else:
                 lbl_idx_map: dict[str, int] = {}
                 for _, _, ltxt in active_spans:
@@ -311,7 +315,7 @@ def compile_single_video(
                         ffmpeg_inputs.extend(["-i", str(lp)])
                         lbl_idx_map[ltxt] = inp_idx
 
-                fc_parts = [f"[0:v]scale={width}:{height},fps={args.fps},format=rgba[v0]"]
+                fc_parts = [f"[0:v]scale={width}:{height},fps={args.fps}{grain_filter},format=rgba[v0]"]
                 cur = "v0"
                 for step_i, (s0, s1, ltxt) in enumerate(active_spans, start=1):
                     in_i = lbl_idx_map[ltxt]
@@ -464,7 +468,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--input-dir", default="", help="Override carpeta PNG (solo cuando --video es 1 o 2).")
     p.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
     p.add_argument("--fps", type=int, default=24)
-    p.add_argument("--crf", type=int, default=18)
+    p.add_argument("--crf", type=int, default=17)
+    p.add_argument("--grain-strength", type=int, default=3, help="Grano cinematográfico animado post-RIFE (0..12, default: 3).")
+    p.add_argument("--no-grain", action="store_true", help="Desactivar grano animado FFmpeg.")
     p.add_argument("--no-labels", action="store_true", help="Omitir rótulos discretos por zona.")
     p.add_argument("--no-cards", action="store_true", help="Omitir placas de inicio y cierre.")
     p.add_argument("--allow-gaps", action="store_true", help="Permitir secuencias incompletas.")
