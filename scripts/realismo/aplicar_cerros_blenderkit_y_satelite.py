@@ -692,29 +692,103 @@ def _create_gn_instance_points(bpy: Any, pts_obj: Any, target_col: Any, smin: fl
     mod.show_render = True
 
 
+def _build_airside_road_exclusion_bvhs(bpy: Any) -> dict[str, Any]:
+    """Construye BVHTrees mundiales de plataformas, rodajes, pistas, terminal y vias."""
+    from pathlib import Path
+    import importlib.util
+
+    sec_path = Path(__file__).resolve().parents[1] / "iuac_core" / "sectores.py"
+    if sec_path.is_file():
+        spec = importlib.util.spec_from_file_location("iuac_core_sectores_cerros", str(sec_path))
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod.construir_bvhs_exclusion_airside_y_vialidad(bpy)
+
+    from mathutils.bvhtree import BVHTree  # type: ignore
+
+    bvhs: dict[str, Any] = {}
+    for nm in (
+        "SVBC_Plataformas_Aprons",
+        "SVBC_Calles_de_Rodaje",
+        "SVBC_Pistas_15_33_y_02_20",
+        "SVBC_Terminal",
+    ):
+        o = bpy.data.objects.get(nm)
+        if o is not None and o.type == "MESH" and o.data and len(o.data.polygons) > 0:
+            mw = o.matrix_world
+            bvhs[nm] = BVHTree.FromPolygons([mw @ v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+    for cn in (
+        "B1_Vialidad_Reconstruida_WGS84",
+        "Realismo_Vialidad_Bloque3_SEG09C",
+        "Realismo_Vias_Acceso_Hangares_Oeste",
+        "Realismo_Vialidad_Acceso_Terminal",
+    ):
+        c = bpy.data.collections.get(cn)
+        if c is None:
+            continue
+        for o in c.all_objects:
+            if o.type != "MESH" or not o.data or o.hide_render or len(o.data.polygons) == 0:
+                continue
+            nl = o.name.lower()
+            if any(t in nl for t in ("brocal", "acera", "poste", "farola", "linea", "cebra", "flecha", "vehiculo")):
+                continue
+            if any(t in nl for t in ("asfalto", "calzada", "ramal", "acceso", "retorno", "rampa", "bulevar", "enlac", "conector", "loop", "via_")):
+                mw = o.matrix_world
+                bvhs[f"ROAD:{o.name}"] = BVHTree.FromPolygons([mw @ v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+    return bvhs
+
+
+def _hits_airside_or_road(px: float, py: float, bvhs: dict[str, Any], margin_m: float = 3.0) -> bool:
+    from mathutils import Vector  # type: ignore
+
+    offsets = [(0.0, 0.0)]
+    if margin_m > 0.0:
+        for k in range(8):
+            a = k * math.pi / 4.0
+            offsets.append((margin_m * math.cos(a), margin_m * math.sin(a)))
+        for k in range(4):
+            a = k * math.pi / 2.0 + math.pi / 4.0
+            offsets.append((0.5 * margin_m * math.cos(a), 0.5 * margin_m * math.sin(a)))
+    direction = Vector((0.0, 0.0, -1.0))
+    for dx, dy in offsets:
+        origin = Vector((px + dx, py + dy, 50.0))
+        for bvh in bvhs.values():
+            if bvh.ray_cast(origin, direction, 100.0)[0] is not None:
+                return True
+    return False
+
+
 def _build_perimeter_trees_and_city(bpy: Any, bmesh: Any, col: Any) -> None:
     from mathutils import Matrix  # type: ignore
 
+    excl_bvhs = _build_airside_road_exclusion_bvhs(bpy)
     rng = random.Random(2026)
     perim_pts, palm_pts = [], []
     tries = 0
-    while len(perim_pts) < 2000 and tries < 35000:
+    while len(perim_pts) < 2000 and tries < 40000:
         tries += 1
         r = rng.uniform(440.0, 2350.0)
         ang = rng.uniform(0.0, 2.0 * math.pi)
         px, py = r * math.cos(ang), r * math.sin(ang)
         if not (px > 435.0 or (px > 180.0 and py < -400.0) or (px > -150.0 and py > 560.0)):
             continue
+        if excl_bvhs and -1600.0 <= px <= 1600.0 and -1600.0 <= py <= 1600.0:
+            if _hits_airside_or_road(px, py, excl_bvhs, margin_m=3.0):
+                continue
         perim_pts.append((px, py, -0.15))
 
     tries = 0
-    while len(palm_pts) < 220 and tries < 8000:
+    while len(palm_pts) < 220 and tries < 10000:
         tries += 1
         r = rng.uniform(460.0, 1850.0)
         ang = rng.uniform(0.0, 2.0 * math.pi)
         px, py = r * math.cos(ang), r * math.sin(ang)
         if not (px > 435.0 or (px > 180.0 and py < -400.0) or (px > -150.0 and py > 560.0)):
             continue
+        if excl_bvhs and -1600.0 <= px <= 1600.0 and -1600.0 <= py <= 1600.0:
+            if _hits_airside_or_road(px, py, excl_bvhs, margin_m=3.0):
+                continue
         palm_pts.append((px, py, -0.15))
 
     tpl_shade = bpy.data.collections.get("_Tpl_shade_tree_a")

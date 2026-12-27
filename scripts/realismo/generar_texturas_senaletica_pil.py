@@ -1,24 +1,43 @@
-"""
+r"""
 scripts/realismo/generar_texturas_senaletica_pil.py
 
 Genera 9 texturas 1K nitidas de senaletica real SVBC / IUAC con Pillow
 en `escenas/assets/textures/overnight_signs/` para empaquetar dentro de
 `09_MAESTRO_REALISMO.blend` (evitando depender de PIL dentro de Blender).
 
-Ejecutar con el Python de sistema (Windows):
-    python "G:\Mi unidad\Planos IUAC\scripts\realismo\generar_texturas_senaletica_pil.py"
+Ejecutar con el Python de sistema:
+    python scripts/realismo/generar_texturas_senaletica_pil.py
 """
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-OUT_DIR = Path(r"G:\Mi unidad\Planos IUAC\escenas\assets\textures\overnight_signs")
+_SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+try:
+    from iuac_core.paths import resolve_drive_root, resolve_font
+except ImportError:
+    resolve_drive_root = None  # type: ignore[assignment]
+    resolve_font = None  # type: ignore[assignment]
+
+_DEFAULT_DRIVE = resolve_drive_root() if resolve_drive_root is not None else Path(r"G:\Mi unidad\Planos IUAC")
+OUT_DIR = _DEFAULT_DRIVE / "escenas" / "assets" / "textures" / "overnight_signs"
 WIN_FONTS = Path(r"C:\Windows\Fonts")
 
 
 def _font(names: list[str], size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    if resolve_font is not None:
+        resolved = resolve_font(names)
+        if resolved is not None:
+            try:
+                return ImageFont.truetype(str(resolved), size)
+            except Exception:
+                pass
     for nm in names:
         for base in (WIN_FONTS, Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/truetype/liberation")):
             p = base / nm

@@ -148,7 +148,45 @@ def _parse_args() -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def _setup_cycles_and_agx(res_x: int, res_y: int, spp: int, tex_limit: str = "1024") -> str:
+def _host_ram_gib() -> float:
+    """Devuelve RAM total del host en GiB (/proc/meminfo); -1.0 si no disponible."""
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) / (1024.0 * 1024.0)
+    except Exception:
+        pass
+    return -1.0
+
+
+def _load_sectores_module(scripts_dir: Path | None = None):
+    """Carga scripts/iuac_core/sectores.py via importlib sin requerir __init__.py."""
+    cached = sys.modules.get("iuac_core_sectores_wc")
+    if cached is not None:
+        return cached
+    candidates: list[Path] = []
+    if scripts_dir is not None:
+        candidates.extend([
+            scripts_dir / "iuac_core" / "sectores.py",
+            scripts_dir.parent / "iuac_core" / "sectores.py",
+            scripts_dir / "sectores.py",
+        ])
+    here = Path(__file__).resolve()
+    candidates.extend([
+        here.parents[1] / "iuac_core" / "sectores.py",
+        here.parents[2] / "scripts" / "iuac_core" / "sectores.py",
+    ])
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                return _load_mod(cand, "iuac_core_sectores_wc")
+            except Exception as exc:
+                print(f"[QA] WARN no se pudo cargar sectores.py ({cand}): {exc}", flush=True)
+    return None
+
+
+def _setup_cycles_and_agx(res_x: int, res_y: int, spp: int, tex_limit: str = "1024") -> tuple[str, bool]:
     scene = bpy.context.scene
     if bpy.app.version >= (4, 0, 0):
         scene.view_settings.view_transform = "AgX"
@@ -179,6 +217,8 @@ def _setup_cycles_and_agx(res_x: int, res_y: int, spp: int, tex_limit: str = "10
         except Exception:
             pass
 
+    host_ram_gib = _host_ram_gib()
+    low_ram = (0.0 < host_ram_gib < 20.0)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "GPU" if backend_used != "CPU" else "CPU"
     scene.cycles.samples = spp
@@ -190,6 +230,8 @@ def _setup_cycles_and_agx(res_x: int, res_y: int, spp: int, tex_limit: str = "10
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         if hasattr(scene.cycles, "denoising_prefilter"):
             scene.cycles.denoising_prefilter = "ACCURATE"
+        if hasattr(scene.cycles, "denoising_use_gpu"):
+            scene.cycles.denoising_use_gpu = (backend_used != "CPU")
     except Exception as e:
         print(f"[QA] WARN OIDN: {e}", flush=True)
     if hasattr(scene.cycles, "use_light_tree"):
@@ -203,7 +245,7 @@ def _setup_cycles_and_agx(res_x: int, res_y: int, spp: int, tex_limit: str = "10
     scene.cycles.transparent_max_bounces = 12
     scene.render.use_simplify = True
     scene.render.simplify_subdivision_render = 0
-    scene.render.use_persistent_data = True
+    scene.render.use_persistent_data = (not low_ram)
     scene.render.threads_mode = "AUTO"
     scene.render.resolution_x = res_x
     scene.render.resolution_y = res_y
@@ -211,7 +253,13 @@ def _setup_cycles_and_agx(res_x: int, res_y: int, spp: int, tex_limit: str = "10
     scene.render.image_settings.file_format = "PNG"
     if scene.view_layers:
         scene.view_layers[0].use_pass_mist = True
-    return backend_used
+    print(
+        f"[QA] HostRAM={host_ram_gib:.1f} GiB | low_ram={low_ram} | "
+        f"persistent_data={scene.render.use_persistent_data} | "
+        f"oidn_gpu={getattr(scene.cycles, 'denoising_use_gpu', 'n/a')}",
+        flush=True,
+    )
+    return backend_used, low_ram
 
 
 def _col_lc_map(lc, out: dict[str, Any]) -> None:
@@ -220,38 +268,129 @@ def _col_lc_map(lc, out: dict[str, Any]) -> None:
         _col_lc_map(ch, out)
 
 
-def _set_mode_visibility(mode: str, extra_hide_objs: list[str] | None = None) -> list[tuple[Any, bool]]:
+_FALLBACK_EXCLUDE_EXACT: dict[str, frozenset[str]] = {
+    "exterior": frozenset({
+        "PB_Ala_Este_02B_Integrada", "PB_02B_Techos_LED",
+        "M6_PB_RAO_Corregido", "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada", "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica", "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado", "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras", "07b_Int_Recorrido_Aeropuerto",
+        "M3_Comedor_Integrado", "SEC_02_Interiores_IUAC",
+        "SEC_04B_Comedor_Interior", "SEC_09_Plantillas_Tecnicas_Ocultas",
+    }),
+    "pb": frozenset({
+        "M1_PA_Planta_Alta_Integrada", "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica", "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado", "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras", "M3_Comedor_Integrado",
+        "SEC_02B_PA_Planta_Alta", "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02D_Piso3_Torre_TWR", "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte", "SEC_09_Plantillas_Tecnicas_Ocultas",
+    }),
+    "pa": frozenset({
+        "PB_Ala_Este_02B_Integrada", "PB_02B_Techos_LED",
+        "M6_PB_RAO_Corregido", "M1_PB_Ala_Este_Integrada",
+        "M5_APP_Simulador_Interior", "M5_APP_Reforma_Arquitectonica",
+        "M5_APP_Iluminacion_y_Camaras", "M1_Piso2_APP_Integrado",
+        "M2_TWR_Interior_Realista", "M2_TWR_Iluminacion_y_Camaras",
+        "M3_Comedor_Integrado", "SEC_02A_PB_Ala_Este",
+        "SEC_02C_Piso2_Simulador_APP", "SEC_02D_Piso3_Torre_TWR",
+        "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte", "SEC_09_Plantillas_Tecnicas_Ocultas",
+    }),
+    "app": frozenset({
+        "PB_Ala_Este_02B_Integrada", "PB_02B_Techos_LED",
+        "M6_PB_RAO_Corregido", "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada", "M2_TWR_Interior_Realista",
+        "M2_TWR_Iluminacion_y_Camaras", "07b_Int_Recorrido_Aeropuerto",
+        "M3_Comedor_Integrado", "SEC_02A_PB_Ala_Este",
+        "SEC_02B_PA_Planta_Alta", "SEC_02D_Piso3_Torre_TWR",
+        "SEC_02E_Recorrido_Comun", "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+        "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+        "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "SEC_06_Vegetacion_y_Suelos_Cercanos",
+        "SEC_07_Entorno_50km_y_Horizonte", "SEC_09_Plantillas_Tecnicas_Ocultas",
+    }),
+    "twr": frozenset({
+        "PB_Ala_Este_02B_Integrada", "PB_02B_Techos_LED",
+        "M6_PB_RAO_Corregido", "M1_PB_Ala_Este_Integrada",
+        "M1_PA_Planta_Alta_Integrada", "M5_APP_Simulador_Interior",
+        "M5_APP_Reforma_Arquitectonica", "M5_APP_Iluminacion_y_Camaras",
+        "M1_Piso2_APP_Integrado", "07b_Int_Recorrido_Aeropuerto",
+        "M3_Comedor_Integrado", "SEC_02A_PB_Ala_Este",
+        "SEC_02B_PA_Planta_Alta", "SEC_02C_Piso2_Simulador_APP",
+        "SEC_02E_Recorrido_Comun", "SEC_04B_Comedor_Interior",
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+    }),
+}
+
+
+def _set_mode_visibility(
+    mode: str,
+    extra_hide_objs: list[str] | None = None,
+    scripts_dir: Path | None = None,
+) -> list[tuple[Any, bool]]:
     """
-    Optimiza RAM y visibilidad por toma sin alterar permanentemente el .blend.
-    Devuelve una lista de restauración (obj, old_hide_render).
+    Aplica visibilidad por sector mediante scripts/iuac_core/sectores.py (con fallback
+    seguro para escenas sin jerarquia SEC_*). Devuelve lista de restauracion
+    (obj, old_hide_render) sin alterar permanentemente el .blend.
     """
     scene = bpy.context.scene
-    lc_map: dict[str, Any] = {}
-    _col_lc_map(scene.view_layers[0].layer_collection, lc_map)
+    sectores_mod = _load_sectores_module(scripts_dir)
+    if sectores_mod is not None:
+        try:
+            res = sectores_mod.aplicar_perfil_sector(
+                scene,
+                mode,
+                view_layer=scene.view_layers[0],
+            )
+            print(
+                f"[QA_CULL] mode={mode} -> {res['view_layer_perfil']} "
+                f"(sec={res['usa_jerarquia_sec']}, mod={res['colecciones_modificadas']})",
+                flush=True,
+            )
+        except Exception as exc:
+            print(f"[QA_CULL] WARN sectores.py fallo para mode={mode}: {exc}; usando fallback", flush=True)
+            sectores_mod = None
 
-    for cname, lc in lc_map.items():
-        cl = cname.lower()
-        if mode == "exterior":
-            if any(k in cl for k in ("m1_pa_", "m5_", "m6_", "m2_twr_interior", "07b_int_")):
+    if sectores_mod is None:
+        lc_map: dict[str, Any] = {}
+        _col_lc_map(scene.view_layers[0].layer_collection, lc_map)
+        exc_exact = _FALLBACK_EXCLUDE_EXACT.get(mode, frozenset())
+        protected = {"Scene Collection", "00_Slot_Edificio_IUAC_M1_M2", "00_Camaras_y_Referencia"}
+        for cname, lc in lc_map.items():
+            if cname in protected:
+                lc.exclude = False
+                continue
+            cl = cname.lower()
+            if cname in exc_exact:
                 lc.exclude = True
+            elif mode == "exterior":
+                lc.exclude = any(k in cl for k in ("m1_pa_", "m5_", "m6_", "m2_twr_interior", "07b_int_", "pb_ala_este_02b", "pb_02b_techos"))
+            elif mode in ("pb", "pa", "app"):
+                lc.exclude = any(k in cl for k in (
+                    "entorno_50km", "grama_3d", "terreno_modulos", "pantano", "cerros",
+                    "hangar", "m4_", "m3_", "bismarckia", "cerca", "garita", "vias_acceso",
+                    "carport", "vehic", "auto", "estacionamiento", "deportiv", "horizonte",
+                    "conas", "postes", "flora", "arbol", "palma",
+                ))
             else:
                 lc.exclude = False
-        elif mode == "pb":
-            keep_pb = ("m6_", "01_ext_ala_derecha_iuac", "02_ext_torre", "03_ext_cuerpo_central", "realismo_cielo")
-            if any(k in cl for k in ("m5_", "m2_twr_interior", "entorno_50km", "m1_pa_", "grama_3d", "terreno_modulos", "pantano", "cerros", "hangar", "m4_", "m3_", "bismarckia", "cerca", "garita", "vias_acceso", "carport", "vehic", "auto", "estacionamiento", "deportiv", "horizonte", "conas", "postes", "flora", "arbol", "palma")):
-                lc.exclude = True
-            elif cname == "Scene Collection" or any(k in cl for k in keep_pb):
-                lc.exclude = False
-            else:
-                lc.exclude = False
-        elif mode == "pa":
-            if any(k in cl for k in ("m5_", "m6_", "m2_twr_interior", "entorno_50km", "grama_3d", "terreno_modulos", "pantano", "cerros", "hangar", "m4_", "m3_", "bismarckia", "cerca", "garita", "vias_acceso", "carport", "vehic", "auto", "estacionamiento", "deportiv", "horizonte", "conas", "postes", "flora", "arbol", "palma")):
-                lc.exclude = True
-            else:
-                lc.exclude = False
+        # Garantizar que PB_Ala_Este_02B_Integrada y PB_02B_Techos_LED queden activas en modo pb
+        if mode == "pb":
+            for keep_cn in ("PB_Ala_Este_02B_Integrada", "PB_02B_Techos_LED", "SEC_02A_PB_Ala_Este"):
+                if keep_cn in lc_map:
+                    lc_map[keep_cn].exclude = False
 
-    # Para tomas interiores/cutaway, asegurar 02_Techos_LED y M6/PA visibles
+    # Para tomas interiores/cutaway, asegurar 02_Techos_LED (legado) y manejar PB_02B_Techos_LED
     t_led = bpy.data.objects.get("02_Techos_LED")
+    pb_led_col = bpy.data.collections.get("PB_02B_Techos_LED")
     restores: list[tuple[Any, bool]] = []
 
     def temp_hide(o: Any, hide: bool = True) -> None:
@@ -281,6 +420,10 @@ def _set_mode_visibility(mode: str, extra_hide_objs: list[str] | None = None) ->
                     for ch in t_led.children_recursive:
                         if ch.type == "MESH":
                             temp_hide(ch, True)
+                if pb_led_col is not None:
+                    for ch in pb_led_col.all_objects:
+                        if ch.type == "MESH":
+                            temp_hide(ch, True)
             elif "*" in nm:
                 for ob in bpy.data.objects:
                     if fnmatch.fnmatch(ob.name, nm):
@@ -291,6 +434,7 @@ def _set_mode_visibility(mode: str, extra_hide_objs: list[str] | None = None) ->
                     temp_hide(o, True)
     bpy.context.view_layer.update()
     return restores
+
 
 
 def _restore_visibility(restores: list[tuple[Any, bool]]) -> None:
@@ -492,8 +636,8 @@ def main() -> None:
         return
 
     # --- Render QA en Blender 4.5.9 LTS + AgX + OptiX ---
-    backend = _setup_cycles_and_agx(res_x, res_y, args.spp, tex_limit=args.tex_limit)
-    print(f"[QA] Cycles backend={backend} res={res_x}x{res_y} spp={args.spp} tex={args.tex_limit}", flush=True)
+    backend, low_ram = _setup_cycles_and_agx(res_x, res_y, args.spp, tex_limit=args.tex_limit)
+    print(f"[QA] Cycles backend={backend} low_ram={low_ram} res={res_x}x{res_y} spp={args.spp} tex={args.tex_limit}", flush=True)
 
     root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
     assert root is not None
@@ -586,9 +730,9 @@ def main() -> None:
             continue
         t0 = time.time()
         cur_sig = (mode, tuple(sorted(hide_objs)))
-        # Desactivar persistent_data al cambiar de modo o de lista hide_objs para 0 cachés fantasmas
-        scene.render.use_persistent_data = (prev_sig is None or prev_sig == cur_sig)
-        restores = _set_mode_visibility(mode, hide_objs)
+        # Desactivar persistent_data en hosts <20 GiB RAM o al cambiar de modo / hide_objs
+        scene.render.use_persistent_data = (not low_ram) and (prev_sig is None or prev_sig == cur_sig)
+        restores = _set_mode_visibility(mode, hide_objs, scripts_dir=sdir)
         temp_l_objs = [_add_temp_point_light(f"_tmp_qa_{i}_{fn}", lp, en) for i, (lp, en) in enumerate(t_lights)]
         old_exp = scene.view_settings.exposure
         old_spp = scene.cycles.samples
