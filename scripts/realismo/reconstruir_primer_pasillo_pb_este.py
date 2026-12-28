@@ -95,12 +95,20 @@ HIDE_OBJECTS = (
     "Puerta_w_inac_s_0_Bisagra_0", "Puerta_w_inac_s_0_Bisagra_1", "Puerta_w_inac_s_0_Bisagra_2",
     "Puerta_w_inac_s_1_Hoja", "Puerta_w_inac_s_1_Manilla_0", "Puerta_w_inac_s_1_Manilla_1", "Puerta_w_inac_s_1_Manilla_2",
     "Puerta_w_inac_s_1_Bisagra_0", "Puerta_w_inac_s_1_Bisagra_1", "Puerta_w_inac_s_1_Bisagra_2",
-    # Techos, coves LED falsos y paneles viejos del Primer Pasillo + Hall Caf/Aud
+    # Techos, coves LED falsos y paneles viejos del Primer Pasillo + Hall Caf/Aud + Pasillos Aud/Caf (Z=3.06 -> unificados a Z=2.68)
     "Mesh_1016", "Mesh_1017", "Mesh_1018", "Mesh_1019", "Mesh_1020",
     "Mesh_1021", "Mesh_1022", "Mesh_1023", "Mesh_1024", "Mesh_1025", "Mesh_1026",
     "Techo_Hall_Cafeteria_Auditorio",
     "Panel_LED_Hall_Caf_1", "Panel_LED_Hall_Caf_2",
     "Cove_Hall_Este", "Cove_Hall_Norte", "Cove_Pasillo_Caf_Sur",
+    "Techo_Pasillo_Auditorio",
+    "Cove_Pasillo_Aud_Oeste", "Cove_Pasillo_Aud_Este", "Cove_Pasillo_Aud_Norte",
+    "Panel_LED_Pasillo_Aud_1", "Panel_LED_Pasillo_Aud_2",
+    "Luz_Corredor_Aud", "Luz_Pasillo_Aud_N", "Luz_Hall_Caf_Aud",
+    "Techo_Pasillo_Cafeteria",
+    "Cove_Pasillo_Caf_Norte", "Cove_Pasillo_Caf_Oeste",
+    "Panel_LED_Pasillo_Caf_1", "Panel_LED_Pasillo_Caf_2",
+    "Luz_Pasillo_Caf",
     # Tabique Sur antiguo del Hall Cafeteria (en Y=19.36; reemplazado por tabique Norte Aula en Y=18.50)
     "Mesh_169", "Mesh_170", "Mesh_171",
     # Coves/muros internos pegados al viejo borde X=6.80 dentro de CEMA/Aula (reemplazados al ensanchar corredor a X=6.00)
@@ -943,6 +951,177 @@ def _build_modular_ceiling(
     return lamp_centers
 
 
+def _build_modular_ceiling_union(
+    name: str,
+    regions: list[tuple[float, float, float, float]],  # (x0, x1, y0, y1)
+    grid_origin: tuple[float, float],
+    z_ceil: float,
+    led_targets: list[tuple[float, float]],
+    mats: dict[str, bpy.types.Material],
+    col: bpy.types.Collection,
+    root: bpy.types.Object,
+) -> list[tuple[float, float]]:
+    """Techo modular continuo 0.60 x 1.20 m sobre una union de rectangulos en fase compartida."""
+    bm = bmesh.new()
+    step_x, step_y = 0.60, 1.20
+    gx0, gy0 = grid_origin
+    min_x = min(r[0] for r in regions)
+    max_x = max(r[1] for r in regions)
+    min_y = min(r[2] for r in regions)
+    max_y = max(r[3] for r in regions)
+
+    def _dedup(vals: list[float], tol: float = 0.005) -> list[float]:
+        out: list[float] = []
+        for v in sorted(vals):
+            if not out or abs(v - out[-1]) > tol:
+                out.append(v)
+        return out
+
+    def _is_grid_line(val: float, origin: float, step: float, tol: float = 0.01) -> bool:
+        rem = (val - origin) % step
+        return rem < tol or (step - rem) < tol
+
+    def _in_regions(cx: float, cy: float) -> bool:
+        for rx0, rx1, ry0, ry1 in regions:
+            if rx0 - 1e-5 <= cx <= rx1 + 1e-5 and ry0 - 1e-5 <= cy <= ry1 + 1e-5:
+                return True
+        return False
+
+    # Lineas puras de reticula dentro del envolvente
+    kx0 = int(math.floor((min_x - gx0) / step_x))
+    kx1 = int(math.ceil((max_x - gx0) / step_x))
+    grid_xs = [gx0 + k * step_x for k in range(kx0, kx1 + 1) if min_x + 0.005 < gx0 + k * step_x < max_x - 0.005]
+    ky0 = int(math.floor((min_y - gy0) / step_y))
+    ky1 = int(math.ceil((max_y - gy0) / step_y))
+    grid_ys = [gy0 + k * step_y for k in range(ky0, ky1 + 1) if min_y + 0.005 < gy0 + k * step_y < max_y - 0.005]
+
+    all_xs = _dedup(grid_xs + [v for r in regions for v in (r[0], r[1])])
+    all_ys = _dedup(grid_ys + [v for r in regions for v in (r[2], r[3])])
+
+    nx = len(all_xs) - 1
+    ny = len(all_ys) - 1
+    active = [
+        [_in_regions(0.5 * (all_xs[ix] + all_xs[ix + 1]), 0.5 * (all_ys[iy] + all_ys[iy + 1])) for iy in range(ny)]
+        for ix in range(nx)
+    ]
+
+    # Perfiles T (mat 1): SOLO sobre lineas de reticula reales o perimetros exteriores (nunca en Y=24.02 ni X=3.95 internos)
+    bw = 0.022
+    for iy, yy in enumerate(all_ys):
+        is_g = _is_grid_line(yy, gy0, step_y)
+        run_start: float | None = None
+        for ix in range(nx):
+            up = active[ix][iy] if iy < ny else False
+            dn = active[ix][iy - 1] if iy > 0 else False
+            draw_seg = (is_g and (up or dn)) or (up != dn)
+            if draw_seg:
+                if run_start is None:
+                    run_start = all_xs[ix]
+            elif run_start is not None:
+                _add_box(bm, run_start, all_xs[ix], yy - bw * 0.5, yy + bw * 0.5, z_ceil - 0.003, z_ceil + 0.005, mat_idx=1)
+                run_start = None
+        if run_start is not None:
+            _add_box(bm, run_start, all_xs[-1], yy - bw * 0.5, yy + bw * 0.5, z_ceil - 0.003, z_ceil + 0.005, mat_idx=1)
+
+    for ix, xx in enumerate(all_xs):
+        is_g = _is_grid_line(xx, gx0, step_x)
+        run_start = None
+        for iy in range(ny):
+            rt = active[ix][iy] if ix < nx else False
+            lf = active[ix - 1][iy] if ix > 0 else False
+            draw_seg = (is_g and (rt or lf)) or (rt != lf)
+            if draw_seg:
+                if run_start is None:
+                    run_start = all_ys[iy]
+            elif run_start is not None:
+                _add_box(bm, xx - bw * 0.5, xx + bw * 0.5, run_start, all_ys[iy], z_ceil - 0.003, z_ceil + 0.005, mat_idx=1)
+                run_start = None
+        if run_start is not None:
+            _add_box(bm, xx - bw * 0.5, xx + bw * 0.5, run_start, all_ys[-1], z_ceil - 0.003, z_ceil + 0.005, mat_idx=1)
+
+    # Identificar bahias puras de reticula para fusionar losetas continuas y ubicar LEDs
+    pure_xs = _dedup([min_x] + grid_xs + [max_x])
+    pure_ys = _dedup([min_y] + grid_ys + [max_y])
+
+    def _sub_indices(vals: list[float], lo: float, hi: float) -> list[int]:
+        return [i for i in range(len(vals) - 1) if vals[i] >= lo - 1e-4 and vals[i + 1] <= hi + 1e-4]
+
+    # Mapear cada led_target a la bahia pura completa (dx>=0.50, dy>=1.00) que lo contiene
+    led_bays: set[tuple[int, int]] = set()
+    for tx, ty in led_targets:
+        placed = False
+        for px_i in range(len(pure_xs) - 1):
+            bx0, bx1 = pure_xs[px_i], pure_xs[px_i + 1]
+            if not (bx0 - 1e-4 <= tx <= bx1 + 1e-4 and (bx1 - bx0) >= 0.50):
+                continue
+            for py_i in range(len(pure_ys) - 1):
+                by0, by1 = pure_ys[py_i], pure_ys[py_i + 1]
+                if not (by0 - 1e-4 <= ty <= by1 + 1e-4 and (by1 - by0) >= 1.00):
+                    continue
+                sxs = _sub_indices(all_xs, bx0, bx1)
+                sys_ = _sub_indices(all_ys, by0, by1)
+                if sxs and sys_ and all(active[sx][sy] for sx in sxs for sy in sys_):
+                    led_bays.add((px_i, py_i))
+                    placed = True
+                    break
+            if placed:
+                break
+        if not placed:
+            print(f"[WARN] LED target sin bahia completa activa en {name}: ({tx:.3f}, {ty:.3f})")
+
+    inset = 0.009
+    fw = 0.024
+    lamp_centers: list[tuple[float, float]] = []
+    for px_i in range(len(pure_xs) - 1):
+        bx0, bx1 = pure_xs[px_i], pure_xs[px_i + 1]
+        sxs = _sub_indices(all_xs, bx0, bx1)
+        for py_i in range(len(pure_ys) - 1):
+            by0, by1 = pure_ys[py_i], pure_ys[py_i + 1]
+            sys_ = _sub_indices(all_ys, by0, by1)
+            if not sxs or not sys_:
+                continue
+            if (px_i, py_i) in led_bays:
+                cx0, cx1 = bx0 + inset, bx1 - inset
+                cy0, cy1 = by0 + inset, by1 - inset
+                _add_box(bm, cx0, cx0 + fw, cy0, cy1, z_ceil + 0.003, z_ceil + 0.045, mat_idx=1)
+                _add_box(bm, cx1 - fw, cx1, cy0, cy1, z_ceil + 0.003, z_ceil + 0.045, mat_idx=1)
+                _add_box(bm, cx0 + fw, cx1 - fw, cy0, cy0 + fw, z_ceil + 0.003, z_ceil + 0.045, mat_idx=1)
+                _add_box(bm, cx0 + fw, cx1 - fw, cy1 - fw, cy1, z_ceil + 0.003, z_ceil + 0.045, mat_idx=1)
+                _add_box(bm, cx0 + fw, cx1 - fw, cy0 + fw, cy1 - fw, z_ceil + 0.007, z_ceil + 0.016, mat_idx=2)
+                _add_box(bm, cx0, cx1, cy0, cy1, z_ceil + 0.042, z_ceil + 0.052, mat_idx=0)
+                lamp_centers.append((0.5 * (cx0 + cx1), 0.5 * (cy0 + cy1)))
+                continue
+
+            if all(active[sx][sy] for sx in sxs for sy in sys_):
+                # Bahia pura 100% activa -> UNA unica loseta continua sin juntas falsas
+                tx0, tx1 = bx0 + inset, bx1 - inset
+                ty0, ty1 = by0 + inset, by1 - inset
+                if tx1 - tx0 >= 0.03 and ty1 - ty0 >= 0.03:
+                    _add_box(bm, tx0, tx1, ty0, ty1, z_ceil + 0.003, z_ceil + 0.024, mat_idx=0)
+            else:
+                # Bahia parcial en contorno: inset solo en aristas que tienen perfil T
+                for sx in sxs:
+                    for sy in sys_:
+                        if not active[sx][sy]:
+                            continue
+                        x_lo, x_hi = all_xs[sx], all_xs[sx + 1]
+                        y_lo, y_hi = all_ys[sy], all_ys[sy + 1]
+                        bar_l = _is_grid_line(x_lo, gx0, step_x) or (sx == 0 or not active[sx - 1][sy])
+                        bar_r = _is_grid_line(x_hi, gx0, step_x) or (sx == nx - 1 or not active[sx + 1][sy])
+                        bar_b = _is_grid_line(y_lo, gy0, step_y) or (sy == 0 or not active[sx][sy - 1])
+                        bar_t = _is_grid_line(y_hi, gy0, step_y) or (sy == ny - 1 or not active[sx][sy + 1])
+                        tx0 = x_lo + (inset if bar_l else 0.0)
+                        tx1 = x_hi - (inset if bar_r else 0.0)
+                        ty0 = y_lo + (inset if bar_b else 0.0)
+                        ty1 = y_hi - (inset if bar_t else 0.0)
+                        if tx1 - tx0 >= 0.01 and ty1 - ty0 >= 0.01:
+                            _add_box(bm, tx0, tx1, ty0, ty1, z_ceil + 0.003, z_ceil + 0.024, mat_idx=0)
+
+    _finalize_mesh(name, bm, [mats["ceil"], mats["grid"], mats["led"]], col, root, uv_scale=1.2)
+    print(f"Techo union {name}: regiones={len(regions)}, Z={z_ceil:.2f}m, lamparas_empotradas={len(lamp_centers)} -> {[(round(a,3), round(b,3)) for a,b in lamp_centers]}")
+    return lamp_centers
+
+
 def _build_black_bench_4(
     name: str,
     x_back: float,
@@ -1508,13 +1687,19 @@ def main() -> int:
         ("Mesh_7", 6.00), ("Mesh_8", 6.00),
         ("Mesh_10", 3.950), ("Mesh_11", 3.950), ("Mesh_28", 3.950),
         ("Mesh_1027", 6.00), ("Mesh_1036", 6.00),
-        ("Techo_Pasillo_Cafeteria", 3.950), ("Mesh_1045", 3.950), ("Mesh_1162", 3.950),
+        ("Mesh_1045", 3.950), ("Mesh_1162", 3.950),
         ("Mesh_1028", 5.90), ("Mesh_1029", 5.90), ("Mesh_1037", 5.90), ("Mesh_1038", 5.90),
-        ("Cove_Pasillo_Caf_Norte", 3.910),
     ):
         ob = bpy.data.objects.get(nm)
         if ob is not None:
             _transform_obj_verts_root(ob, root, lambda p, l=xmax: Vector((l, p.y, p.z)) if p.x > l else None)
+
+    # Sellar borde Oeste de Techo_INAC hasta X=6.48 (antes empezaba en 6.94 bajo Techo_Pasillo_Auditorio)
+    techo_inac = bpy.data.objects.get("Techo_INAC")
+    if techo_inac is not None:
+        mv_ti = _transform_obj_verts_root(techo_inac, root, lambda p: Vector((6.48, p.y, p.z)) if p.x < 7.10 else None)
+        if mv_ti:
+            print(f"Sellado borde Oeste Techo_INAC -> X=6.48 ({mv_ti} verts)")
 
     # Ensanchar Pasillo Auditorio a EXACTAMENTE 2.00 m (X[4.020, 6.020]): desplazar muro Oeste rigido (-0.490 m)
     # Solo mover padres de nivel superior para nunca duplicar desplazamiento en hijos (puertas, senaletica)
@@ -1530,7 +1715,6 @@ def main() -> int:
                 "Mesh_216", "Mesh_217", "Mesh_218",
                 "Puerta_w_ban_nw_e_0",
                 "Senal_bano_nw_mixto",
-                "Cove_Pasillo_Aud_Oeste",
             )
             moved_n = 0
             for _nm in aud_west_objs:
@@ -1553,14 +1737,11 @@ def main() -> int:
         if ob is not None:
             _transform_obj_verts_root(ob, root, lambda p, l=xmax: Vector((l, p.y, p.z)) if p.x > l else None)
 
-    # Extender hacia el Oeste el piso, techo, muro Sur Auditorio y cove Norte hasta X=3.950 (sin brechas)
-    for nm in ("Mesh_29", "Techo_Pasillo_Auditorio", "Mesh_858", "Mesh_859", "Mesh_863"):
+    # Extender hacia el Oeste el piso y muro Sur Auditorio hasta X=3.950 (sin brechas)
+    for nm in ("Mesh_29", "Mesh_858", "Mesh_859", "Mesh_863"):
         ob = bpy.data.objects.get(nm)
         if ob is not None:
             _transform_obj_verts_root(ob, root, lambda p: Vector((3.950, p.y, p.z)) if p.x < 4.50 else None)
-    cn_aud = bpy.data.objects.get("Cove_Pasillo_Aud_Norte")
-    if cn_aud is not None:
-        _transform_obj_verts_root(cn_aud, root, lambda p: Vector((4.115, p.y, p.z)) if p.x < 4.70 else None)
 
     # Reubicar RIGIDAMENTE banca Cafeteria y lavamanos+espejo+3 pocetas Bano Noroeste (cero deformacion)
     banca_caf = bpy.data.objects.get("Recepcion_Banca_004_Real")
@@ -1635,10 +1816,7 @@ def main() -> int:
                 ob.data.materials.clear()
                 ob.data.materials.append(mats["white"])
                 ob.data.update()
-    # Faldón blanco superior limpio cerrando salto de techo Z[2.68, 3.06] sobre paso Pasillo Auditorio
-    bm_fa = bmesh.new()
-    _add_box(bm_fa, 3.95, 6.02, 23.94, 24.08, 2.68, 3.08, mat_idx=0)
-    _finalize_mesh("PB_PP_Faldon_Auditorio", bm_fa, [mats["white"]], col_pb, root, uv_scale=2.2)
+    # Sin faldón PB_PP_Faldon_Auditorio: PB_PP_Techo_Z3 continua plano a Z=2.68 m por Pasillo Auditorio y Cafeteria
 
     # Regiones XY (+0.15 m margen) del antiguo tabique Sur Hall Cafeteria (Mesh_169..171) para limpiar todo su rodapie huerfano
     old_caf_boxes: list[tuple[float, float, float, float]] = []
@@ -2048,10 +2226,24 @@ def main() -> int:
         [(2, 2), (6, 2), (2, 5), (6, 5)],
         mats, col_led, root,
     )
-    # Zona 3 techo abarca X[3.95, 11.86], Y[18.64, 24.02] a Z=2.68 m
-    c3 = _build_modular_ceiling(
-        "PB_PP_Techo_Z3", 3.95, 11.86, 18.64, 24.02, 2.68,
-        [(5, 2), (9, 2), (2, 1)],
+    # Zona 3 techo UNIFICADO continuo a Z=2.68 m: Hall Norte + Pasillo Auditorio + Pasillo Cafeteria (sin desnivel)
+    c3 = _build_modular_ceiling_union(
+        "PB_PP_Techo_Z3",
+        [
+            (3.95, 11.86, 18.64, 24.02),  # Zona 3 Hall Norte
+            (3.95, 6.48, 24.02, 29.42),   # Pasillo Auditorio (interior X=4.02..6.40, Y=24.02..29.36)
+            (0.44, 3.95, 18.64, 20.94),   # Pasillo Cafeteria (interior X=0.51..3.95, Y=18.64..20.86)
+        ],
+        (4.005, 18.93),
+        2.68,
+        [
+            (4.90, 19.53),   # Zona 3 Oeste
+            (6.70, 20.73),   # Zona 3 Centro-Oeste
+            (9.10, 20.73),   # Zona 3 Este
+            (4.905, 25.53),  # Pasillo Auditorio Sur-Medio
+            (4.905, 27.93),  # Pasillo Auditorio Norte
+            (1.905, 19.53),  # Pasillo Cafeteria Centro
+        ],
         mats, col_led, root,
     )
 
@@ -2133,9 +2325,23 @@ def main() -> int:
     h, lp, nm, mn = cast_local((7.05, 22.80, 0.80), (7.05, 24.10, 0.80))
     check("INAC_Vidrio_Ahumado", h and mn == "PB_Vidrio_Ahumado_Reflejante", f"{nm} mat={mn}" if h else "MISS")
 
-    # f) Paso Pasillo Auditorio despejado y ancho exacto 2.00 m (2 losas)
+    # f) Paso Pasillo Auditorio despejado, ancho exacto 2.00 m y techo raso continuo a Z=2.68 m (sin faldon ni desnivel)
     h, lp, nm, mn = cast_local((5.20, 22.80, 1.50), (5.20, 24.60, 1.50))
     check("Pasillo_Auditorio_Despejado", not h, f"hit={nm} y={lp.y:.3f}" if h else "CLEAR")
+    check("Pasillo_Auditorio_Sin_Faldon", bpy.data.objects.get("PB_PP_Faldon_Auditorio") is None, "removed" if bpy.data.objects.get("PB_PP_Faldon_Auditorio") is None else "STILL_EXISTS")
+
+    aud_ceil_bad = []
+    for yt in (22.00, 24.02, 26.00, 28.60):
+        hc_, lpc_, nmc_, _ = cast_local((5.00, yt, 1.50), (5.00, yt, 3.50))
+        if not (hc_ and nmc_ == "PB_PP_Techo_Z3" and 2.66 <= lpc_.z <= 2.71):
+            aud_ceil_bad.append(f"Y={yt}:{nmc_}@{lpc_.z:.3f}" if hc_ else f"Y={yt}:MISS")
+    check("Techo_Pasillo_Auditorio_Nivel_268", not aud_ceil_bad, ",".join(aud_ceil_bad) if aud_ceil_bad else "ALL_2.68m")
+
+    hcaf, lpcaf, nmcaf, _ = cast_local((2.20, 19.70, 1.50), (2.20, 19.70, 3.50))
+    check("Techo_Pasillo_Cafeteria_Nivel_268", hcaf and nmcaf == "PB_PP_Techo_Z3" and 2.66 <= lpcaf.z <= 2.71, f"{nmcaf}@{lpcaf.z:.3f}" if hcaf else "MISS")
+
+    hinac, lpinac, nminac, _ = cast_local((6.75, 25.00, 1.50), (6.75, 25.00, 3.50))
+    check("Techo_INAC_Cerrado", hinac and nminac == "Techo_INAC" and 3.00 <= lpinac.z <= 3.16, f"{nminac}@{lpinac.z:.3f}" if hinac else "MISS")
 
     hw, lpw, nmw, _ = cast_local((5.00, 23.65, 1.50), (3.50, 23.65, 1.50))
     he, lpe, nme, _ = cast_local((5.00, 23.65, 1.50), (6.50, 23.65, 1.50))
