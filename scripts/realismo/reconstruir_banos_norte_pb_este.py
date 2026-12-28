@@ -154,14 +154,26 @@ def _build_polyhaven_pbr_mat(
     def _load_tex(key: str, colorspace: str, loc: tuple[float, float]):
         fp = paths[key]
         im = bpy.data.images.get(fp.name)
-        if im is None or Path(bpy.path.abspath(im.filepath)).resolve() != fp.resolve():
+        if im is not None and im.packed_file is not None:
+            try:
+                im.colorspace_settings.name = colorspace
+            except Exception:
+                pass
+        elif im is None or Path(bpy.path.abspath(im.filepath)).resolve() != fp.resolve():
             im = bpy.data.images.load(str(fp), check_existing=True)
-        try:
-            im.colorspace_settings.name = colorspace
-        except Exception:
-            pass
-        if im.packed_file is None:
-            im.pack()
+            try:
+                im.colorspace_settings.name = colorspace
+            except Exception:
+                pass
+            if im.packed_file is None:
+                im.pack()
+        else:
+            try:
+                im.colorspace_settings.name = colorspace
+            except Exception:
+                pass
+            if im.packed_file is None:
+                im.pack()
         tx = nt.nodes.new("ShaderNodeTexImage")
         tx.image = im
         tx.location = loc
@@ -887,8 +899,108 @@ def _place_collection_instance(
     return ob
 
 
+def _build_entrance_door_tpl(
+    name: str,
+    leaf_w: float,
+    inward_sign: int,
+    mats: dict[str, bpy.types.Material],
+) -> bpy.types.Collection:
+    """Crea una plantilla de puerta de entrada arquitectónica de altura completa (sin escala negativa)."""
+    col = _recreate_tpl_collection(name)
+
+    def _box(obj_name: str, bounds: tuple[float, float, float, float, float, float], mat: bpy.types.Material, uv_tile: float = 1.0) -> bpy.types.Object:
+        x0, x1, y0, y1, z0, z1 = bounds
+        bm = bmesh.new()
+        m = Matrix.Translation((0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1))) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1.0))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        _assign_box_uv(bm, uv_tile)
+        me = bpy.data.meshes.new(f"{obj_name}_m")
+        me.materials.append(mat)
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(obj_name, me)
+        ob.hide_viewport = False
+        ob.hide_render = False
+        col.objects.link(ob)
+        return ob
+
+    def _cyl(
+        obj_name: str,
+        p0: tuple[float, float, float],
+        p1: tuple[float, float, float],
+        r1: float,
+        mat: bpy.types.Material,
+        segs: int = 14,
+    ) -> bpy.types.Object:
+        v0, v1 = Vector(p0), Vector(p1)
+        diff = v1 - v0
+        length = max(diff.length, 1e-5)
+        mid = 0.5 * (v0 + v1)
+        quat = Vector((0.0, 0.0, 1.0)).rotation_difference(diff.normalized())
+        bm = bmesh.new()
+        bmesh.ops.create_cone(
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=segs,
+            radius1=r1,
+            radius2=r1,
+            depth=length,
+            matrix=Matrix.Translation(mid) @ quat.to_matrix().to_4x4(),
+        )
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        me = bpy.data.meshes.new(f"{obj_name}_m")
+        me.materials.append(mat)
+        bm.to_mesh(me)
+        bm.free()
+        for p in me.polygons:
+            p.use_smooth = True
+        ob = bpy.data.objects.new(obj_name, me)
+        ob.hide_viewport = False
+        ob.hide_render = False
+        col.objects.link(ob)
+        return ob
+
+    tag = "Oeste" if "Oeste" in name else "Este"
+    y0, y1 = (-0.042, 0.0) if inward_sign > 0 else (0.0, 0.042)
+    y_in = y1 if inward_sign > 0 else y0
+
+    # Hoja principal de madera (42 mm espesor, 4 mm holgura lateral, 8 mm piso, 5 mm dintel 2.075)
+    _box(f"Tpl_BN_Ent_{tag}_Hoja", (0.004, 0.004 + leaf_w, y0, y1, 0.008, 2.070), mats["wood_door"], 1.0)
+
+    # Zócalos protectores inferiores de acero inoxidable (2 mm proud en ambas caras)
+    _box(f"Tpl_BN_Ent_{tag}_Kick_N", (0.014, leaf_w - 0.006, y0 - 0.002, y0, 0.016, 0.216), mats["chrome"], 0.5)
+    _box(f"Tpl_BN_Ent_{tag}_Kick_P", (0.014, leaf_w - 0.006, y1, y1 + 0.002, 0.016, 0.216), mats["chrome"], 0.5)
+
+    # 3 bisagras tubulares inox en el borde de giro (x=0.0)
+    hy = y_in + 0.006 * inward_sign
+    for hi, hz in enumerate((0.28, 1.04, 1.80)):
+        _cyl(f"Tpl_BN_Ent_{tag}_Bisagra_{hi}", (0.0, hy, hz - 0.045), (0.0, hy, hz + 0.045), 0.008, mats["chrome"], segs=12)
+
+    # Escudos, cilindro cerradura y manillas de palanca en ambas caras
+    hx = leaf_w - 0.068
+    _box(f"Tpl_BN_Ent_{tag}_Escudo_N", (hx - 0.022, hx + 0.022, y0 - 0.007, y0, 0.915, 1.075), mats["chrome"], 0.5)
+    _box(f"Tpl_BN_Ent_{tag}_Escudo_P", (hx - 0.022, hx + 0.022, y1, y1 + 0.007, 0.915, 1.075), mats["chrome"], 0.5)
+    _cyl(f"Tpl_BN_Ent_{tag}_Eje", (hx, y0 - 0.046, 1.00), (hx, y1 + 0.046, 1.00), 0.009, mats["chrome"], segs=12)
+    _cyl(f"Tpl_BN_Ent_{tag}_Manilla_N", (hx, y0 - 0.044, 1.00), (hx - 0.110, y0 - 0.044, 1.00), 0.0095, mats["chrome"], segs=12)
+    _cyl(f"Tpl_BN_Ent_{tag}_Manilla_P", (hx, y1 + 0.044, 1.00), (hx - 0.110, y1 + 0.044, 1.00), 0.0095, mats["chrome"], segs=12)
+    _cyl(f"Tpl_BN_Ent_{tag}_Cerradura", (hx, y0 - 0.010, 0.945), (hx, y1 + 0.010, 0.945), 0.011, mats["chrome"], segs=12)
+
+    # Cierrapuertas hidráulico superior en la cara interior
+    cy0, cy1 = (y_in, y_in + 0.040) if inward_sign > 0 else (y_in - 0.040, y_in)
+    _box(f"Tpl_BN_Ent_{tag}_Closer_Cuerpo", (0.08, 0.27, cy0, cy1, 1.965, 2.015), mats["chrome"], 0.5)
+    arm_y = y_in + 0.028 * inward_sign
+    _cyl(f"Tpl_BN_Ent_{tag}_Closer_Brazo", (0.24, arm_y, 2.012), (0.24, arm_y, 2.062), 0.006, mats["chrome"], segs=10)
+    _cyl(f"Tpl_BN_Ent_{tag}_Closer_Link", (0.14, arm_y, 2.012), (0.24, arm_y, 2.058), 0.0055, mats["chrome"], segs=10)
+
+    return col
+
+
 def _build_bn_templates(mats: dict[str, bpy.types.Material]) -> dict[str, bpy.types.Collection]:
-    """Crea 3 plantillas ligeras NO enlazadas a Scene Collection para instanciar en Baños Norte."""
+    """Crea plantillas ligeras NO enlazadas a Scene Collection para instanciar en Baños Norte."""
     tpls: dict[str, bpy.types.Collection] = {}
 
     # 1. Panel LED empotrado 60x60 cm (holgura 3 mm dentro de celda libre 0.576 m)
@@ -939,6 +1051,10 @@ def _build_bn_templates(mats: dict[str, bpy.types.Material]) -> dict[str, bpy.ty
     _add_tpl_cyl(c_cab, "Tpl_BN_Gab_Tir_Sop_R", (0.299, 0.020, 0.586), (0.299, 0.046, 0.586), 0.006, mats["chrome"], segs=12)
     _add_tpl_cyl(c_cab, "Tpl_BN_Gab_Tir_Barra", (0.165, 0.046, 0.586), (0.314, 0.046, 0.586), 0.007, mats["chrome"], segs=14)
     tpls["cabinet_door"] = c_cab
+
+    # 5 y 6. Puertas de entrada principales de altura completa (Oeste y Este, sin escala negativa)
+    tpls["entrance_door_west"] = _build_entrance_door_tpl("_Tpl_BN_Puerta_Entrada_Oeste", 0.782, +1, mats)
+    tpls["entrance_door_east"] = _build_entrance_door_tpl("_Tpl_BN_Puerta_Entrada_Este", 0.802, +1, mats)
 
     return tpls
 
@@ -1322,11 +1438,17 @@ def _build_bano_norte_croquis(col: bpy.types.Collection, root: bpy.types.Object,
     _add_box(col, root, "BN_Vest_Dintel_N", (19.00, 20.12, 32.65, 32.79, 2.12, 2.845), mats["white_wall"], 1.0)
     _add_box(col, root, "BN_Vest_Plenum_N", (19.00, 20.12, 32.65, 32.79, 2.845, 3.16), mats["plenum_grey"], 1.0)
     _add_doorframe(col, root, "BN_Vest_Marco_Norte", "Y", 32.72, 19.12, 20.00, 0.16, 2.12, mats["black_frame"])
+    _add_box(col, root, "BN_Vest_Marco_Norte_Tope_L", (19.165, 19.177, 32.736, 32.752, 0.0, 2.075), mats["black_frame"], 0.5)
+    _add_box(col, root, "BN_Vest_Marco_Norte_Tope_R", (19.943, 19.955, 32.736, 32.752, 0.0, 2.075), mats["black_frame"], 0.5)
+    _add_box(col, root, "BN_Vest_Marco_Norte_Tope_T", (19.165, 19.955, 32.736, 32.752, 2.063, 2.075), mats["black_frame"], 0.5)
 
     _add_box(col, root, "BN_Vest_Jamba_EN", (20.12, 20.24, 32.20, 32.65, 0.0, 2.845), mats["white_wall"], 1.0)
     _add_box(col, root, "BN_Vest_Dintel_E", (20.12, 20.24, 31.30, 32.20, 2.12, 2.845), mats["white_wall"], 1.0)
     _add_box(col, root, "BN_Vest_Plenum_E", (20.12, 20.24, 31.30, 32.65, 2.845, 3.16), mats["plenum_grey"], 1.0)
     _add_doorframe(col, root, "BN_Vest_Marco_Este", "X", 20.18, 31.30, 32.20, 0.16, 2.12, mats["black_frame"])
+    _add_box(col, root, "BN_Vest_Marco_Este_Tope_L", (20.196, 20.212, 31.345, 31.357, 0.0, 2.075), mats["black_frame"], 0.5)
+    _add_box(col, root, "BN_Vest_Marco_Este_Tope_R", (20.196, 20.212, 32.143, 32.155, 0.0, 2.075), mats["black_frame"], 0.5)
+    _add_box(col, root, "BN_Vest_Marco_Este_Tope_T", (20.196, 20.212, 31.345, 32.155, 2.063, 2.075), mats["black_frame"], 0.5)
 
     # 4. Mampara divisoria central CURVA blanca al ras del cielo raso (Z=2.845)
     _build_croquis_curved_divider(col, root, mats["white_wall"])
@@ -1430,6 +1552,9 @@ def _build_bano_norte_croquis(col: bpy.types.Collection, root: bpy.types.Object,
         ("BN_Este_WC_Inst_1", tpl_wc, (24.89, 35.53, 0.004), math.pi * 0.5),
         ("BN_Este_Papel_Inst_1", tpl_paper, (24.422, 34.95, 0.72), math.pi * 0.5),
         ("BN_Este_Puerta_WC_Inst", tpls["cubicle_door"], (25.175, 34.28, 0.0), math.radians(-105.0)),
+        # 2 puertas principales de entrada en vestíbulo (entreabiertas hacia adentro, sin bloquear paso)
+        ("BN_Vest_Puerta_Norte_Inst", tpls["entrance_door_west"], (19.165, 32.796, 0.0), math.radians(70.0)),
+        ("BN_Vest_Puerta_Este_Inst", tpls["entrance_door_east"], (20.256, 32.155, 0.0), math.radians(-5.0)),
     ]
     for nm, tcol, loc_l, rz in inst_specs:
         _place_collection_instance(col, root, nm, tcol, loc_l, rot_z=rz)
@@ -1483,7 +1608,7 @@ def _run_assertions(root: bpy.types.Object) -> dict[str, Any]:
         o for o in (bn_col.objects if bn_col else [])
         if o.type == "EMPTY" and o.instance_type == "COLLECTION" and o.instance_collection is not None
     ]
-    assert len(bn_insts) == 23, f"Expected 23 Baño Norte Collection Instances, got {len(bn_insts)}"
+    assert len(bn_insts) == 25, f"Expected 25 Baño Norte Collection Instances, got {len(bn_insts)}"
     neg_scale = [
         o.name for o in (bn_col.objects if bn_col else [])
         if o.scale.x < 0 or o.scale.y < 0 or o.scale.z < 0
@@ -1498,7 +1623,14 @@ def _run_assertions(root: bpy.types.Object) -> dict[str, Any]:
             _collect_linked(ch)
 
     _collect_linked(bpy.context.scene.collection)
-    tpl_names = ("_Tpl_BN_Panel_LED_60x60", "_Tpl_BN_Puerta_Cubiculo", "_Tpl_BN_Ducha_Regadera", "_Tpl_BN_Puerta_Gabinete")
+    tpl_names = (
+        "_Tpl_BN_Panel_LED_60x60",
+        "_Tpl_BN_Puerta_Cubiculo",
+        "_Tpl_BN_Ducha_Regadera",
+        "_Tpl_BN_Puerta_Gabinete",
+        "_Tpl_BN_Puerta_Entrada_Oeste",
+        "_Tpl_BN_Puerta_Entrada_Este",
+    )
     bad_linked = [tn for tn in tpl_names if tn in scene_linked or bpy.data.collections.get(tn) is None]
     assert not bad_linked, f"Template collections missing or wrongly linked to scene: {bad_linked}"
     tpl_unlinked = True
@@ -1628,6 +1760,9 @@ def main() -> int:
     report["assertions"] = _run_assertions(root)
 
     if args.output:
+        for im in list(bpy.data.images):
+            if im.users == 0 and im.name.startswith("oak_veneer_01_") and ".00" in im.name:
+                bpy.data.images.remove(im)
         bpy.ops.file.pack_all()
         out_p = Path(args.output).resolve()
         tmp_p = out_p.with_suffix(".tmp.blend")
