@@ -1450,6 +1450,18 @@ def rebuild(overrides: dict | None = None) -> dict:
     _build_stairs_and_understructure(root, col_int, mats, P)
     _build_lighting(root, col_int, P)
 
+    # Mantener idempotencia del cierre exterior ligero (0 luces, sin duplicar mallas)
+    col_respaldo = bpy.data.collections.get("07_Respaldo_Interior_Temporal")
+    linked_respaldo = 0
+    if col_respaldo is not None:
+        existing_resp = {o.name for o in col_respaldo.objects}
+        for ob in bpy.data.objects:
+            if ob.name.startswith(PREFIX) and ob.type == "MESH" and not ob.hide_render:
+                if ob.name not in existing_resp:
+                    col_respaldo.objects.link(ob)
+                    existing_resp.add(ob.name)
+                    linked_respaldo += 1
+
     bpy.context.view_layer.update()
     snap_after = _snapshot_exterior(inv_root)
     max_ext_delta = 0.0
@@ -1495,6 +1507,7 @@ def rebuild(overrides: dict | None = None) -> dict:
         "iter_tag": P["iter_tag"],
         "removed_prev": removed,
         "hidden_obsolete": hidden,
+        "linked_respaldo_exterior": linked_respaldo,
         "losa_cut_performed": cut_done,
         "exterior_objects_checked": len(snap_before),
         "max_exterior_delta_m": round(max_ext_delta, 6),
