@@ -4287,11 +4287,15 @@ def build_sector_2_torre_y_espina_twr(mats: dict[str, bpy.types.Material], tpl_o
         pts_mir_ent.append((mir_cx + (mir_rx + 0.008) * math.cos(a), mir_y_neck + (mir_ry + 0.008) * math.sin(a)))
     pts_mir_ent.extend([(0.058, mir_y_neck), (0.058, 33.30)])
     create_extruded_poly(col, "Piso2_Mirador_Entrecalle_6.20", pts_mir_ent, 6.185, 6.215, m_entrec, m_entrec)
-    pts_mir_r = [(-5.75, 33.35), (-5.75, mir_y_neck)]
+    pts_mir_r = [
+        (-5.75, 33.35), (-5.75, 33.625), (-5.75, 33.900), (-5.75, 34.175), (-5.75, mir_y_neck),
+    ]
     for i in range(1, 36):
         a = math.pi - math.pi * (i / 36.0)
         pts_mir_r.append((mir_cx + (mir_rx - 0.10) * math.cos(a), mir_y_neck + (mir_ry - 0.10) * math.sin(a)))
-    pts_mir_r.extend([(-0.05, mir_y_neck), (-0.05, 33.35)])
+    pts_mir_r.extend([
+        (-0.05, mir_y_neck), (-0.05, 34.175), (-0.05, 33.900), (-0.05, 33.625), (-0.05, 33.35),
+    ])
     bm_mr = bmesh.new()
     add_railing_polyline_bm(bm_mr, pts_mir_r, z_base=Z_P2_TERRAZA + 0.04, h=0.98, post_step=0.95)
     finalize_bm(bm_mr, "Piso2_Mirador_Barandal", m_red_metal, col, smooth=True)
