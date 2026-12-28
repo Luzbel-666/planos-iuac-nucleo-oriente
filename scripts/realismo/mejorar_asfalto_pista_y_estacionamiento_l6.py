@@ -121,25 +121,47 @@ def snapshot_mat_sig(mat: bpy.types.Material | None) -> dict[str, Any] | str:
     return {"bsdf": binfo, "node_count": len(nt.nodes), "link_count": len(nt.links)}
 
 
-def load_packed_image(filename: str, fallback_path: Path | None, is_color: bool) -> bpy.types.Image:
+def load_packed_image(filename: str, fallback_path: Path | None, is_color: bool, prefer_disk: bool = False) -> bpy.types.Image:
     """Reuse existing packed image datablock by basename (no duplicate bloat)."""
     low = filename.lower()
-    # Prefer exact packed match first
+    if not prefer_disk:
+        for im in bpy.data.images:
+            if im.name.lower() == low and im.packed_file is not None and tuple(im.size) != (0, 0):
+                set_colorspace(im, is_color)
+                return im
+        for im in bpy.data.images:
+            if Path(im.filepath.replace("\\", "/")).name.lower() == low and im.packed_file is not None and tuple(im.size) != (0, 0):
+                set_colorspace(im, is_color)
+                return im
+    if fallback_path is not None and fallback_path.is_file():
+        im = bpy.data.images.load(str(fallback_path), check_existing=True)
+        set_colorspace(im, is_color)
+        if im.packed_file is None:
+            im.pack()
+        return im
     for im in bpy.data.images:
         if im.name.lower() == low and im.packed_file is not None and tuple(im.size) != (0, 0):
             set_colorspace(im, is_color)
             return im
+    raise FileNotFoundError(f"Required texture not packed and not on disk: {filename} ({fallback_path})")
+
+
+def load_asphalt_02_map(kind: str, is_color: bool) -> tuple[bpy.types.Image, str]:
+    """Load Poly Haven 4K asphalt_02 map (with clean 2K fallback if offline)."""
+    a2_dir = PBR_DIR / "asphalt_02"
+    ext = "exr" if kind == "disp" else "jpg"
+    fn_4k = f"asphalt_02_{kind}_4k.{ext}"
+    p_4k = a2_dir / fn_4k
+    if p_4k.is_file() and p_4k.stat().st_size > 1_000_000:
+        return load_packed_image(fn_4k, p_4k, is_color, prefer_disk=True), "4k"
     for im in bpy.data.images:
-        if Path(im.filepath.replace("\\", "/")).name.lower() == low and im.packed_file is not None and tuple(im.size) != (0, 0):
+        if im.name.lower() == fn_4k.lower() and im.packed_file is not None and tuple(im.size) != (0, 0):
             set_colorspace(im, is_color)
-            return im
-    if fallback_path is None or not fallback_path.is_file():
-        raise FileNotFoundError(f"Required texture not packed and not on disk: {filename} ({fallback_path})")
-    im = bpy.data.images.load(str(fallback_path), check_existing=True)
-    set_colorspace(im, is_color)
-    if im.packed_file is None:
-        im.pack()
-    return im
+            return im, "4k"
+    if kind == "disp":
+        raise FileNotFoundError(f"Missing required 4K displacement map: {p_4k}")
+    fn_2k = f"asphalt_02_{kind}_2k.jpg"
+    return load_packed_image(fn_2k, a2_dir / fn_2k, is_color), "2k"
 
 
 def save_and_pack_mask(name: str, rgb: np.ndarray, out_dir: Path) -> bpy.types.Image:
@@ -307,11 +329,11 @@ def build_parking_mask() -> tuple[np.ndarray, dict[str, Any]]:
     # 2. Extra empty-stall strategic oil smudges (organic stains matching Nano Banana v2_5)
     fg_stalls = [
         # Broad oil/moisture puddle in front of curved tower plinth
-        (-41.0, 17.4, 1.25, 0.75, 0.78, 0.22),
-        (-40.1, 18.7, 0.72, 0.48, 0.64, 0.15),
+        (-41.0, 17.4, 1.30, 0.78, 0.88, 0.22),
+        (-40.1, 18.7, 0.76, 0.50, 0.72, 0.15),
         # Right-bay oil/water smudge just right of right stall line + soft smudge inside stall
-        (-41.4, 24.4, 0.88, 0.56, 0.68, 0.20),
-        (-39.2, 21.2, 0.85, 0.52, 0.48, 0.18),
+        (-41.4, 24.4, 0.92, 0.58, 0.80, 0.20),
+        (-39.2, 21.2, 0.88, 0.54, 0.58, 0.18),
     ]
     for cx, cy, sx, sy, st, ang in fg_stalls:
         _stamp_oil_spot(cx, cy, sx, sy, st, ang)
@@ -367,19 +389,19 @@ def build_parking_mask() -> tuple[np.ndarray, dict[str, Any]]:
     porte_pts = [
         (-42.0, -8.0), (-39.0, 2.5), (-35.5, 10.5), (-30.5, 14.5), (-22.0, 17.5), (-14.0, 25.0), (-11.0, 42.0), (-13.0, 62.0),
     ]
-    _stamp_polyline_tracks(porte_pts, half_gauge=0.82, width=0.52, oil_str=0.38, wear_str=0.55)
+    _stamp_polyline_tracks(porte_pts, half_gauge=0.82, width=0.52, oil_str=0.52, wear_str=0.65)
 
     # Secondary soft entry scuff into front bays sweeping past crosswalk & plinth
     bay_turn_pts = [
         (-36.5, 4.0), (-35.2, 10.5), (-37.8, 15.8),
     ]
-    _stamp_polyline_tracks(bay_turn_pts, half_gauge=0.78, width=0.42, oil_str=0.36, wear_str=0.48)
+    _stamp_polyline_tracks(bay_turn_pts, half_gauge=0.78, width=0.42, oil_str=0.46, wear_str=0.56)
 
     # Faint curved exit tire scuff diagonally across the sunlit right parking bay (v2_5)
     right_exit_pts = [
         (-43.2, 20.6), (-39.8, 22.8), (-36.8, 25.0),
     ]
-    _stamp_polyline_tracks(right_exit_pts, half_gauge=0.76, width=0.30, oil_str=0.30, wear_str=0.45)
+    _stamp_polyline_tracks(right_exit_pts, half_gauge=0.76, width=0.30, oil_str=0.44, wear_str=0.55)
 
     # East parking aisle
     east_aisle = [(-24.0, 22.0), (-29.0, 42.0), (-34.0, 66.0)]
@@ -636,6 +658,7 @@ def _build_granular_parking_asphalt(
     crack_strength: float,
     add_taxiway_streaks: bool = False,
 ) -> str:
+    """L6 v6: PURE Poly Haven 4K asphalt_02 (diff/nor_gl/rough/ao/disp.exr), dual-tile anti-tiling, zero Voronoi dots."""
     mat = bpy.data.materials.get(mat_name)
     if mat is None:
         return "MISSING"
@@ -644,398 +667,313 @@ def _build_granular_parking_asphalt(
     nt = mat.node_tree
     nt.nodes.clear()
 
-    im_a2_d = load_packed_image("asphalt_02_diff_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_diff_2k.jpg", True)
-    im_a2_r = load_packed_image("asphalt_02_rough_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_rough_2k.jpg", False)
-    im_a2_n = load_packed_image("asphalt_02_nor_gl_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_nor_gl_2k.jpg", False)
-    im_a4_d = load_packed_image("asphalt_04_diff_2k.jpg", PBR_DIR / "asphalt_04" / "asphalt_04_diff_2k.jpg", True)
-    im_a4_r = load_packed_image("asphalt_04_rough_2k.jpg", PBR_DIR / "asphalt_04" / "asphalt_04_rough_2k.jpg", False)
+    im_a2_d, res_d = load_asphalt_02_map("diff", True)
+    im_a2_r, _ = load_asphalt_02_map("rough", False)
+    im_a2_n, _ = load_asphalt_02_map("nor_gl", False)
+    im_a2_a, _ = load_asphalt_02_map("ao", False)
+    im_a2_dp, _ = load_asphalt_02_map("disp", False)
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    out.location = (1500, 0)
+    out.location = (1560, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.location = (1380, 0)
-    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.24)
+    bsdf.location = (1320, 0)
+    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.18)
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     geom.name = "IUAC_L6_Geom"
     geom.location = (-2200, 0)
 
-    def _map_tex(
-        img: bpy.types.Image,
-        scale: float,
-        rot_z_deg: float,
-        loc: tuple[float, float],
-        nm: str,
-        loc_offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    ):
+    def _make_mapping(scale: float, rot_z_deg: float, loc: tuple[float, float], nm: str, off: tuple[float, float, float] = (0.0, 0.0, 0.0)):
         mp = nt.nodes.new("ShaderNodeMapping")
-        mp.name = f"{nm}_Map"
-        mp.inputs["Location"].default_value = loc_offset
+        mp.name = nm
+        mp.inputs["Location"].default_value = off
         mp.inputs["Scale"].default_value = (scale, scale, scale)
         mp.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(rot_z_deg))
-        mp.location = (loc[0] - 180, loc[1])
+        mp.location = loc
         nt.links.new(geom.outputs["Position"], mp.inputs["Vector"])
+        return mp.outputs["Vector"]
+
+    def _tex_box(img: bpy.types.Image, vec_out, loc: tuple[float, float], nm: str):
         tx = nt.nodes.new("ShaderNodeTexImage")
         tx.name = nm
         tx.image = img
+        tx.projection = "BOX"
+        tx.projection_blend = 0.05
         tx.location = loc
-        nt.links.new(mp.outputs["Vector"], tx.inputs["Vector"])
-        return mp.outputs["Vector"], tx.outputs["Color"]
+        nt.links.new(vec_out, tx.inputs["Vector"])
+        return tx.outputs["Color"]
 
-    # L6 v5 p1: NO ShaderNodeBrightContrast! Unclipped MapRange around linear mean ~0.095.
-    # 72% crisp stone asphalt_02 (@ 0.72/0.46) + 28% crack-free asphalt_04 (@ 0.48/0.27) for organic variety.
-    def _set_box(tx_node):
-        tx_node.projection = "BOX"
-        tx_node.projection_blend = 0.20
+    # Dual-tile anti-tiling at true physical 4K scale (Tile A: 0.38 -> 2.63 m/tile; Tile B: 0.25 rotated 73 deg)
+    # Plus Tile C (0.17 rotated 115 deg, crack-clamped!) for screen-resolvable real 4K stone clusters past Nyquist/OIDN.
+    mp2a = _make_mapping(0.38, 23.0, (-1920, 260), "IUAC_L6_A2a_Map")
+    mp2b = _make_mapping(0.25, 73.0, (-1920, -300), "IUAC_L6_A2b_Map", off=(0.43, 0.61, 0.0))
+    mp2c = _make_mapping(0.17, 115.0, (-1920, -860), "IUAC_L6_A2c_Map", off=(0.29, 0.73, 0.0))
 
-    mp4a, a4a_d = _map_tex(im_a4_d, 0.48, 11.0, (-1720, 740), "IUAC_L6_A4a_D")
-    mp4b, a4b_d = _map_tex(im_a4_d, 0.27, 68.0, (-1720, 480), "IUAC_L6_A4b_D", loc_offset=(0.41, 0.57, 0.0))
-    mp2a, a2a_d = _map_tex(im_a2_d, 0.72, 23.0, (-1720, 200), "IUAC_L6_A2a_D")
-    mp2b, a2b_d = _map_tex(im_a2_d, 0.46, 79.0, (-1720, -60), "IUAC_L6_A2b_D", loc_offset=(0.37, 0.61, 0.0))
-    for _nm_t in ("IUAC_L6_A4a_D", "IUAC_L6_A4b_D", "IUAC_L6_A2a_D", "IUAC_L6_A2b_D"):
-        _set_box(nt.nodes[_nm_t])
+    d_a = _tex_box(im_a2_d, mp2a, (-1680, 620), "IUAC_L6_A2a_D")
+    d_b = _tex_box(im_a2_d, mp2b, (-1680, 340), "IUAC_L6_A2b_D")
+    d_c = _tex_box(im_a2_d, mp2c, (-1680, 900), "IUAC_L6_A2c_D")
+    a_a = _tex_box(im_a2_a, mp2a, (-1680, 60), "IUAC_L6_A2a_AO")
+    a_b = _tex_box(im_a2_a, mp2b, (-1680, -220), "IUAC_L6_A2b_AO")
+    a_c = _tex_box(im_a2_a, mp2c, (-1680, 1160), "IUAC_L6_A2c_AO")
+    r_a = _tex_box(im_a2_r, mp2a, (-1680, -500), "IUAC_L6_A2a_R")
+    r_b = _tex_box(im_a2_r, mp2b, (-1680, -780), "IUAC_L6_A2b_R")
+    dp_a = _tex_box(im_a2_dp, mp2a, (-1680, -1060), "IUAC_L6_A2a_Disp")
+    dp_b = _tex_box(im_a2_dp, mp2b, (-1680, -1340), "IUAC_L6_A2b_Disp")
+    nm_a = _tex_box(im_a2_n, mp2a, (-1680, -1620), "IUAC_L6_A2a_N")
 
-    a2_r = nt.nodes.new("ShaderNodeTexImage"); a2_r.image = im_a2_r; _set_box(a2_r); a2_r.location = (-1720, -340); nt.links.new(mp2a, a2_r.inputs["Vector"])
-    a4_r = nt.nodes.new("ShaderNodeTexImage"); a4_r.image = im_a4_r; _set_box(a4_r); a4_r.location = (-1720, -600); nt.links.new(mp4a, a4_r.inputs["Vector"])
-    a2_n = nt.nodes.new("ShaderNodeTexImage"); a2_n.image = im_a2_n; _set_box(a2_n); a2_n.location = (-1720, -900); nt.links.new(mp2a, a2_n.inputs["Vector"])
-
-    # Break tiling independently on asphalt_04 (0.20) and asphalt_02 (0.30)
-    n_t4 = nt.nodes.new("ShaderNodeTexNoise")
-    n_t4.name = "IUAC_L6_TileNoise4"
-    n_t4.inputs["Scale"].default_value = 0.20
-    n_t4.inputs["Detail"].default_value = 4.0
-    n_t4.location = (-1420, 620)
-    nt.links.new(geom.outputs["Position"], n_t4.inputs["Vector"])
-    mr_t4 = nt.nodes.new("ShaderNodeMapRange")
-    mr_t4.clamp = True
-    mr_t4.inputs["From Min"].default_value = 0.32
-    mr_t4.inputs["From Max"].default_value = 0.68
-    mr_t4.location = (-1240, 620)
-    nt.links.new(n_t4.outputs["Fac"], mr_t4.inputs["Value"])
-    d_a4 = _new_rgba_mix(nt, "MIX", mr_t4.outputs["Result"], a4a_d, a4b_d, (-1060, 620), "IUAC_L6_A4Mix")
-    a4_hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    a4_hsv.name = "IUAC_L6_A4DarkHSV"
-    a4_hsv.inputs["Saturation"].default_value = 0.90
-    a4_hsv.inputs["Value"].default_value = 0.38
-    a4_hsv.location = (-900, 620)
-    nt.links.new(d_a4, a4_hsv.inputs["Color"])
-
+    # Anti-tiling blend mask shared across diffuse, AO, roughness & displacement
     n_t2 = nt.nodes.new("ShaderNodeTexNoise")
     n_t2.name = "IUAC_L6_TileNoise2"
-    n_t2.inputs["Scale"].default_value = 0.30
+    n_t2.inputs["Scale"].default_value = 0.20
     n_t2.inputs["Detail"].default_value = 5.0
-    n_t2.location = (-1420, 120)
+    n_t2.location = (-1380, 120)
     nt.links.new(geom.outputs["Position"], n_t2.inputs["Vector"])
     mr_t2 = nt.nodes.new("ShaderNodeMapRange")
     mr_t2.clamp = True
     mr_t2.inputs["From Min"].default_value = 0.32
     mr_t2.inputs["From Max"].default_value = 0.68
-    mr_t2.location = (-1240, 120)
+    mr_t2.location = (-1180, 120)
     nt.links.new(n_t2.outputs["Fac"], mr_t2.inputs["Value"])
-    d_a2 = _new_rgba_mix(nt, "MIX", mr_t2.outputs["Result"], a2a_d, a2b_d, (-1060, 140), "IUAC_L6_A2Mix")
 
-    # Stretch real photographed stone contrast around linear mean 0.095 (NO clamping to 0!)
-    mr_a2_str = nt.nodes.new("ShaderNodeMapRange")
-    mr_a2_str.clamp = True
-    mr_a2_str.inputs["From Min"].default_value = 0.035
-    mr_a2_str.inputs["From Max"].default_value = 0.220
-    mr_a2_str.inputs["To Min"].default_value = 0.015
-    mr_a2_str.inputs["To Max"].default_value = 0.240
-    mr_a2_str.location = (-900, 140)
-    bw_a2 = nt.nodes.new("ShaderNodeRGBToBW")
-    bw_a2.location = (-980, 260)
-    nt.links.new(d_a2, bw_a2.inputs["Color"])
-    nt.links.new(bw_a2.outputs["Val"], mr_a2_str.inputs["Value"])
-    d_a2_enh = _new_rgba_mix(nt, "MIX", 0.55, d_a2, mr_a2_str.outputs["Result"], (-800, 220), "IUAC_L6_A2Enh")
+    d_a2 = _new_rgba_mix(nt, "MIX", mr_t2.outputs["Result"], d_a, d_b, (-980, 480), "IUAC_L6_A2Mix")
+    ao_a2 = _new_val_mix(nt, mr_t2.outputs["Result"], a_a, a_b, (-980, -60), "IUAC_L6_A2AOMix")
+    r_a2 = _new_val_mix(nt, mr_t2.outputs["Result"], r_a, r_b, (-980, -620), "IUAC_L6_A2RMix")
+    dp_a2 = _new_val_mix(nt, mr_t2.outputs["Result"], dp_a, dp_b, (-980, -1180), "IUAC_L6_A2DispMix")
 
-    # Blend 72% crisp coarse stone (a2) with 28% crack-free dusty tarmac (a4)
-    d_base = _new_rgba_mix(nt, "MIX", 0.72, a4_hsv.outputs["Color"], d_a2_enh, (-720, 440), "IUAC_L6_A4Blend")
+    # Carve 100% unclipped 4K stone contrast via real asphalt_02_ao_4k (range 0.51..0.84 -> 0.42..1.18, zero clamping!)
+    mr_ao2 = nt.nodes.new("ShaderNodeMapRange")
+    mr_ao2.clamp = True
+    mr_ao2.inputs["From Min"].default_value = 0.45
+    mr_ao2.inputs["From Max"].default_value = 0.85
+    mr_ao2.inputs["To Min"].default_value = 0.42
+    mr_ao2.inputs["To Max"].default_value = 1.18
+    mr_ao2.location = (-780, -60)
+    nt.links.new(ao_a2, mr_ao2.inputs["Value"])
+    d_ao = _new_rgba_mix(nt, "MULTIPLY", 0.92, d_a2, mr_ao2.outputs["Result"], (-720, 480), "IUAC_L6_A2AOMul")
 
-    # Unclipped sun-baked warm neutral-taupe grade (cancels blue sky shadow cast)
+    # Deepen dark bitumen pits WITHOUT clipping bright quartz peaks
+    gam = nt.nodes.new("ShaderNodeGamma")
+    gam.name = "IUAC_L6_BitumenGamma"
+    gam.inputs["Gamma"].default_value = 1.16
+    gam.location = (-600, 480)
+    nt.links.new(d_ao, gam.inputs["Color"])
+
+    # Crack-clamped real 4K Tile C stone-cluster luminance (survives Nyquist & OIDN at 6-14 m!)
+    bw_c = nt.nodes.new("ShaderNodeRGBToBW")
+    bw_c.location = (-1380, 900)
+    nt.links.new(d_c, bw_c.inputs["Color"])
+    mr_c = nt.nodes.new("ShaderNodeMapRange")
+    mr_c.clamp = True
+    mr_c.inputs["From Min"].default_value = 0.045
+    mr_c.inputs["From Max"].default_value = 0.280
+    mr_c.inputs["To Min"].default_value = 0.68
+    mr_c.inputs["To Max"].default_value = 1.42
+    mr_c.location = (-1180, 900)
+    nt.links.new(bw_c.outputs["Val"], mr_c.inputs["Value"])
+    d_mg = _new_rgba_mix(nt, "MULTIPLY", 0.72, gam.outputs["Color"], mr_c.outputs["Result"], (-500, 480), "IUAC_L6_A2MacroGrit")
+
+    # Warm charcoal-taupe grade directly on unclipped multi-scale 4K stone albedo
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
     hsv.name = "IUAC_L6_GradeHSV"
-    hsv.inputs["Hue"].default_value = 0.496
+    hsv.inputs["Hue"].default_value = 0.500
     hsv.inputs["Saturation"].default_value = base_sat
     hsv.inputs["Value"].default_value = base_val
-    hsv.location = (-560, 440)
-    nt.links.new(d_base, hsv.inputs["Color"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.85, hsv.outputs["Color"], (1.26, 1.00, 0.66, 1.0), (-400, 440), "IUAC_L6_WarmTint")
+    hsv.location = (-360, 480)
+    nt.links.new(d_mg, hsv.inputs["Color"])
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.85, hsv.outputs["Color"], (1.18, 0.99, 0.78, 1.0), (-200, 480), "IUAC_L6_WarmTint")
 
-    # Camera-resolvable coarse aggregate crunch (Voronoi F1=18 + Noise=24 -> survives OIDN!)
-    vor_g = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_g.feature = "F1"
-    vor_g.inputs["Scale"].default_value = 18.0
-    vor_g.location = (-1420, -1620)
-    nt.links.new(geom.outputs["Position"], vor_g.inputs["Vector"])
-    ns_g = nt.nodes.new("ShaderNodeTexNoise")
-    ns_g.inputs["Scale"].default_value = 24.0
-    ns_g.inputs["Detail"].default_value = 12.0
-    ns_g.inputs["Roughness"].default_value = 0.85
-    ns_g.location = (-1420, -1840)
-    nt.links.new(geom.outputs["Position"], ns_g.inputs["Vector"])
-    g_comb = _new_val_mix(nt, 0.50, vor_g.outputs["Distance"], ns_g.outputs["Fac"], (-1140, -1700), "IUAC_L6_GrainComb")
+    # Subtle organic multi-octave mineral micro-aggregate (NO Voronoi polka dots!)
+    ns_ag1 = nt.nodes.new("ShaderNodeTexNoise")
+    ns_ag1.name = "IUAC_L6_AgNoise1"
+    ns_ag1.inputs["Scale"].default_value = 14.0
+    ns_ag1.inputs["Detail"].default_value = 15.0
+    ns_ag1.inputs["Roughness"].default_value = 0.86
+    ns_ag1.location = (-980, 1280)
+    nt.links.new(geom.outputs["Position"], ns_ag1.inputs["Vector"])
+    ns_ag2 = nt.nodes.new("ShaderNodeTexNoise")
+    ns_ag2.name = "IUAC_L6_AgNoise2"
+    ns_ag2.inputs["Scale"].default_value = 34.0
+    ns_ag2.inputs["Detail"].default_value = 12.0
+    ns_ag2.inputs["Roughness"].default_value = 0.85
+    ns_ag2.location = (-980, 1480)
+    nt.links.new(geom.outputs["Position"], ns_ag2.inputs["Vector"])
+    ag_comb = _new_val_mix(nt, 0.50, ns_ag1.outputs["Fac"], ns_ag2.outputs["Fac"], (-740, 1360), "IUAC_L6_AgComb")
+    mr_ag = nt.nodes.new("ShaderNodeMapRange")
+    mr_ag.clamp = True
+    mr_ag.inputs["From Min"].default_value = 0.28
+    mr_ag.inputs["From Max"].default_value = 0.72
+    mr_ag.inputs["To Min"].default_value = 0.72
+    mr_ag.inputs["To Max"].default_value = 1.30
+    mr_ag.location = (-520, 1360)
+    nt.links.new(ag_comb, mr_ag.inputs["Value"])
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.65, col_cur, mr_ag.outputs["Result"], (-60, 480), "IUAC_L6_AggrMul")
 
-    mr_spk = nt.nodes.new("ShaderNodeMapRange")
-    mr_spk.name = "IUAC_L6_SpeckleMR"
-    mr_spk.clamp = True
-    mr_spk.inputs["From Min"].default_value = 0.22
-    mr_spk.inputs["From Max"].default_value = 0.78
-    mr_spk.inputs["To Min"].default_value = 0.48
-    mr_spk.inputs["To Max"].default_value = 1.52
-    mr_spk.location = (-880, -1580)
-    nt.links.new(g_comb, mr_spk.inputs["Value"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.85, col_cur, mr_spk.outputs["Result"], (-240, 440), "IUAC_L6_SpeckleMul")
-
-    # Pixel-resolvable BRIGHT QUARTZ MINERAL SPECKS (Scale=28/46, MIX 0.55 -> crisp salt-and-pepper past OIDN!)
-    vor_q1 = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_q1.feature = "F1"
-    vor_q1.inputs["Scale"].default_value = 28.0
-    vor_q1.location = (-1420, -2140)
-    nt.links.new(geom.outputs["Position"], vor_q1.inputs["Vector"])
-    mr_q1 = nt.nodes.new("ShaderNodeMapRange")
-    mr_q1.clamp = True
-    mr_q1.inputs["From Min"].default_value = 0.0
-    mr_q1.inputs["From Max"].default_value = 0.30
-    mr_q1.inputs["To Min"].default_value = 1.0
-    mr_q1.inputs["To Max"].default_value = 0.0
-    mr_q1.location = (-1200, -2140)
-    nt.links.new(vor_q1.outputs["Distance"], mr_q1.inputs["Value"])
-
-    vor_q2 = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_q2.feature = "F1"
-    vor_q2.inputs["Scale"].default_value = 46.0
-    vor_q2.location = (-1420, -2360)
-    nt.links.new(geom.outputs["Position"], vor_q2.inputs["Vector"])
-    mr_q2 = nt.nodes.new("ShaderNodeMapRange")
-    mr_q2.clamp = True
-    mr_q2.inputs["From Min"].default_value = 0.0
-    mr_q2.inputs["From Max"].default_value = 0.32
-    mr_q2.inputs["To Min"].default_value = 1.0
-    mr_q2.inputs["To Max"].default_value = 0.0
-    mr_q2.location = (-1200, -2360)
-    nt.links.new(vor_q2.outputs["Distance"], mr_q2.inputs["Value"])
-
-    q_max = nt.nodes.new("ShaderNodeMath")
-    q_max.operation = "MAXIMUM"
-    q_max.location = (-980, -2220)
-    nt.links.new(mr_q1.outputs["Result"], q_max.inputs[0])
-    nt.links.new(mr_q2.outputs["Result"], q_max.inputs[1])
-
-    ns_qmod = nt.nodes.new("ShaderNodeTexNoise")
-    ns_qmod.inputs["Scale"].default_value = 3.5
-    ns_qmod.inputs["Detail"].default_value = 4.0
-    ns_qmod.location = (-1420, -2580)
-    nt.links.new(geom.outputs["Position"], ns_qmod.inputs["Vector"])
-    mr_qmod = nt.nodes.new("ShaderNodeMapRange")
-    mr_qmod.clamp = True
-    mr_qmod.inputs["From Min"].default_value = 0.20
-    mr_qmod.inputs["From Max"].default_value = 0.80
-    mr_qmod.inputs["To Min"].default_value = 0.55
-    mr_qmod.inputs["To Max"].default_value = 1.0
-    mr_qmod.location = (-1200, -2580)
-    nt.links.new(ns_qmod.outputs["Fac"], mr_qmod.inputs["Value"])
-
-    q_raw = nt.nodes.new("ShaderNodeMath")
-    q_raw.operation = "MULTIPLY"
-    q_raw.location = (-780, -2260)
-    nt.links.new(q_max.outputs["Value"], q_raw.inputs[0])
-    nt.links.new(mr_qmod.outputs["Result"], q_raw.inputs[1])
-
-    q_fac = nt.nodes.new("ShaderNodeMath")
-    q_fac.operation = "MULTIPLY"
-    q_fac.use_clamp = True
-    q_fac.inputs[1].default_value = 0.72
-    q_fac.location = (-580, -2260)
-    nt.links.new(q_raw.outputs["Value"], q_fac.inputs[0])
-
-    col_cur = _new_rgba_mix(nt, "MIX", q_fac.outputs["Value"], col_cur, (0.42, 0.39, 0.34, 1.0), (-80, 440), "IUAC_L6_QuartzMix")
-
-    # Strong dark bitumen micro-pores (Scale=26)
-    vor_pore = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_pore.feature = "F1"
-    vor_pore.inputs["Scale"].default_value = 26.0
-    vor_pore.location = (-1420, -2800)
-    nt.links.new(geom.outputs["Position"], vor_pore.inputs["Vector"])
-    mr_pore = nt.nodes.new("ShaderNodeMapRange")
-    mr_pore.clamp = True
-    mr_pore.inputs["From Min"].default_value = 0.58
-    mr_pore.inputs["From Max"].default_value = 0.88
-    mr_pore.inputs["To Min"].default_value = 0.0
-    mr_pore.inputs["To Max"].default_value = 0.72
-    mr_pore.location = (-1200, -2800)
-    nt.links.new(vor_pore.outputs["Distance"], mr_pore.inputs["Value"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_pore.outputs["Result"], col_cur, (0.14, 0.13, 0.12, 1.0), (80, 440), "IUAC_L6_BitumenPore")
-
-    # Meso mottling (3.6)
+    # Meso mottling (2.4) & macro breakup (0.15) preserving 4K micro-detail
     n_meso = nt.nodes.new("ShaderNodeTexNoise")
     n_meso.name = "IUAC_L6_MesoNoise"
-    n_meso.inputs["Scale"].default_value = 3.6
-    n_meso.inputs["Detail"].default_value = 8.0
-    n_meso.inputs["Roughness"].default_value = 0.75
-    n_meso.location = (-1420, -1980)
+    n_meso.inputs["Scale"].default_value = 2.4
+    n_meso.inputs["Detail"].default_value = 6.0
+    n_meso.inputs["Roughness"].default_value = 0.65
+    n_meso.location = (-600, 740)
     nt.links.new(geom.outputs["Position"], n_meso.inputs["Vector"])
     mr_meso = nt.nodes.new("ShaderNodeMapRange")
-    mr_meso.name = "IUAC_L6_MesoMR"
     mr_meso.clamp = True
     mr_meso.inputs["From Min"].default_value = 0.25
     mr_meso.inputs["From Max"].default_value = 0.75
-    mr_meso.inputs["To Min"].default_value = 0.72
-    mr_meso.inputs["To Max"].default_value = 1.28
-    mr_meso.location = (-880, -1980)
+    mr_meso.inputs["To Min"].default_value = 0.86
+    mr_meso.inputs["To Max"].default_value = 1.14
+    mr_meso.location = (-400, 740)
     nt.links.new(n_meso.outputs["Fac"], mr_meso.inputs["Value"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.65, col_cur, mr_meso.outputs["Result"], (220, 440), "IUAC_L6_MesoMul")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.55, col_cur, mr_meso.outputs["Result"], (-40, 480), "IUAC_L6_MesoMul")
 
-    # Base matte roughness (0.48 asphalt_02 + 0.52 asphalt_04), slightly sharper on bright quartz grains
-    r_base = _new_val_mix(nt, 0.48, a4_r.outputs["Color"], a2_r.outputs["Color"], (-1060, -360), "IUAC_L6_RoughTexMix")
+    n_mac = nt.nodes.new("ShaderNodeTexNoise")
+    n_mac.name = "IUAC_L6_MacroNoise"
+    n_mac.inputs["Scale"].default_value = 0.15
+    n_mac.inputs["Detail"].default_value = 5.0
+    n_mac.inputs["Roughness"].default_value = 0.65
+    n_mac.location = (-600, 960)
+    nt.links.new(geom.outputs["Position"], n_mac.inputs["Vector"])
+    mr_mac = nt.nodes.new("ShaderNodeMapRange")
+    mr_mac.clamp = True
+    mr_mac.inputs["From Min"].default_value = 0.28
+    mr_mac.inputs["From Max"].default_value = 0.72
+    mr_mac.inputs["To Min"].default_value = 0.84
+    mr_mac.inputs["To Max"].default_value = 1.16
+    mr_mac.location = (-400, 960)
+    nt.links.new(n_mac.outputs["Fac"], mr_mac.inputs["Value"])
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.55, col_cur, mr_mac.outputs["Result"], (140, 480), "IUAC_L6_MacMul")
+
+    # Base roughness directly from 4K asphalt_02_rough (0.62..0.94 so mineral facets glint in sun!)
     rr = nt.nodes.new("ShaderNodeMapRange")
     rr.name = "IUAC_L6_RoughMap"
     rr.clamp = True
     rr.inputs["From Min"].default_value = 0.15
     rr.inputs["From Max"].default_value = 0.90
-    rr.inputs["To Min"].default_value = 0.74
-    rr.inputs["To Max"].default_value = 0.95
-    rr.location = (-860, -360)
-    nt.links.new(r_base, rr.inputs["Value"])
-    rough_cur = _new_val_mix(nt, q_fac.outputs["Value"], rr.outputs["Result"], 0.68, (-640, -360), "IUAC_L6_QuartzRough")
-
-    # Layer (1): Macro breakup tonal variation
-    n_mac = nt.nodes.new("ShaderNodeTexNoise")
-    n_mac.name = "IUAC_L6_MacroNoise"
-    n_mac.inputs["Scale"].default_value = 0.14
-    n_mac.inputs["Detail"].default_value = 5.0
-    n_mac.inputs["Roughness"].default_value = 0.65
-    n_mac.location = (-1220, 320)
-    nt.links.new(geom.outputs["Position"], n_mac.inputs["Vector"])
-    mr_mac = nt.nodes.new("ShaderNodeMapRange")
-    mr_mac.inputs["From Min"].default_value = 0.28
-    mr_mac.inputs["From Max"].default_value = 0.72
-    mr_mac.inputs["To Min"].default_value = 0.82
-    mr_mac.inputs["To Max"].default_value = 1.18
-    mr_mac.location = (-640, 260)
-    nt.links.new(n_mac.outputs["Fac"], mr_mac.inputs["Value"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.55, col_cur, mr_mac.outputs["Result"], (360, 440), "IUAC_L6_MacMul")
+    rr.inputs["To Min"].default_value = 0.62
+    rr.inputs["To Max"].default_value = 0.94
+    rr.location = (-620, -620)
+    nt.links.new(r_a2, rr.inputs["Value"])
+    rough_cur = rr.outputs["Result"]
 
     sep = None
     if use_park_mask:
-        sep = _make_world_mask_node(nt, geom.outputs["Position"], park_mask, PARK_BOUNDS, (-1040, -80), "IUAC_L6_ParkMask")
-        # Layer (2): Channel G sun-bleached & tire-polished driving lanes
+        sep = _make_world_mask_node(nt, geom.outputs["Position"], park_mask, PARK_BOUNDS, (-760, -340), "IUAC_L6_ParkMask")
+        # Channel G: contrast-preserving MULTIPLY tire-bleached driving lanes (keeps 100% 4K stone grain!)
         mr_bl = nt.nodes.new("ShaderNodeMapRange")
         mr_bl.clamp = True
         mr_bl.inputs["From Min"].default_value = 0.15
-        mr_bl.inputs["From Max"].default_value = 0.90
+        mr_bl.inputs["From Max"].default_value = 0.88
         mr_bl.inputs["To Min"].default_value = 0.0
-        mr_bl.inputs["To Max"].default_value = 0.24
-        mr_bl.location = (-600, -180)
+        mr_bl.inputs["To Max"].default_value = 0.55
+        mr_bl.location = (-280, -340)
         nt.links.new(sep.outputs["Green"], mr_bl.inputs["Value"])
-        col_cur = _new_rgba_mix(nt, "MIX", mr_bl.outputs["Result"], col_cur, (0.175, 0.158, 0.132, 1.0), (500, 420), "IUAC_L6_BleachMix")
-        rough_cur = _new_val_mix(nt, mr_bl.outputs["Result"], rough_cur, 0.92, (-380, -240), "IUAC_L6_BleachRough")
+        col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_bl.outputs["Result"], col_cur, (1.32, 1.26, 1.16, 1.0), (320, 460), "IUAC_L6_BleachMix")
+        rough_cur = _new_val_mix(nt, mr_bl.outputs["Result"], rough_cur, 0.93, (-220, -620), "IUAC_L6_BleachRough")
 
-        # Layer (3): Channel B warm sandy-ochre dust hugging curbs, sidewalks & planters
+        # Channel B: curb/plinth textured sandy dust ONLY hugging edges (From Min=0.38 keeps open bays crisp!)
         mr_du = nt.nodes.new("ShaderNodeMapRange")
         mr_du.clamp = True
-        mr_du.inputs["From Min"].default_value = 0.10
-        mr_du.inputs["From Max"].default_value = 0.85
+        mr_du.inputs["From Min"].default_value = 0.38
+        mr_du.inputs["From Max"].default_value = 0.95
         mr_du.inputs["To Min"].default_value = 0.0
         mr_du.inputs["To Max"].default_value = dust_strength
-        mr_du.location = (-400, -80)
+        mr_du.location = (-80, -340)
         nt.links.new(sep.outputs["Blue"], mr_du.inputs["Value"])
-        col_cur = _new_rgba_mix(nt, "MIX", mr_du.outputs["Result"], col_cur, (0.245, 0.212, 0.162, 1.0), (640, 420), "IUAC_L6_DustMix")
-        rough_cur = _new_val_mix(nt, mr_du.outputs["Result"], rough_cur, 0.96, (-200, -240), "IUAC_L6_DustRough")
+        dust_tex = _new_rgba_mix(nt, "MULTIPLY", 1.0, (0.115, 0.098, 0.072, 1.0), mr_ao2.outputs["Result"], (260, 120), "IUAC_L6_DustTexCol")
+        col_cur = _new_rgba_mix(nt, "MIX", mr_du.outputs["Result"], col_cur, dust_tex, (480, 460), "IUAC_L6_DustMix")
+        rough_cur = _new_val_mix(nt, mr_du.outputs["Result"], rough_cur, 0.96, (-20, -620), "IUAC_L6_DustRough")
 
-    # Layer (4): Sparse jagged tar-filled cracks (~82% crack-free)
+    # Sparse secondary tar-filled cracks (~85% crack-free)
     n_warp = nt.nodes.new("ShaderNodeTexNoise")
     n_warp.inputs["Scale"].default_value = 1.6
     n_warp.inputs["Detail"].default_value = 5.0
-    n_warp.location = (-1220, -1240)
+    n_warp.location = (-1180, -1900)
     nt.links.new(geom.outputs["Position"], n_warp.inputs["Vector"])
     v_warp = nt.nodes.new("ShaderNodeMix")
     v_warp.data_type = "VECTOR"
     v_warp.inputs[0].default_value = 0.42
-    v_warp.location = (-1000, -1240)
+    v_warp.location = (-980, -1900)
     nt.links.new(geom.outputs["Position"], find_sock(v_warp, "A", "VECTOR", False))
     nt.links.new(n_warp.outputs["Color"], find_sock(v_warp, "B", "VECTOR", False))
     vor_crk = nt.nodes.new("ShaderNodeTexVoronoi")
     vor_crk.feature = "DISTANCE_TO_EDGE"
-    vor_crk.inputs["Scale"].default_value = 0.85
-    vor_crk.location = (-800, -1240)
+    vor_crk.inputs["Scale"].default_value = 0.82
+    vor_crk.location = (-780, -1900)
     nt.links.new(find_sock(v_warp, "Result", "VECTOR", True), vor_crk.inputs["Vector"])
     mr_crk_raw = nt.nodes.new("ShaderNodeMapRange")
     mr_crk_raw.clamp = True
     mr_crk_raw.inputs["From Min"].default_value = 0.0
-    mr_crk_raw.inputs["From Max"].default_value = 0.013
+    mr_crk_raw.inputs["From Max"].default_value = 0.012
     mr_crk_raw.inputs["To Min"].default_value = 1.0
     mr_crk_raw.inputs["To Max"].default_value = 0.0
-    mr_crk_raw.location = (-600, -1240)
+    mr_crk_raw.location = (-580, -1900)
     nt.links.new(vor_crk.outputs["Distance"], mr_crk_raw.inputs["Value"])
 
     n_patch = nt.nodes.new("ShaderNodeTexNoise")
     n_patch.inputs["Scale"].default_value = 0.11
     n_patch.inputs["Detail"].default_value = 3.0
-    n_patch.location = (-1000, -1440)
+    n_patch.location = (-980, -2100)
     nt.links.new(geom.outputs["Position"], n_patch.inputs["Vector"])
     mr_patch = nt.nodes.new("ShaderNodeMapRange")
     mr_patch.clamp = True
-    mr_patch.inputs["From Min"].default_value = 0.55
-    mr_patch.inputs["From Max"].default_value = 0.70
+    mr_patch.inputs["From Min"].default_value = 0.56
+    mr_patch.inputs["From Max"].default_value = 0.72
     mr_patch.inputs["To Min"].default_value = 0.0
     mr_patch.inputs["To Max"].default_value = 1.0
-    mr_patch.location = (-800, -1440)
+    mr_patch.location = (-780, -2100)
     nt.links.new(n_patch.outputs["Fac"], mr_patch.inputs["Value"])
 
     crk_mask = nt.nodes.new("ShaderNodeMath")
     crk_mask.name = "IUAC_L6_CrackMask"
     crk_mask.operation = "MULTIPLY"
-    crk_mask.location = (-400, -1300)
+    crk_mask.location = (-380, -1960)
     nt.links.new(mr_crk_raw.outputs["Result"], crk_mask.inputs[0])
     nt.links.new(mr_patch.outputs["Result"], crk_mask.inputs[1])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", crk_mask.outputs["Value"], col_cur, (0.22, 0.21, 0.20, 1.0), (560, 380), "IUAC_L6_CrackMul")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", crk_mask.outputs["Value"], col_cur, (0.20, 0.19, 0.18, 1.0), (640, 460), "IUAC_L6_CrackMul")
 
-    # Layer (5): Channel R oil drips & faint scuffs ON TOP, broken by meso-noise so grit shows through
+    # Channel R: oil puddles & curved tire scuffs broken by meso-noise so 4K stones show through
     if use_park_mask and sep is not None:
         ns_ob = nt.nodes.new("ShaderNodeTexNoise")
         ns_ob.name = "IUAC_L6_OilBreakNoise"
-        ns_ob.inputs["Scale"].default_value = 2.8
+        ns_ob.inputs["Scale"].default_value = 3.2
         ns_ob.inputs["Detail"].default_value = 6.0
         ns_ob.inputs["Roughness"].default_value = 0.70
-        ns_ob.location = (-980, -30)
+        ns_ob.location = (-760, -140)
         nt.links.new(geom.outputs["Position"], ns_ob.inputs["Vector"])
         mr_ob = nt.nodes.new("ShaderNodeMapRange")
-        mr_ob.name = "IUAC_L6_OilBreakMR"
         mr_ob.clamp = True
         mr_ob.inputs["From Min"].default_value = 0.25
         mr_ob.inputs["From Max"].default_value = 0.75
         mr_ob.inputs["To Min"].default_value = 0.35
         mr_ob.inputs["To Max"].default_value = 1.0
-        mr_ob.location = (-800, -30)
+        mr_ob.location = (-560, -140)
         nt.links.new(ns_ob.outputs["Fac"], mr_ob.inputs["Value"])
         oil_mod = nt.nodes.new("ShaderNodeMath")
-        oil_mod.name = "IUAC_L6_OilBreakMul"
         oil_mod.operation = "MULTIPLY"
-        oil_mod.location = (-720, 100)
+        oil_mod.location = (-360, -140)
         nt.links.new(sep.outputs["Red"], oil_mod.inputs[0])
         nt.links.new(mr_ob.outputs["Result"], oil_mod.inputs[1])
 
         mr_oil = nt.nodes.new("ShaderNodeMapRange")
         mr_oil.clamp = True
-        mr_oil.inputs["From Min"].default_value = 0.08
-        mr_oil.inputs["From Max"].default_value = 0.82
+        mr_oil.inputs["From Min"].default_value = 0.05
+        mr_oil.inputs["From Max"].default_value = 0.70
         mr_oil.inputs["To Min"].default_value = 0.0
         mr_oil.inputs["To Max"].default_value = oil_strength
-        mr_oil.location = (-560, -20)
+        mr_oil.location = (-160, -140)
         nt.links.new(oil_mod.outputs["Value"], mr_oil.inputs["Value"])
-        col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_oil.outputs["Result"], col_cur, (0.36, 0.34, 0.32, 1.0), (880, 420), "IUAC_L6_OilMul")
-        rough_cur = _new_val_mix(nt, mr_oil.outputs["Result"], rough_cur, 0.42, (-20, -240), "IUAC_L6_OilRough")
+        col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_oil.outputs["Result"], col_cur, (0.24, 0.23, 0.22, 1.0), (800, 460), "IUAC_L6_OilMul")
+        rough_cur = _new_val_mix(nt, mr_oil.outputs["Result"], rough_cur, 0.42, (180, -620), "IUAC_L6_OilRough")
 
-    # Layer (6): Tight AO crevice grime (contact shadow at curbs/wheel-stop without crushing shadowed lot)
+    # Tight contact AO (0.85, 0.38)
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
     ao.name = "IUAC_L6_AO"
     ao.samples = 8
-    ao.inputs["Distance"].default_value = 0.95
-    ao.location = (880, 620)
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.36, col_cur, ao.outputs["Color"], (1040, 420), "IUAC_L6_AOMul")
+    ao.inputs["Distance"].default_value = 0.85
+    ao.location = (800, 680)
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.38, col_cur, ao.outputs["Color"], (960, 460), "IUAC_L6_AOMul")
 
-    # Layer (7): Optional stretched longitudinal tire streaks for taxiway asphalt
     if add_taxiway_streaks:
         mp_ts = nt.nodes.new("ShaderNodeMapping")
         mp_ts.inputs["Scale"].default_value = (0.35, 0.05, 0.1)
@@ -1054,90 +992,81 @@ def _build_granular_parking_asphalt(
         mr_ts.inputs["To Max"].default_value = 0.34
         mr_ts.location = (760, 760)
         nt.links.new(ns_ts.outputs["Fac"], mr_ts.inputs["Value"])
-        col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_ts.outputs["Result"], col_cur, (0.28, 0.27, 0.25, 1.0), (1000, 360), "IUAC_L6_TaxiStreak")
+        col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_ts.outputs["Result"], col_cur, (0.28, 0.27, 0.25, 1.0), (1120, 420), "IUAC_L6_TaxiStreak")
 
     nt.links.new(col_cur, bsdf.inputs["Base Color"])
 
-    # Gentle grazing Fresnel roughness (0.92 -> 0.68, fac=0.22) so sky glare doesn't bleach tarmac
+    # Gentle Fresnel roughness (0.92 -> 0.70, fac=0.20)
     lw = nt.nodes.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.25
-    lw.location = (120, -400)
+    lw.location = (220, -820)
     rr_lw = nt.nodes.new("ShaderNodeMapRange")
     rr_lw.clamp = True
     rr_lw.inputs["From Min"].default_value = 0.0
     rr_lw.inputs["From Max"].default_value = 1.0
     rr_lw.inputs["To Min"].default_value = 0.92
-    rr_lw.inputs["To Max"].default_value = 0.68
-    rr_lw.location = (300, -400)
+    rr_lw.inputs["To Max"].default_value = 0.70
+    rr_lw.location = (400, -820)
     nt.links.new(lw.outputs["Facing"], rr_lw.inputs["Value"])
-    rough_final = _new_val_mix(nt, 0.22, rough_cur, rr_lw.outputs["Result"], (540, -240), "IUAC_L6_FresnelRough")
+    rough_final = _new_val_mix(nt, 0.20, rough_cur, rr_lw.outputs["Result"], (620, -620), "IUAC_L6_FresnelRough")
     nt.links.new(rough_final, bsdf.inputs["Roughness"])
 
-    # Tangent-safe 6-stage normal/bump stack:
-    # NormalMap(0.95) -> TexBump(a2a_d) -> GrainBump -> QuartzBump -> MesoBump -> CrackBump -> WaveBump
+    # Clean 5-stage relief stack powered by 4K NormalMap + 4K EXR Disp (macro) + 4K AO (ultra-sharp micro-stones!)
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nmap.name = "IUAC_L6_NMap"
-    nmap.inputs["Strength"].default_value = 0.95
-    nmap.location = (-1040, -900)
-    nt.links.new(a2_n.outputs["Color"], nmap.inputs["Color"])
+    nmap.inputs["Strength"].default_value = 1.40
+    nmap.location = (-860, -1620)
+    nt.links.new(nm_a, nmap.inputs["Color"])
 
-    b_tex = nt.nodes.new("ShaderNodeBump")
-    b_tex.name = "IUAC_L6_TexBump"
-    b_tex.inputs["Strength"].default_value = 0.75
-    b_tex.inputs["Distance"].default_value = 0.008
-    b_tex.location = (-820, -920)
-    nt.links.new(a2a_d, b_tex.inputs["Height"])
-    nt.links.new(nmap.outputs["Normal"], b_tex.inputs["Normal"])
+    b_disp = nt.nodes.new("ShaderNodeBump")
+    b_disp.name = "IUAC_L6_DispBump"
+    b_disp.inputs["Strength"].default_value = 0.85
+    b_disp.inputs["Distance"].default_value = 0.020
+    b_disp.location = (-580, -1420)
+    nt.links.new(dp_a2, b_disp.inputs["Height"])
+    nt.links.new(nmap.outputs["Normal"], b_disp.inputs["Normal"])
 
-    b_grain = nt.nodes.new("ShaderNodeBump")
-    b_grain.name = "IUAC_L6_GrainBump"
-    b_grain.inputs["Strength"].default_value = 0.88
-    b_grain.inputs["Distance"].default_value = 0.010
-    b_grain.location = (-600, -940)
-    nt.links.new(g_comb, b_grain.inputs["Height"])
-    nt.links.new(b_tex.outputs["Normal"], b_grain.inputs["Normal"])
+    b_ao = nt.nodes.new("ShaderNodeBump")
+    b_ao.name = "IUAC_L6_AOMicroBump"
+    b_ao.inputs["Strength"].default_value = 0.90
+    b_ao.inputs["Distance"].default_value = 0.010
+    b_ao.location = (-360, -1420)
+    nt.links.new(ao_a2, b_ao.inputs["Height"])
+    nt.links.new(b_disp.outputs["Normal"], b_ao.inputs["Normal"])
 
-    b_quartz = nt.nodes.new("ShaderNodeBump")
-    b_quartz.name = "IUAC_L6_QuartzBump"
-    b_quartz.inputs["Strength"].default_value = 0.45
-    b_quartz.inputs["Distance"].default_value = 0.005
-    b_quartz.location = (-380, -940)
-    nt.links.new(q_raw.outputs["Value"], b_quartz.inputs["Height"])
-    nt.links.new(b_grain.outputs["Normal"], b_quartz.inputs["Normal"])
-
-    b_meso = nt.nodes.new("ShaderNodeBump")
-    b_meso.name = "IUAC_L6_MesoBump"
-    b_meso.inputs["Strength"].default_value = 0.25
-    b_meso.inputs["Distance"].default_value = 0.015
-    b_meso.location = (-160, -940)
-    nt.links.new(n_meso.outputs["Fac"], b_meso.inputs["Height"])
-    nt.links.new(b_quartz.outputs["Normal"], b_meso.inputs["Normal"])
+    b_ag = nt.nodes.new("ShaderNodeBump")
+    b_ag.name = "IUAC_L6_AggrBump"
+    b_ag.inputs["Strength"].default_value = 0.42
+    b_ag.inputs["Distance"].default_value = 0.006
+    b_ag.location = (-200, -1420)
+    nt.links.new(ag_comb, b_ag.inputs["Height"])
+    nt.links.new(b_ao.outputs["Normal"], b_ag.inputs["Normal"])
 
     b_crk = nt.nodes.new("ShaderNodeBump")
     b_crk.name = "IUAC_L6_CrackBump"
     b_crk.invert = True
     b_crk.inputs["Strength"].default_value = crack_strength
-    b_crk.inputs["Distance"].default_value = 0.006
-    b_crk.location = (60, -940)
+    b_crk.inputs["Distance"].default_value = 0.007
+    b_crk.location = (-20, -1420)
     nt.links.new(crk_mask.outputs["Value"], b_crk.inputs["Height"])
-    nt.links.new(b_meso.outputs["Normal"], b_crk.inputs["Normal"])
+    nt.links.new(b_ag.outputs["Normal"], b_crk.inputs["Normal"])
 
     ns_w = nt.nodes.new("ShaderNodeTexNoise")
     ns_w.name = "IUAC_L6_WaveNoise"
     ns_w.inputs["Scale"].default_value = 0.18
     ns_w.inputs["Detail"].default_value = 3.0
-    ns_w.location = (60, -1180)
+    ns_w.location = (-20, -1660)
     nt.links.new(geom.outputs["Position"], ns_w.inputs["Vector"])
     b_wave = nt.nodes.new("ShaderNodeBump")
     b_wave.name = "IUAC_L6_WaveBump"
-    b_wave.inputs["Strength"].default_value = 0.18
+    b_wave.inputs["Strength"].default_value = 0.14
     b_wave.inputs["Distance"].default_value = 0.028
-    b_wave.location = (280, -940)
+    b_wave.location = (180, -1420)
     nt.links.new(ns_w.outputs["Fac"], b_wave.inputs["Height"])
     nt.links.new(b_crk.outputs["Normal"], b_wave.inputs["Normal"])
     nt.links.new(b_wave.outputs["Normal"], bsdf.inputs["Normal"])
 
-    return f"granular_asphalt_v5(no_bc,a4=0.48/0.27@0.56,a2=1.45/0.92,quartz=78/145_mix0.34,pores=62,spec=0.24,val={base_val},sat={base_sat},mask={use_park_mask},ao=0.95/0.36,crack={crack_strength},taxi_streaks={add_taxiway_streaks})"
+    return f"pure_asphalt_02_{res_d}_v6_final(triple_0.38/0.25/0.17,gamma=1.16,aggr_14/34,ao+disp+aggr_bump,spec=0.18,rough=0.62..0.94,val={base_val},sat={base_sat},oil={oil_strength},dust={dust_strength},mask={use_park_mask},taxi={add_taxiway_streaks})"
 
 
 def _build_runway_asphalt(rwy_mask: bpy.types.Image) -> str:
@@ -1151,8 +1080,8 @@ def _build_runway_asphalt(rwy_mask: bpy.types.Image) -> str:
     im_pl_d = load_packed_image("asphalt_pit_lane_diff_2k.jpg", None, True)
     im_pl_r = load_packed_image("asphalt_pit_lane_rough_2k.jpg", None, False)
     im_pl_n = load_packed_image("asphalt_pit_lane_nor_gl_2k.jpg", None, False)
-    im_a2_d = load_packed_image("asphalt_02_diff_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_diff_2k.jpg", True)
-    im_a2_n = load_packed_image("asphalt_02_nor_gl_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_nor_gl_2k.jpg", False)
+    im_a2_d, _ = load_asphalt_02_map("diff", True)
+    im_a2_n, _ = load_asphalt_02_map("nor_gl", False)
 
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (1040, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (740, 0)
@@ -1237,8 +1166,8 @@ def _build_apron_concrete(mat_name: str, rot_deg: float) -> str:
     im_cp_d = load_packed_image("concrete_pavement_03_diff_2k.jpg", None, True)
     im_cp_r = load_packed_image("concrete_pavement_03_rough_2k.jpg", None, False)
     im_cp_n = load_packed_image("concrete_pavement_03_nor_gl_2k.jpg", None, False)
-    im_a2_d = load_packed_image("asphalt_02_diff_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_diff_2k.jpg", True)
-    im_a2_n = load_packed_image("asphalt_02_nor_gl_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_nor_gl_2k.jpg", False)
+    im_a2_d, _ = load_asphalt_02_map("diff", True)
+    im_a2_n, _ = load_asphalt_02_map("nor_gl", False)
 
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (1040, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (740, 0)
@@ -1409,7 +1338,7 @@ def _splice_marking_wear(mat_name: str, wear_max: float, bump_str: float) -> str
 
 
 def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None, is_yellow: bool) -> str:
-    """Alpha-chipped, tire-worn flat ground paint with zero drop shadow & suppressed vertical box edges."""
+    """Alpha-chipped, tire-worn flat ground paint over 4K asphalt_02 with zero drop shadow & suppressed vertical box edges."""
     mat = bpy.data.materials.get(mat_name)
     if mat is None:
         return "MISSING"
@@ -1419,8 +1348,9 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
     nt = mat.node_tree
     nt.nodes.clear()
 
-    im_a2_d = load_packed_image("asphalt_02_diff_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_diff_2k.jpg", True)
-    im_a2_n = load_packed_image("asphalt_02_nor_gl_2k.jpg", PBR_DIR / "asphalt_02" / "asphalt_02_nor_gl_2k.jpg", False)
+    im_a2_d, res_d = load_asphalt_02_map("diff", True)
+    im_a2_n, _ = load_asphalt_02_map("nor_gl", False)
+    im_a2_dp, _ = load_asphalt_02_map("disp", False)
 
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (1380, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (740, 120)
@@ -1429,15 +1359,17 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
 
     geom = nt.nodes.new("ShaderNodeNewGeometry"); geom.location = (-1680, 0)
     mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (1.45, 1.45, 1.45)
+    mp.inputs["Scale"].default_value = (0.38, 0.38, 0.38)
     mp.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(23.0))
     mp.location = (-1420, 160)
     nt.links.new(geom.outputs["Position"], mp.inputs["Vector"])
 
-    tx_a2_d = nt.nodes.new("ShaderNodeTexImage"); tx_a2_d.image = im_a2_d; tx_a2_d.location = (-1180, 260)
+    tx_a2_d = nt.nodes.new("ShaderNodeTexImage"); tx_a2_d.image = im_a2_d; tx_a2_d.projection = "BOX"; tx_a2_d.projection_blend = 0.18; tx_a2_d.location = (-1180, 260)
     nt.links.new(mp.outputs["Vector"], tx_a2_d.inputs["Vector"])
-    tx_a2_n = nt.nodes.new("ShaderNodeTexImage"); tx_a2_n.image = im_a2_n; tx_a2_n.location = (-1180, -680)
+    tx_a2_n = nt.nodes.new("ShaderNodeTexImage"); tx_a2_n.image = im_a2_n; tx_a2_n.projection = "BOX"; tx_a2_n.projection_blend = 0.18; tx_a2_n.location = (-1180, -680)
     nt.links.new(mp.outputs["Vector"], tx_a2_n.inputs["Vector"])
+    tx_a2_dp = nt.nodes.new("ShaderNodeTexImage"); tx_a2_dp.image = im_a2_dp; tx_a2_dp.projection = "BOX"; tx_a2_dp.projection_blend = 0.18; tx_a2_dp.location = (-1180, -40)
+    nt.links.new(mp.outputs["Vector"], tx_a2_dp.inputs["Vector"])
     bw = nt.nodes.new("ShaderNodeRGBToBW"); bw.location = (-900, 260)
     nt.links.new(tx_a2_d.outputs["Color"], bw.inputs["Color"])
 
@@ -1452,33 +1384,33 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
         c_lo, c_hi = (0.68, 0.48, 0.04, 1.0), (0.88, 0.62, 0.06, 1.0)
         r_lo, r_hi = 0.76, 0.92
     else:
-        c_lo, c_hi = (0.62, 0.60, 0.55, 1.0), (0.84, 0.81, 0.75, 1.0)
+        c_lo, c_hi = (0.64, 0.62, 0.58, 1.0), (0.86, 0.84, 0.79, 1.0)
         r_lo, r_hi = 0.80, 0.95
     col_cur = _new_rgba_mix(nt, "MIX", ns_col.outputs["Fac"], c_lo, c_hi, (-820, 560), "IUAC_L6_PaintTone")
 
     mr_a2m = nt.nodes.new("ShaderNodeMapRange"); mr_a2m.clamp = True
     mr_a2m.inputs["From Min"].default_value = 0.03; mr_a2m.inputs["From Max"].default_value = 0.25
-    mr_a2m.inputs["To Min"].default_value = 0.74; mr_a2m.inputs["To Max"].default_value = 1.10
+    mr_a2m.inputs["To Min"].default_value = 0.72; mr_a2m.inputs["To Max"].default_value = 1.08
     mr_a2m.location = (-660, 280)
     nt.links.new(bw.outputs["Val"], mr_a2m.inputs["Value"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.75, col_cur, mr_a2m.outputs["Result"], (-500, 540), "IUAC_L6_PaintGritMul")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.78, col_cur, mr_a2m.outputs["Result"], (-500, 540), "IUAC_L6_PaintGritMul")
 
     sep = None
     if park_mask is not None and not is_yellow:
         sep = _make_world_mask_node(nt, geom.outputs["Position"], park_mask, PARK_BOUNDS, (-1040, -100), "IUAC_L6_MarkMask")
         # Dark tire scuffing along mask R
         r_fac = nt.nodes.new("ShaderNodeMath"); r_fac.operation = "MULTIPLY"; r_fac.use_clamp = True
-        r_fac.inputs[1].default_value = 0.62; r_fac.location = (-560, 40)
+        r_fac.inputs[1].default_value = 0.72; r_fac.location = (-560, 40)
         nt.links.new(sep.outputs["Red"], r_fac.inputs[0])
-        col_cur = _new_rgba_mix(nt, "MULTIPLY", r_fac.outputs["Value"], col_cur, (0.28, 0.27, 0.25, 1.0), (-300, 540), "IUAC_L6_MarkTireMul")
+        col_cur = _new_rgba_mix(nt, "MULTIPLY", r_fac.outputs["Value"], col_cur, (0.24, 0.23, 0.21, 1.0), (-300, 540), "IUAC_L6_MarkTireMul")
         # Sandy curb dust along mask B
         b_fac = nt.nodes.new("ShaderNodeMath"); b_fac.operation = "MULTIPLY"; b_fac.use_clamp = True
-        b_fac.inputs[1].default_value = 0.42; b_fac.location = (-560, -120)
+        b_fac.inputs[1].default_value = 0.48; b_fac.location = (-560, -120)
         nt.links.new(sep.outputs["Blue"], b_fac.inputs[0])
-        col_cur = _new_rgba_mix(nt, "MIX", b_fac.outputs["Value"], col_cur, (0.24, 0.21, 0.16, 1.0), (-120, 540), "IUAC_L6_MarkDustMix")
+        col_cur = _new_rgba_mix(nt, "MIX", b_fac.outputs["Value"], col_cur, (0.23, 0.20, 0.16, 1.0), (-120, 540), "IUAC_L6_MarkDustMix")
 
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 8; ao.inputs["Distance"].default_value = 0.45; ao.location = (-120, 740)
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.26, col_cur, ao.outputs["Color"], (140, 540), "IUAC_L6_MarkAOMul")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.28, col_cur, ao.outputs["Color"], (140, 540), "IUAC_L6_MarkAOMul")
     nt.links.new(col_cur, bsdf.inputs["Base Color"])
 
     rr = nt.nodes.new("ShaderNodeMapRange"); rr.clamp = True
@@ -1488,36 +1420,36 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
     nt.links.new(bw.outputs["Val"], rr.inputs["Value"])
     nt.links.new(rr.outputs["Result"], bsdf.inputs["Roughness"])
 
-    # Multi-scale chipped paint + asphalt stone breakthrough opacity [0.0 .. 0.94]
-    ns_f1 = nt.nodes.new("ShaderNodeTexNoise"); ns_f1.inputs["Scale"].default_value = 2.2; ns_f1.inputs["Detail"].default_value = 7.0; ns_f1.inputs["Roughness"].default_value = 0.72
+    # Multi-scale chipped paint + real 4K asphalt_02_disp stone breakthrough
+    ns_f1 = nt.nodes.new("ShaderNodeTexNoise"); ns_f1.inputs["Scale"].default_value = 2.0; ns_f1.inputs["Detail"].default_value = 7.0; ns_f1.inputs["Roughness"].default_value = 0.72
     ns_f1.location = (-1180, -340); nt.links.new(geom.outputs["Position"], ns_f1.inputs["Vector"])
-    ns_f2 = nt.nodes.new("ShaderNodeTexNoise"); ns_f2.inputs["Scale"].default_value = 16.0; ns_f2.inputs["Detail"].default_value = 8.0; ns_f2.inputs["Roughness"].default_value = 0.76
+    ns_f2 = nt.nodes.new("ShaderNodeTexNoise"); ns_f2.inputs["Scale"].default_value = 15.0; ns_f2.inputs["Detail"].default_value = 8.0; ns_f2.inputs["Roughness"].default_value = 0.76
     ns_f2.location = (-1180, -520); nt.links.new(geom.outputs["Position"], ns_f2.inputs["Vector"])
     flake_mix = _new_val_mix(nt, 0.45, ns_f1.outputs["Fac"], ns_f2.outputs["Fac"], (-860, -380), "IUAC_L6_FlakeMix")
 
-    ns_chip = nt.nodes.new("ShaderNodeTexNoise"); ns_chip.inputs["Scale"].default_value = 24.0; ns_chip.inputs["Detail"].default_value = 10.0; ns_chip.inputs["Roughness"].default_value = 0.80
+    ns_chip = nt.nodes.new("ShaderNodeTexNoise"); ns_chip.inputs["Scale"].default_value = 30.0; ns_chip.inputs["Detail"].default_value = 10.0; ns_chip.inputs["Roughness"].default_value = 0.80
     ns_chip.location = (-1180, -940); nt.links.new(geom.outputs["Position"], ns_chip.inputs["Vector"])
-    # Asphalt stone tips poking through paint (linear bw ~0.03..0.22 -> map 0.50..1.00 so paint stays legible!)
+    # 4K displacement stone tips poking through worn paint
     mr_bt = nt.nodes.new("ShaderNodeMapRange"); mr_bt.clamp = True
-    mr_bt.inputs["From Min"].default_value = 0.02; mr_bt.inputs["From Max"].default_value = 0.16
-    mr_bt.inputs["To Min"].default_value = 0.50; mr_bt.inputs["To Max"].default_value = 1.00
-    mr_bt.location = (-660, -240); nt.links.new(bw.outputs["Val"], mr_bt.inputs["Value"])
-    bt_mix = _new_val_mix(nt, 0.40, flake_mix, ns_chip.outputs["Fac"], (-480, -380), "IUAC_L6_FlakeChipMix")
+    mr_bt.inputs["From Min"].default_value = 0.26; mr_bt.inputs["From Max"].default_value = 0.68
+    mr_bt.inputs["To Min"].default_value = 0.32; mr_bt.inputs["To Max"].default_value = 1.00
+    mr_bt.location = (-660, -240); nt.links.new(tx_a2_dp.outputs["Color"], mr_bt.inputs["Value"])
+    bt_mix = _new_val_mix(nt, 0.42, flake_mix, ns_chip.outputs["Fac"], (-480, -380), "IUAC_L6_FlakeChipMix")
     cov_base = nt.nodes.new("ShaderNodeMath"); cov_base.operation = "MULTIPLY"; cov_base.use_clamp = True
     cov_base.location = (-280, -340)
     nt.links.new(bt_mix, cov_base.inputs[0]); nt.links.new(mr_bt.outputs["Result"], cov_base.inputs[1])
 
-    # Crisp eroded paint threshold -> ~70-78% legible dusty paint, ~22-30% ragged chipped asphalt holes
+    # ~20-28% ragged chipped edges & 4K stones poking through (legible crosswalk & stall lines!)
     mr_cov = nt.nodes.new("ShaderNodeMapRange"); mr_cov.clamp = True
-    mr_cov.inputs["From Min"].default_value = 0.22 if is_yellow else 0.24
-    mr_cov.inputs["From Max"].default_value = 0.44 if is_yellow else 0.46
+    mr_cov.inputs["From Min"].default_value = 0.21 if is_yellow else 0.22
+    mr_cov.inputs["From Max"].default_value = 0.43 if is_yellow else 0.44
     mr_cov.inputs["To Min"].default_value = 0.0
-    mr_cov.inputs["To Max"].default_value = 0.96
+    mr_cov.inputs["To Max"].default_value = 0.95
     mr_cov.location = (-80, -340)
     nt.links.new(cov_base.outputs["Value"], mr_cov.inputs["Value"])
     op_cur = mr_cov.outputs["Result"]
 
-    # Tire-lane wear bands cutting across zebra crosswalk & parking markings (capped for crisp legibility)
+    # Tire-lane erosion across crosswalk & parking markings
     if not is_yellow:
         mp_lane = nt.nodes.new("ShaderNodeMapping")
         mp_lane.inputs["Scale"].default_value = (1.20, 0.30, 0.5)
@@ -1535,7 +1467,7 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
             nt.links.new(sep.outputs["Green"], g_half.inputs[0])
             rg_sum = nt.nodes.new("ShaderNodeMath"); rg_sum.operation = "ADD"; rg_sum.use_clamp = True; rg_sum.location = (-560, -940)
             nt.links.new(sep.outputs["Red"], rg_sum.inputs[0]); nt.links.new(g_half.outputs["Value"], rg_sum.inputs[1])
-            rg_scaled = nt.nodes.new("ShaderNodeMath"); rg_scaled.operation = "MULTIPLY"; rg_scaled.use_clamp = True; rg_scaled.inputs[1].default_value = 0.42; rg_scaled.location = (-380, -940)
+            rg_scaled = nt.nodes.new("ShaderNodeMath"); rg_scaled.operation = "MULTIPLY"; rg_scaled.use_clamp = True; rg_scaled.inputs[1].default_value = 0.40; rg_scaled.location = (-380, -940)
             nt.links.new(rg_sum.outputs["Value"], rg_scaled.inputs[0])
             wear_sub = nt.nodes.new("ShaderNodeMath"); wear_sub.operation = "MAXIMUM"; wear_sub.use_clamp = True; wear_sub.location = (-180, -1040)
             nt.links.new(mr_lane.outputs["Result"], wear_sub.inputs[0]); nt.links.new(rg_scaled.outputs["Value"], wear_sub.inputs[1])
@@ -1557,15 +1489,13 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
     op_final = nt.nodes.new("ShaderNodeMath"); op_final.operation = "MULTIPLY"; op_final.use_clamp = True; op_final.location = (500, -340)
     nt.links.new(op_cur, op_final.inputs[0]); nt.links.new(mr_nz.outputs["Result"], op_final.inputs[1])
 
-    # Relief: asphalt normal + fine grain bump + paint edge step
-    nmap = nt.nodes.new("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 0.88; nmap.location = (-820, -680)
+    # Relief: 4K asphalt normal -> 4K disp bump -> paint edge step
+    nmap = nt.nodes.new("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 1.00; nmap.location = (-820, -680)
     nt.links.new(tx_a2_n.outputs["Color"], nmap.inputs["Color"])
-    ns_g = nt.nodes.new("ShaderNodeTexNoise"); ns_g.inputs["Scale"].default_value = 40.0; ns_g.inputs["Detail"].default_value = 8.0; ns_g.inputs["Roughness"].default_value = 0.74
-    ns_g.location = (-580, -760); nt.links.new(geom.outputs["Position"], ns_g.inputs["Vector"])
-    b_g = nt.nodes.new("ShaderNodeBump"); b_g.inputs["Strength"].default_value = 0.45; b_g.inputs["Distance"].default_value = 0.005; b_g.location = (-340, -680)
-    nt.links.new(ns_g.outputs["Fac"], b_g.inputs["Height"]); nt.links.new(nmap.outputs["Normal"], b_g.inputs["Normal"])
-    b_e = nt.nodes.new("ShaderNodeBump"); b_e.inputs["Strength"].default_value = 0.22; b_e.inputs["Distance"].default_value = 0.002; b_e.location = (220, -140)
-    nt.links.new(op_final.outputs["Value"], b_e.inputs["Height"]); nt.links.new(b_g.outputs["Normal"], b_e.inputs["Normal"])
+    b_dp = nt.nodes.new("ShaderNodeBump"); b_dp.inputs["Strength"].default_value = 0.65; b_dp.inputs["Distance"].default_value = 0.010; b_dp.location = (-340, -680)
+    nt.links.new(tx_a2_dp.outputs["Color"], b_dp.inputs["Height"]); nt.links.new(nmap.outputs["Normal"], b_dp.inputs["Normal"])
+    b_e = nt.nodes.new("ShaderNodeBump"); b_e.inputs["Strength"].default_value = 0.28; b_e.inputs["Distance"].default_value = 0.002; b_e.location = (220, -140)
+    nt.links.new(op_final.outputs["Value"], b_e.inputs["Height"]); nt.links.new(b_dp.outputs["Normal"], b_e.inputs["Normal"])
     nt.links.new(b_e.outputs["Normal"], bsdf.inputs["Normal"])
 
     # Zero floating drop shadow: Transparent on Is Shadow Ray, alpha-chipped for camera/bounce rays
@@ -1581,11 +1511,11 @@ def _build_ground_road_marking(mat_name: str, park_mask: bpy.types.Image | None,
     nt.links.new(transp.outputs["BSDF"], mx_shd.inputs[2])
     nt.links.new(mx_shd.outputs["Shader"], out.inputs["Surface"])
 
-    return f"alpha_chipped_ground_paint(yellow={is_yellow},max_op=0.88,zero_shadow,nz_gate,a2=1.45,mask={park_mask is not None})"
+    return f"alpha_chipped_ground_paint_v6_{res_d}(yellow={is_yellow},disp_bt,scale=0.38,zero_shadow,nz_gate,mask={park_mask is not None})"
 
 
 def _build_yellow_curb_and_planter(mat_name: str) -> str:
-    """Clean sun-faded tropical traffic yellow concrete (NEVER uses dark-green painted_concrete_diff!)."""
+    """L6 v6: Sun-baked golden traffic yellow concrete with organic grime blotches & chipped grey patches (zero vertical stripes!)."""
     mat = bpy.data.materials.get(mat_name)
     if mat is None:
         return "MISSING"
@@ -1601,7 +1531,7 @@ def _build_yellow_curb_and_planter(mat_name: str) -> str:
 
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (1380, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (1080, 0)
-    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.24)
+    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.22)
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     geom = nt.nodes.new("ShaderNodeNewGeometry"); geom.location = (-1680, 0)
@@ -1612,10 +1542,10 @@ def _build_yellow_curb_and_planter(mat_name: str) -> str:
     tx_rg = nt.nodes.new("ShaderNodeTexImage"); tx_rg.image = im_rg; tx_rg.projection = "BOX"; tx_rg.projection_blend = 0.25; tx_rg.location = (-1180, -340); nt.links.new(mp.outputs["Vector"], tx_rg.inputs["Vector"])
     tx_nm = nt.nodes.new("ShaderNodeTexImage"); tx_nm.image = im_nm; tx_nm.projection = "BOX"; tx_nm.projection_blend = 0.25; tx_nm.location = (-1180, -640); nt.links.new(mp.outputs["Vector"], tx_nm.inputs["Vector"])
 
-    # Vibrant sun-faded tropical golden-ochre road-marking yellow (no Pointiness grey washout!)
+    # Sun-baked golden traffic yellow (no mustard-olive dullness, no Pointiness washout!)
     ns_y = nt.nodes.new("ShaderNodeTexNoise"); ns_y.inputs["Scale"].default_value = 0.85; ns_y.inputs["Detail"].default_value = 6.0; ns_y.inputs["Roughness"].default_value = 0.62
     ns_y.location = (-1180, 520); nt.links.new(geom.outputs["Position"], ns_y.inputs["Vector"])
-    col_cur = _new_rgba_mix(nt, "MIX", ns_y.outputs["Fac"], (0.68, 0.46, 0.06, 1.0), (0.88, 0.62, 0.08, 1.0), (-820, 520), "IUAC_L6_YellowBase")
+    col_cur = _new_rgba_mix(nt, "MIX", ns_y.outputs["Fac"], (0.72, 0.50, 0.05, 1.0), (0.92, 0.65, 0.08, 1.0), (-820, 520), "IUAC_L6_YellowBase")
 
     mr_ao = nt.nodes.new("ShaderNodeMapRange"); mr_ao.clamp = True
     mr_ao.inputs["From Min"].default_value = 0.15; mr_ao.inputs["From Max"].default_value = 0.95
@@ -1623,62 +1553,78 @@ def _build_yellow_curb_and_planter(mat_name: str) -> str:
     mr_ao.location = (-860, -80); nt.links.new(tx_ao.outputs["Color"], mr_ao.inputs["Value"])
     col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.85, col_cur, mr_ao.outputs["Result"], (-620, 520), "IUAC_L6_YellowAO")
 
-    # Base roughness from painted_concrete_rough (0.62..0.86)
     rr = nt.nodes.new("ShaderNodeMapRange"); rr.clamp = True
     rr.inputs["From Min"].default_value = 0.10; rr.inputs["From Max"].default_value = 0.90
     rr.inputs["To Min"].default_value = 0.62; rr.inputs["To Max"].default_value = 0.86
     rr.location = (-860, -340); nt.links.new(tx_rg.outputs["Color"], rr.inputs["Value"])
     rough_cur = rr.outputs["Result"]
 
-    # Vertical rainwater / planter-soil drip streaks on vertical faces
+    # Organic domain-warped irregular concrete grime blotches (NO repeating vertical stripes!)
+    ns_gw = nt.nodes.new("ShaderNodeTexNoise"); ns_gw.inputs["Scale"].default_value = 2.4; ns_gw.inputs["Detail"].default_value = 5.0; ns_gw.location = (-1420, 820)
+    nt.links.new(geom.outputs["Position"], ns_gw.inputs["Vector"])
+    v_gw = nt.nodes.new("ShaderNodeMix"); v_gw.data_type = "VECTOR"; v_gw.inputs[0].default_value = 0.35; v_gw.location = (-1220, 820)
+    nt.links.new(geom.outputs["Position"], find_sock(v_gw, "A", "VECTOR", False))
+    nt.links.new(ns_gw.outputs["Color"], find_sock(v_gw, "B", "VECTOR", False))
+
+    ns_gr = nt.nodes.new("ShaderNodeTexNoise"); ns_gr.inputs["Scale"].default_value = 1.1; ns_gr.inputs["Detail"].default_value = 7.0; ns_gr.inputs["Roughness"].default_value = 0.70; ns_gr.location = (-1020, 820)
+    nt.links.new(find_sock(v_gw, "Result", "VECTOR", True), ns_gr.inputs["Vector"])
+    mr_gr = nt.nodes.new("ShaderNodeMapRange"); mr_gr.clamp = True; mr_gr.inputs["From Min"].default_value = 0.50; mr_gr.inputs["From Max"].default_value = 0.72; mr_gr.location = (-820, 820)
+    nt.links.new(ns_gr.outputs["Fac"], mr_gr.inputs["Value"])
+
+    ns_gp = nt.nodes.new("ShaderNodeTexNoise"); ns_gp.inputs["Scale"].default_value = 0.55; ns_gp.inputs["Detail"].default_value = 3.0; ns_gp.location = (-1020, 1020)
+    nt.links.new(geom.outputs["Position"], ns_gp.inputs["Vector"])
+    mr_gp = nt.nodes.new("ShaderNodeMapRange"); mr_gp.clamp = True; mr_gp.inputs["From Min"].default_value = 0.42; mr_gp.inputs["From Max"].default_value = 0.66; mr_gp.location = (-820, 1020)
+    nt.links.new(ns_gp.outputs["Fac"], mr_gp.inputs["Value"])
+
+    gr_mask = nt.nodes.new("ShaderNodeMath"); gr_mask.operation = "MULTIPLY"; gr_mask.use_clamp = True; gr_mask.location = (-580, 860)
+    nt.links.new(mr_gr.outputs["Result"], gr_mask.inputs[0]); nt.links.new(mr_gp.outputs["Result"], gr_mask.inputs[1])
+    gr_fac = nt.nodes.new("ShaderNodeMath"); gr_fac.operation = "MULTIPLY"; gr_fac.use_clamp = True; gr_fac.inputs[1].default_value = 0.62; gr_fac.location = (-380, 860)
+    nt.links.new(gr_mask.outputs["Value"], gr_fac.inputs[0])
+    col_cur = _new_rgba_mix(nt, "MIX", gr_fac.outputs["Value"], col_cur, (0.17, 0.13, 0.08, 1.0), (-220, 520), "IUAC_L6_YellowGrime")
+    rough_cur = _new_val_mix(nt, gr_mask.outputs["Value"], rough_cur, 0.94, (-380, -340), "IUAC_L6_YellowGrimeR")
+
+    # Chipped concrete patches exposing light weathered grey concrete (~18-25%; weighted toward top & lower curb faces, NO Pointiness!)
     sep_n = nt.nodes.new("ShaderNodeSeparateXYZ"); sep_n.location = (-1380, 260); nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
-    abs_nz = nt.nodes.new("ShaderNodeMath"); abs_nz.operation = "ABSOLUTE"; abs_nz.location = (-1200, 260); nt.links.new(sep_n.outputs["Z"], abs_nz.inputs[0])
-    vert_raw = nt.nodes.new("ShaderNodeMath"); vert_raw.operation = "SUBTRACT"; vert_raw.use_clamp = True; vert_raw.inputs[0].default_value = 1.0; vert_raw.location = (-1040, 260); nt.links.new(abs_nz.outputs["Value"], vert_raw.inputs[1])
-    mr_vert = nt.nodes.new("ShaderNodeMapRange"); mr_vert.clamp = True; mr_vert.inputs["From Min"].default_value = 0.20; mr_vert.inputs["From Max"].default_value = 0.60; mr_vert.location = (-880, 260); nt.links.new(vert_raw.outputs["Value"], mr_vert.inputs["Value"])
+    sep_p = nt.nodes.new("ShaderNodeSeparateXYZ"); sep_p.location = (-1380, 1260); nt.links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
 
-    mp_st = nt.nodes.new("ShaderNodeMapping"); mp_st.inputs["Scale"].default_value = (4.2, 4.2, 0.35); mp_st.location = (-1180, 820); nt.links.new(geom.outputs["Position"], mp_st.inputs["Vector"])
-    ns_st = nt.nodes.new("ShaderNodeTexNoise"); ns_st.inputs["Scale"].default_value = 1.6; ns_st.inputs["Detail"].default_value = 8.0; ns_st.inputs["Roughness"].default_value = 0.72; ns_st.location = (-960, 820); nt.links.new(mp_st.outputs["Vector"], ns_st.inputs["Vector"])
-    mr_st = nt.nodes.new("ShaderNodeMapRange"); mr_st.clamp = True; mr_st.inputs["From Min"].default_value = 0.42; mr_st.inputs["From Max"].default_value = 0.70; mr_st.location = (-760, 820); nt.links.new(ns_st.outputs["Fac"], mr_st.inputs["Value"])
-    st_mask = nt.nodes.new("ShaderNodeMath"); st_mask.operation = "MULTIPLY"; st_mask.use_clamp = True; st_mask.location = (-560, 740); nt.links.new(mr_st.outputs["Result"], st_mask.inputs[0]); nt.links.new(mr_vert.outputs["Result"], st_mask.inputs[1])
-    st_fac = nt.nodes.new("ShaderNodeMath"); st_fac.operation = "MULTIPLY"; st_fac.use_clamp = True; st_fac.inputs[1].default_value = 0.70; st_fac.location = (-380, 740); nt.links.new(st_mask.outputs["Value"], st_fac.inputs[0])
-    col_cur = _new_rgba_mix(nt, "MIX", st_fac.outputs["Value"], col_cur, (0.14, 0.095, 0.045, 1.0), (-220, 520), "IUAC_L6_YellowStreak")
-    rough_cur = _new_val_mix(nt, st_mask.outputs["Value"], rough_cur, 0.94, (-380, -340), "IUAC_L6_YellowStreakR")
+    mr_top_w = nt.nodes.new("ShaderNodeMapRange"); mr_top_w.clamp = True; mr_top_w.inputs["From Min"].default_value = 0.60; mr_top_w.inputs["From Max"].default_value = 0.85; mr_top_w.inputs["To Min"].default_value = 0.0; mr_top_w.inputs["To Max"].default_value = 0.06; mr_top_w.location = (-1140, 260); nt.links.new(sep_n.outputs["Z"], mr_top_w.inputs["Value"])
+    mr_low_w = nt.nodes.new("ShaderNodeMapRange"); mr_low_w.clamp = True; mr_low_w.inputs["From Min"].default_value = 0.00; mr_low_w.inputs["From Max"].default_value = 0.16; mr_low_w.inputs["To Min"].default_value = 0.05; mr_low_w.inputs["To Max"].default_value = 0.0; mr_low_w.location = (-1140, 1260); nt.links.new(sep_p.outputs["Z"], mr_low_w.inputs["Value"])
+    w_bias = nt.nodes.new("ShaderNodeMath"); w_bias.operation = "MAXIMUM"; w_bias.location = (-920, 1260); nt.links.new(mr_top_w.outputs["Result"], w_bias.inputs[0]); nt.links.new(mr_low_w.outputs["Result"], w_bias.inputs[1])
 
-    # Chipped paint exposing weathered grey concrete (~15-20% noise-only patches; NO Pointiness!)
-    ns_c1 = nt.nodes.new("ShaderNodeTexNoise"); ns_c1.inputs["Scale"].default_value = 3.8; ns_c1.inputs["Detail"].default_value = 9.0; ns_c1.inputs["Roughness"].default_value = 0.75; ns_c1.location = (-1180, 1260); nt.links.new(geom.outputs["Position"], ns_c1.inputs["Vector"])
-    ns_c2 = nt.nodes.new("ShaderNodeTexNoise"); ns_c2.inputs["Scale"].default_value = 16.0; ns_c2.inputs["Detail"].default_value = 8.0; ns_c2.inputs["Roughness"].default_value = 0.72; ns_c2.location = (-1180, 1460); nt.links.new(geom.outputs["Position"], ns_c2.inputs["Vector"])
-    c_avg = _new_val_mix(nt, 0.50, ns_c1.outputs["Fac"], ns_c2.outputs["Fac"], (-900, 1340), "IUAC_L6_ChipAvg")
-    chip_mask = nt.nodes.new("ShaderNodeMapRange"); chip_mask.clamp = True; chip_mask.inputs["From Min"].default_value = 0.56; chip_mask.inputs["From Max"].default_value = 0.64; chip_mask.location = (-680, 1340); nt.links.new(c_avg, chip_mask.inputs["Value"])
-    col_cur = _new_rgba_mix(nt, "MIX", chip_mask.outputs["Result"], col_cur, (0.24, 0.22, 0.20, 1.0), (20, 520), "IUAC_L6_YellowChip")
+    ns_c1 = nt.nodes.new("ShaderNodeTexNoise"); ns_c1.inputs["Scale"].default_value = 2.8; ns_c1.inputs["Detail"].default_value = 9.0; ns_c1.inputs["Roughness"].default_value = 0.76; ns_c1.location = (-1180, 1460); nt.links.new(geom.outputs["Position"], ns_c1.inputs["Vector"])
+    ns_c2 = nt.nodes.new("ShaderNodeTexNoise"); ns_c2.inputs["Scale"].default_value = 14.0; ns_c2.inputs["Detail"].default_value = 8.0; ns_c2.inputs["Roughness"].default_value = 0.74; ns_c2.location = (-1180, 1660); nt.links.new(geom.outputs["Position"], ns_c2.inputs["Vector"])
+    c_avg = _new_val_mix(nt, 0.50, ns_c1.outputs["Fac"], ns_c2.outputs["Fac"], (-900, 1520), "IUAC_L6_ChipAvg")
+    c_wt = nt.nodes.new("ShaderNodeMath"); c_wt.operation = "ADD"; c_wt.location = (-740, 1440); nt.links.new(c_avg, c_wt.inputs[0]); nt.links.new(w_bias.outputs["Value"], c_wt.inputs[1])
+    chip_mask = nt.nodes.new("ShaderNodeMapRange"); chip_mask.clamp = True; chip_mask.inputs["From Min"].default_value = 0.52; chip_mask.inputs["From Max"].default_value = 0.60; chip_mask.location = (-560, 1440); nt.links.new(c_wt.outputs["Value"], chip_mask.inputs["Value"])
+    col_cur = _new_rgba_mix(nt, "MIX", chip_mask.outputs["Result"], col_cur, (0.42, 0.40, 0.36, 1.0), (20, 520), "IUAC_L6_YellowChip")
     rough_cur = _new_val_mix(nt, chip_mask.outputs["Result"], rough_cur, 0.95, (-140, -340), "IUAC_L6_YellowChipR")
 
-    # Lower-curb black rubber tire scuffs (Z < 0.13 m)
-    sep_p = nt.nodes.new("ShaderNodeSeparateXYZ"); sep_p.location = (-1180, 1020); nt.links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
-    mr_z = nt.nodes.new("ShaderNodeMapRange"); mr_z.clamp = True; mr_z.inputs["From Min"].default_value = 0.00; mr_z.inputs["From Max"].default_value = 0.13; mr_z.inputs["To Min"].default_value = 1.0; mr_z.inputs["To Max"].default_value = 0.0; mr_z.location = (-920, 1020); nt.links.new(sep_p.outputs["Z"], mr_z.inputs["Value"])
-    ns_ts = nt.nodes.new("ShaderNodeTexNoise"); ns_ts.inputs["Scale"].default_value = 2.4; ns_ts.inputs["Detail"].default_value = 7.0; ns_ts.location = (-1180, 1660); nt.links.new(geom.outputs["Position"], ns_ts.inputs["Vector"])
-    mr_ts = nt.nodes.new("ShaderNodeMapRange"); mr_ts.clamp = True; mr_ts.inputs["From Min"].default_value = 0.54; mr_ts.inputs["From Max"].default_value = 0.74; mr_ts.inputs["To Min"].default_value = 0.0; mr_ts.inputs["To Max"].default_value = 0.65; mr_ts.location = (-920, 1660); nt.links.new(ns_ts.outputs["Fac"], mr_ts.inputs["Value"])
-    tire_m = nt.nodes.new("ShaderNodeMath"); tire_m.operation = "MULTIPLY"; tire_m.use_clamp = True; tire_m.location = (-660, 1020); nt.links.new(mr_z.outputs["Result"], tire_m.inputs[0]); nt.links.new(mr_ts.outputs["Result"], tire_m.inputs[1])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", tire_m.outputs["Value"], col_cur, (0.22, 0.21, 0.20, 1.0), (240, 520), "IUAC_L6_YellowTire")
+    # Lower-curb black rubber tire scuffs (Z < 0.14 m, max 0.72)
+    mr_z = nt.nodes.new("ShaderNodeMapRange"); mr_z.clamp = True; mr_z.inputs["From Min"].default_value = 0.00; mr_z.inputs["From Max"].default_value = 0.14; mr_z.inputs["To Min"].default_value = 1.0; mr_z.inputs["To Max"].default_value = 0.0; mr_z.location = (-920, 1120); nt.links.new(sep_p.outputs["Z"], mr_z.inputs["Value"])
+    ns_ts = nt.nodes.new("ShaderNodeTexNoise"); ns_ts.inputs["Scale"].default_value = 2.4; ns_ts.inputs["Detail"].default_value = 7.0; ns_ts.location = (-1180, 1860); nt.links.new(geom.outputs["Position"], ns_ts.inputs["Vector"])
+    mr_ts = nt.nodes.new("ShaderNodeMapRange"); mr_ts.clamp = True; mr_ts.inputs["From Min"].default_value = 0.52; mr_ts.inputs["From Max"].default_value = 0.74; mr_ts.inputs["To Min"].default_value = 0.0; mr_ts.inputs["To Max"].default_value = 0.78; mr_ts.location = (-920, 1860); nt.links.new(ns_ts.outputs["Fac"], mr_ts.inputs["Value"])
+    tire_m = nt.nodes.new("ShaderNodeMath"); tire_m.operation = "MULTIPLY"; tire_m.use_clamp = True; tire_m.location = (-660, 1120); nt.links.new(mr_z.outputs["Result"], tire_m.inputs[0]); nt.links.new(mr_ts.outputs["Result"], tire_m.inputs[1])
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", tire_m.outputs["Value"], col_cur, (0.18, 0.17, 0.16, 1.0), (240, 520), "IUAC_L6_YellowTire")
 
-    # Ground-splash warm sandy dust near base (up to 0.24)
-    mr_dz = nt.nodes.new("ShaderNodeMapRange"); mr_dz.clamp = True; mr_dz.inputs["From Min"].default_value = 0.02; mr_dz.inputs["From Max"].default_value = 0.24; mr_dz.inputs["To Min"].default_value = 0.24; mr_dz.inputs["To Max"].default_value = 0.0; mr_dz.location = (220, 760); nt.links.new(sep_p.outputs["Z"], mr_dz.inputs["Value"])
+    # Warm ground-splash dust near base (Z < 0.22 m, max 0.30)
+    mr_dz = nt.nodes.new("ShaderNodeMapRange"); mr_dz.clamp = True; mr_dz.inputs["From Min"].default_value = 0.02; mr_dz.inputs["From Max"].default_value = 0.22; mr_dz.inputs["To Min"].default_value = 0.30; mr_dz.inputs["To Max"].default_value = 0.0; mr_dz.location = (220, 760); nt.links.new(sep_p.outputs["Z"], mr_dz.inputs["Value"])
     col_cur = _new_rgba_mix(nt, "MIX", mr_dz.outputs["Result"], col_cur, (0.26, 0.23, 0.18, 1.0), (460, 520), "IUAC_L6_YellowSplash")
 
-    # Tight contact AO (Distance=0.35, fac=0.44)
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 8; ao.inputs["Distance"].default_value = 0.35; ao.location = (460, 760)
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.44, col_cur, ao.outputs["Color"], (720, 520), "IUAC_L6_YellowAOFinal")
+    # Tight contact AO (Distance=0.38, fac=0.48)
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 8; ao.inputs["Distance"].default_value = 0.38; ao.location = (460, 760)
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.48, col_cur, ao.outputs["Color"], (720, 520), "IUAC_L6_YellowAOFinal")
     nt.links.new(col_cur, bsdf.inputs["Base Color"])
     nt.links.new(rough_cur, bsdf.inputs["Roughness"])
 
-    # Relief: NormalMap(0.72) -> ChipStepBump(invert, 0.35) -> GrainBump(36, 0.30) -> Bevel(0.012)
+    # Relief: NormalMap(0.72) -> ChipStepBump(invert, 0.45/0.004) -> GrainBump(36, 0.30) -> Bevel(0.012)
     nmap = nt.nodes.new("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 0.72; nmap.location = (-860, -640); nt.links.new(tx_nm.outputs["Color"], nmap.inputs["Color"])
-    b_chip = nt.nodes.new("ShaderNodeBump"); b_chip.invert = True; b_chip.inputs["Strength"].default_value = 0.35; b_chip.inputs["Distance"].default_value = 0.003; b_chip.location = (-580, -640); nt.links.new(chip_mask.outputs["Result"], b_chip.inputs["Height"]); nt.links.new(nmap.outputs["Normal"], b_chip.inputs["Normal"])
+    b_chip = nt.nodes.new("ShaderNodeBump"); b_chip.invert = True; b_chip.inputs["Strength"].default_value = 0.45; b_chip.inputs["Distance"].default_value = 0.004; b_chip.location = (-580, -640); nt.links.new(chip_mask.outputs["Result"], b_chip.inputs["Height"]); nt.links.new(nmap.outputs["Normal"], b_chip.inputs["Normal"])
     ns_g = nt.nodes.new("ShaderNodeTexNoise"); ns_g.inputs["Scale"].default_value = 36.0; ns_g.inputs["Detail"].default_value = 8.0; ns_g.location = (-580, -880); nt.links.new(geom.outputs["Position"], ns_g.inputs["Vector"])
     b_g = nt.nodes.new("ShaderNodeBump"); b_g.inputs["Strength"].default_value = 0.30; b_g.inputs["Distance"].default_value = 0.004; b_g.location = (-320, -640); nt.links.new(ns_g.outputs["Fac"], b_g.inputs["Height"]); nt.links.new(b_chip.outputs["Normal"], b_g.inputs["Normal"])
     bev = nt.nodes.new("ShaderNodeBevel"); bev.samples = 4; bev.inputs["Radius"].default_value = 0.012; bev.location = (760, -280); nt.links.new(b_g.outputs["Normal"], bev.inputs["Normal"])
     nt.links.new(bev.outputs["Normal"], bsdf.inputs["Normal"])
 
-    return "yellow_curb_v5p1(box_proj,no_pointiness,ochre_0.72_0.94,vert_streaks_0.56,noise_chips,tire_scuffs,ao=0.35/0.44,bevel=0.012)"
+    return "yellow_curb_v6(box_proj,no_vert_bars,warped_grime,golden_0.76_0.94,light_grey_chips_0.45,tire_0.72,ao=0.38/0.48,bevel=0.012)"
 
 
 def _build_wheel_stop_concrete(mat_name: str) -> str:
@@ -1710,17 +1656,17 @@ def _build_wheel_stop_concrete(mat_name: str) -> str:
     tx_r = nt.nodes.new("ShaderNodeTexImage"); tx_r.image = im_r; tx_r.projection = "BOX"; tx_r.projection_blend = 0.25; tx_r.location = (-840, -240); nt.links.new(mp.outputs["Vector"], tx_r.inputs["Vector"])
     tx_n = nt.nodes.new("ShaderNodeTexImage"); tx_n.image = im_n; tx_n.projection = "BOX"; tx_n.projection_blend = 0.25; tx_n.location = (-840, -540); nt.links.new(mp.outputs["Vector"], tx_n.inputs["Vector"])
 
-    hsv = nt.nodes.new("ShaderNodeHueSaturation"); hsv.inputs["Saturation"].default_value = 0.72; hsv.inputs["Value"].default_value = 2.15; hsv.location = (-520, 320)
+    hsv = nt.nodes.new("ShaderNodeHueSaturation"); hsv.inputs["Saturation"].default_value = 0.72; hsv.inputs["Value"].default_value = 2.45; hsv.location = (-520, 320)
     nt.links.new(tx_d.outputs["Color"], hsv.inputs["Color"])
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.85, hsv.outputs["Color"], (1.06, 1.02, 0.94, 1.0), (-340, 320), "IUAC_L6_WSTint")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.85, hsv.outputs["Color"], (1.08, 1.03, 0.93, 1.0), (-340, 320), "IUAC_L6_WSTint")
     col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.35, col_cur, tx_a.outputs["Color"], (-160, 320), "IUAC_L6_WSTexAO")
 
     ns_sc = nt.nodes.new("ShaderNodeTexNoise"); ns_sc.inputs["Scale"].default_value = 2.8; ns_sc.inputs["Detail"].default_value = 7.0; ns_sc.location = (-520, 560); nt.links.new(geom.outputs["Position"], ns_sc.inputs["Vector"])
     mr_sc = nt.nodes.new("ShaderNodeMapRange"); mr_sc.clamp = True; mr_sc.inputs["From Min"].default_value = 0.50; mr_sc.inputs["From Max"].default_value = 0.74; mr_sc.inputs["To Min"].default_value = 0.0; mr_sc.inputs["To Max"].default_value = 0.45; mr_sc.location = (-320, 560); nt.links.new(ns_sc.outputs["Fac"], mr_sc.inputs["Value"])
     col_cur = _new_rgba_mix(nt, "MULTIPLY", mr_sc.outputs["Result"], col_cur, (0.30, 0.28, 0.26, 1.0), (60, 320), "IUAC_L6_WSScuff")
 
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 8; ao.inputs["Distance"].default_value = 0.35; ao.location = (60, 560)
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.36, col_cur, ao.outputs["Color"], (320, 320), "IUAC_L6_WSAO")
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 8; ao.inputs["Distance"].default_value = 0.40; ao.location = (60, 560)
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.45, col_cur, ao.outputs["Color"], (320, 320), "IUAC_L6_WSAO")
     nt.links.new(col_cur, bsdf.inputs["Base Color"])
 
     rr = nt.nodes.new("ShaderNodeMapRange"); rr.clamp = True; rr.inputs["From Min"].default_value = 0.1; rr.inputs["From Max"].default_value = 0.9; rr.inputs["To Min"].default_value = 0.78; rr.inputs["To Max"].default_value = 0.95; rr.location = (-460, -240)
@@ -1752,7 +1698,7 @@ def _build_sidewalk_concrete(mat_name: str) -> str:
 
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (1120, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (820, 0)
-    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.24)
+    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.22)
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     geom = nt.nodes.new("ShaderNodeNewGeometry"); geom.location = (-1480, 0)
@@ -1823,7 +1769,7 @@ def _build_washed_gravel_concrete(mat_name: str) -> str:
 
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (960, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (660, 0)
-    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.24)
+    set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.22)
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     geom = nt.nodes.new("ShaderNodeNewGeometry"); geom.location = (-1320, 0)
@@ -1838,10 +1784,11 @@ def _build_washed_gravel_concrete(mat_name: str) -> str:
     # Warm dusted top vs medium weathered vertical rim (box-projected, zero barcode stripes!)
     sep_n = nt.nodes.new("ShaderNodeSeparateXYZ"); sep_n.location = (-840, 560); nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
     mr_top = nt.nodes.new("ShaderNodeMapRange"); mr_top.clamp = True; mr_top.inputs["From Min"].default_value = 0.55; mr_top.inputs["From Max"].default_value = 0.78; mr_top.location = (-620, 560); nt.links.new(sep_n.outputs["Z"], mr_top.inputs["Value"])
-    hsv_top = nt.nodes.new("ShaderNodeHueSaturation"); hsv_top.inputs["Saturation"].default_value = 0.85; hsv_top.inputs["Value"].default_value = 1.28; hsv_top.location = (-520, 340); nt.links.new(tx_d.outputs["Color"], hsv_top.inputs["Color"])
-    hsv_side = nt.nodes.new("ShaderNodeHueSaturation"); hsv_side.inputs["Saturation"].default_value = 0.88; hsv_side.inputs["Value"].default_value = 0.88; hsv_side.location = (-520, 140); nt.links.new(tx_d.outputs["Color"], hsv_side.inputs["Color"])
+    hsv_top = nt.nodes.new("ShaderNodeHueSaturation"); hsv_top.inputs["Saturation"].default_value = 0.85; hsv_top.inputs["Value"].default_value = 1.48; hsv_top.location = (-520, 340); nt.links.new(tx_d.outputs["Color"], hsv_top.inputs["Color"])
+    hsv_side = nt.nodes.new("ShaderNodeHueSaturation"); hsv_side.inputs["Saturation"].default_value = 0.88; hsv_side.inputs["Value"].default_value = 1.10; hsv_side.location = (-520, 140); nt.links.new(tx_d.outputs["Color"], hsv_side.inputs["Color"])
     col_cur = _new_rgba_mix(nt, "MIX", mr_top.outputs["Result"], hsv_side.outputs["Color"], hsv_top.outputs["Color"], (-300, 320), "IUAC_L6_WGTop")
-    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.35, col_cur, tx_a.outputs["Color"], (-100, 320), "IUAC_L6_WGTexAO")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.80, col_cur, (1.06, 1.02, 0.95, 1.0), (-190, 320), "IUAC_L6_WGWarm")
+    col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.35, col_cur, tx_a.outputs["Color"], (-80, 320), "IUAC_L6_WGTexAO")
 
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 8; ao.inputs["Distance"].default_value = 0.45; ao.location = (60, 560)
     col_cur = _new_rgba_mix(nt, "MULTIPLY", 0.46, col_cur, ao.outputs["Color"], (320, 320), "IUAC_L6_WGAO")
@@ -2111,19 +2058,22 @@ def main() -> int:
     rwy_rgb, rwy_stats = build_runway_mask()
     rwy_img = save_and_pack_mask(RWY_MASK_NAME, rwy_rgb, MASK_DIR)
 
-    # 3. Upgrade pavement, runway, apron, taxiway, road markings, yellow curbs & foreground concrete
+    # 3. Upgrade pavement, runway, apron, taxiway, hangar access, road markings, yellow curbs & foreground concrete
     mats_rep = {
         "Ext_Asfalto_Aeropuerto_PBR": _build_granular_parking_asphalt(
-            "Ext_Asfalto_Aeropuerto_PBR", park_img, True, base_val=0.64, base_sat=0.92, oil_strength=0.78, dust_strength=0.42, crack_strength=0.22
+            "Ext_Asfalto_Aeropuerto_PBR", park_img, True, base_val=0.86, base_sat=0.90, oil_strength=0.88, dust_strength=0.34, crack_strength=0.26
         ),
         "Ext_Asfalto_Bahias_PBR": _build_granular_parking_asphalt(
-            "Ext_Asfalto_Bahias_PBR", park_img, True, base_val=0.62, base_sat=0.90, oil_strength=0.80, dust_strength=0.44, crack_strength=0.22
+            "Ext_Asfalto_Bahias_PBR", park_img, True, base_val=0.82, base_sat=0.90, oil_strength=0.88, dust_strength=0.34, crack_strength=0.26
         ),
         "M3_Asfalto_Vial_PBR": _build_granular_parking_asphalt(
-            "M3_Asfalto_Vial_PBR", park_img, False, base_val=0.60, base_sat=0.88, oil_strength=0.45, dust_strength=0.30, crack_strength=0.22
+            "M3_Asfalto_Vial_PBR", park_img, False, base_val=0.76, base_sat=0.88, oil_strength=0.55, dust_strength=0.26, crack_strength=0.24
         ),
         "Mat_Rodaje_Asfalto_SVBC": _build_granular_parking_asphalt(
-            "Mat_Rodaje_Asfalto_SVBC", park_img, False, base_val=0.60, base_sat=0.86, oil_strength=0.45, dust_strength=0.30, crack_strength=0.22, add_taxiway_streaks=True
+            "Mat_Rodaje_Asfalto_SVBC", park_img, False, base_val=0.76, base_sat=0.88, oil_strength=0.55, dust_strength=0.26, crack_strength=0.24, add_taxiway_streaks=True
+        ),
+        "Mat_Via_Asfalto_NW_Hangares_PBR": _build_granular_parking_asphalt(
+            "Mat_Via_Asfalto_NW_Hangares_PBR", park_img, False, base_val=0.76, base_sat=0.88, oil_strength=0.55, dust_strength=0.26, crack_strength=0.24
         ),
         "Mat_Pista_Asfalto_SVBC": _build_runway_asphalt(rwy_img),
         "Mat_INT_FINAL_Apron_Central_Weathered": _build_apron_concrete("Mat_INT_FINAL_Apron_Central_Weathered", rot_deg=12.5),
@@ -2131,7 +2081,7 @@ def main() -> int:
         "Pintura_Blanca_Vial": _build_ground_road_marking("Pintura_Blanca_Vial", park_img, is_yellow=False),
         "Mat_Linea_Amarilla_Rodaje": _build_ground_road_marking("Mat_Linea_Amarilla_Rodaje", None, is_yellow=True),
         # CRITICAL: M3_Pintura_Blanca has 59 vertical fence posts -> MUST stay 100% opaque!
-        "M3_Pintura_Blanca": _splice_marking_wear("M3_Pintura_Blanca", wear_max=0.42, bump_str=0.44),
+        "M3_Pintura_Blanca": _splice_marking_wear("M3_Pintura_Blanca", wear_max=0.45, bump_str=0.44),
         "Amarillo_Brocal_Vial": _build_yellow_curb_and_planter("Amarillo_Brocal_Vial"),
         "Ext_Concreto_Patio_Terrazas_PBR": _build_wheel_stop_concrete("Ext_Concreto_Patio_Terrazas_PBR"),
         "Ext_Acera_Concreto_Losas": _build_sidewalk_concrete("Ext_Acera_Concreto_Losas"),
@@ -2141,8 +2091,18 @@ def main() -> int:
     if m3_white and m3_white.use_nodes and m3_white.node_tree:
         hsv_m3 = m3_white.node_tree.nodes.get("IUAC_LD_HSV")
         if hsv_m3 and hsv_m3.type == "HUE_SAT":
-            hsv_m3.inputs["Value"].default_value = 0.82
-            mats_rep["M3_Pintura_Blanca"] += "+hsv_val=0.82"
+            hsv_m3.inputs["Value"].default_value = 0.80
+            mats_rep["M3_Pintura_Blanca"] += "+hsv_val=0.80"
+
+    # Purge unreferenced asphalt_02 2K image datablocks to prevent duplicate bloat
+    purged_2k = []
+    for im in list(bpy.data.images):
+        nm_low = im.name.lower()
+        if "asphalt_02_" in nm_low and "_2k" in nm_low and im.users == 0:
+            purged_2k.append(im.name)
+            bpy.data.images.remove(im)
+    if purged_2k:
+        mats_rep["_purged_asphalt_02_2k"] = ", ".join(purged_2k)
 
     # 4. Assert locked materials completely untouched & zero unpacked images
     locked_after = {nm: snapshot_mat_sig(bpy.data.materials.get(nm)) for nm in LOCKED_MATERIALS}
