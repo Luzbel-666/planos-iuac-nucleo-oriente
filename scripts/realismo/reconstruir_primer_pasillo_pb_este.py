@@ -1793,6 +1793,41 @@ def main() -> int:
     _add_box(bm_an, 0.52, 6.00, 18.49, 18.65, 0.00, 0.10, mat_idx=1)
     _finalize_mesh("PB_PP_Tabique_Norte_Aula", bm_an, [mats["white"], mats["base"]], col_pb, root, uv_scale=2.2)
 
+    # Reubicar pizarra flotante Mobiliario_whiteboard_001 (Mesh_1384/1385/1386) al ras (-Y) de PB_PP_Tabique_Norte_Aula
+    wb_parent = bpy.data.objects.get("Mobiliario_whiteboard_001")
+    wb_frame = bpy.data.objects.get("Mesh_1384")
+    if wb_parent is not None and wb_frame is not None:
+        bpy.context.view_layer.update()
+        wb_bb = _bbox_root(wb_frame, inv_root)
+        dy_wb = 18.500 - wb_bb[3]
+        if abs(dy_wb) > 1e-4:
+            delta_wb = root.matrix_world.to_3x3() @ Vector((0.0, dy_wb, 0.0))
+            mw_wb = wb_parent.matrix_world.copy()
+            mw_wb.translation += delta_wb
+            wb_parent.matrix_world = mw_wb
+            bpy.context.view_layer.update()
+            wb_new = _bbox_root(wb_frame, inv_root)
+            print(f"Reubicada Mobiliario_whiteboard_001 dy={dy_wb:+.3f} m -> L_Y=[{wb_new[2]:.3f}, {wb_new[3]:.3f}]")
+
+    # Desplazar silla y escritorio docente dentro del aula (-Y) para despejar PB_PP_Tabique_Norte_Aula
+    def _set_empty_abs_y(obj_name: str, target_y: float) -> None:
+        ob = bpy.data.objects.get(obj_name)
+        if ob is None:
+            return
+        bpy.context.view_layer.update()
+        cur_b = inv_root @ ob.matrix_world.translation
+        dy = target_y - cur_b.y
+        if abs(dy) > 1e-4:
+            delta_w = root.matrix_world.to_3x3() @ Vector((0.0, dy, 0.0))
+            mw = ob.matrix_world.copy()
+            mw.translation += delta_w
+            ob.matrix_world = mw
+            bpy.context.view_layer.update()
+            print(f"Instancia {obj_name} y: {cur_b.y:.3f} -> {target_y:.3f}")
+
+    _set_empty_abs_y("Silla_Docente_Aula_001_Inst", 18.100)
+    _set_empty_abs_y("Escritorio_Oficina_Ejecutivo_001_Inst", 17.620)
+
     # Piso continuo CEMA/Aula/Pasillo Cafeteria + Primer Pasillo SIN solapamiento con Mesh_8 (Y<=19.44), Mesh_15 (X=11.74) ni Mesh_29 (Y=23.94)
     bm_fl = bmesh.new()
     _add_box(bm_fl, 6.00, 12.14, 4.84, 8.94, -0.10, 0.00, mat_idx=0)
@@ -2339,6 +2374,25 @@ def main() -> int:
 
     hcaf, lpcaf, nmcaf, _ = cast_local((2.20, 19.70, 1.50), (2.20, 19.70, 3.50))
     check("Techo_Pasillo_Cafeteria_Nivel_268", hcaf and nmcaf == "PB_PP_Techo_Z3" and 2.66 <= lpcaf.z <= 2.71, f"{nmcaf}@{lpcaf.z:.3f}" if hcaf else "MISS")
+
+    h_wb, lp_wb, nm_wb, _ = cast_local((5.40, 19.33, 1.50), (1.00, 19.33, 1.50))
+    wb_chk = bpy.data.objects.get("Mesh_1384")
+    wb_max_y = _bbox_root(wb_chk, Mi)[3] if wb_chk else -1.0
+    check(
+        "Pasillo_Cafeteria_Sin_Pizarra_Flotante",
+        (not h_wb) and (18.48 <= wb_max_y <= 18.52),
+        f"ray={'HIT:'+nm_wb if h_wb else 'CLEAR'} Mesh_1384_maxY={wb_max_y:.3f}",
+    )
+
+    h_ch1, _lp1, nm_ch1, _ = cast_local((5.40, 18.72, 0.55), (0.80, 18.72, 0.55))
+    h_ch2, _lp2, nm_ch2, _ = cast_local((5.40, 18.72, 0.15), (0.80, 18.72, 0.15))
+    silla_ob = bpy.data.objects.get("Silla_Docente_Aula_001_Inst")
+    silla_y = (Mi @ silla_ob.matrix_world.translation).y if silla_ob else -1.0
+    check(
+        "Pasillo_Cafeteria_Sin_Silla_Intrusa",
+        (not h_ch1) and (not h_ch2) and (silla_ob is not None) and (silla_y <= 18.12),
+        f"z055={'HIT:'+nm_ch1 if h_ch1 else 'CLEAR'} z015={'HIT:'+nm_ch2 if h_ch2 else 'CLEAR'} silla_y={silla_y:.3f}",
+    )
 
     hinac, lpinac, nminac, _ = cast_local((6.75, 25.00, 1.50), (6.75, 25.00, 3.50))
     check("Techo_INAC_Cerrado", hinac and nminac == "Techo_INAC" and 3.00 <= lpinac.z <= 3.16, f"{nminac}@{lpinac.z:.3f}" if hinac else "MISS")
