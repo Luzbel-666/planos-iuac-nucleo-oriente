@@ -294,7 +294,8 @@
         "SEC_02C_Piso2_Simulador_APP",
         "SEC_02E_Recorrido_Comun",
         "SEC_04B_Comedor_Interior",
-        "SEC_09_Plantillas_Tecnicas_Ocultas"
+        "SEC_09_Plantillas_Tecnicas_Ocultas",
+        "Realismo_Volumetria_Hero"
       ],
       "use_pass_mist": true
     },

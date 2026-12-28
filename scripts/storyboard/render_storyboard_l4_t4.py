@@ -312,42 +312,56 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         return "1024"
 
     def setup_cycles_l4(scene, tex_lim: str):
-        scene.view_settings.view_transform = "AgX"
         try:
-            scene.view_settings.look = "AgX - Medium High Contrast"
+            scene.view_settings.view_transform = "AgX"
+            try:
+                scene.view_settings.look = "AgX - Medium High Contrast"
+            except Exception:
+                scene.view_settings.look = "None"
         except Exception:
-            scene.view_settings.look = "None"
+            scene.view_settings.view_transform = "Filmic"
+            try:
+                scene.view_settings.look = "Medium High Contrast"
+            except Exception:
+                scene.view_settings.look = "None"
         scene.view_settings.exposure = 0.0
         scene.view_settings.gamma = 1.0
 
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        backend_used = "CPU"
-        gpus_used = []
         req_backend = str(args.backend).upper()
-        host_ram = _host_ram_gib()
-        if req_backend == "CUDA" or (req_backend == "AUTO" and host_ram < 20.0):
-            backends_to_try = ("CUDA",)
+        if req_backend == "CPU":
+            backend_used = "CPU"
+            gpus_used = []
+            scene.render.engine = "CYCLES"
+            scene.cycles.device = "CPU"
+            scene.cycles.threads_mode = "AUTO"
         else:
-            backends_to_try = ("OPTIX", "CUDA")
-        for backend in backends_to_try:
-            try:
-                prefs.compute_device_type = backend
-                prefs.get_devices()
-                gpus = [d for d in prefs.devices if d.type == backend]
-                if gpus:
-                    for d in prefs.devices:
-                        d.use = (d.type == backend)
-                        if d.use:
-                            gpus_used.append(f"{d.name} ({d.type})")
-                    backend_used = backend
-                    break
-            except Exception as e:
-                print(f"[SB_L4_BL] Backend {backend} no disp: {e}", flush=True)
-        if backend_used == "CPU":
-            raise RuntimeError("No hay backend GPU Cycles disponible — abortando (sin fallback CPU).")
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            backend_used = "CPU"
+            gpus_used = []
+            host_ram = _host_ram_gib()
+            if req_backend == "CUDA" or (req_backend == "AUTO" and host_ram < 20.0):
+                backends_to_try = ("CUDA",)
+            else:
+                backends_to_try = ("OPTIX", "CUDA")
+            for backend in backends_to_try:
+                try:
+                    prefs.compute_device_type = backend
+                    prefs.get_devices()
+                    gpus = [d for d in prefs.devices if d.type == backend]
+                    if gpus:
+                        for d in prefs.devices:
+                            d.use = (d.type == backend)
+                            if d.use:
+                                gpus_used.append(f"{d.name} ({d.type})")
+                        backend_used = backend
+                        break
+                except Exception as e:
+                    print(f"[SB_L4_BL] Backend {backend} no disp: {e}", flush=True)
+            if backend_used == "CPU":
+                raise RuntimeError("No hay backend GPU Cycles disponible — abortando (sin fallback CPU).")
 
-        scene.render.engine = "CYCLES"
-        scene.cycles.device = "GPU"
+            scene.render.engine = "CYCLES"
+            scene.cycles.device = "GPU"
         scene.cycles.samples = spp
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.adaptive_threshold = 0.03 if spp <= 20 else 0.018
@@ -359,14 +373,15 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         if hasattr(scene.cycles, "filter_width"):
             scene.cycles.filter_width = 1.00
 
-        # Siempre OPENIMAGEDENOISE GPU (jamas denoiser="OPTIX")
+        # Siempre OPENIMAGEDENOISE (GPU en CUDA/OPTIX, CPU si backend=CPU)
         scene.cycles.use_denoising = True
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         if hasattr(scene.cycles, "denoising_prefilter"):
             scene.cycles.denoising_prefilter = "ACCURATE"
         if hasattr(scene.cycles, "denoising_use_gpu"):
-            scene.cycles.denoising_use_gpu = True
+            scene.cycles.denoising_use_gpu = (backend_used != "CPU")
+        oidn_mode = "OIDN CPU" if backend_used == "CPU" else "OIDN GPU"
 
         scene.cycles.max_bounces = 10
         scene.cycles.diffuse_bounces = 5
@@ -394,7 +409,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
 
         print(
             f"[SB_L4_BL] Blender={bpy.app.version_string} | CM={scene.view_settings.view_transform}/{scene.view_settings.look} "
-            f"| Backend={backend_used} {gpus_used} | OIDN GPU | {res_x}x{res_y} | {spp} spp | tex={tex_lim} | zone={zone_name}",
+            f"| Backend={backend_used} {gpus_used} | {oidn_mode} | {res_x}x{res_y} | {spp} spp | tex={tex_lim} | zone={zone_name}",
             flush=True,
         )
         return backend_used
@@ -687,8 +702,30 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             _unexclude_branch(target_vl, "07b_Int_Recorrido_Aeropuerto")
         elif zone == "twr_sim":
             set_twr_mode(scene, True)
+            def _ex_twr_vol_s(lc):
+                if lc.collection.name == "Realismo_Volumetria_Hero":
+                    lc.exclude = True
+                    lc.collection.hide_render = True
+                    return
+                for ch in lc.children:
+                    _ex_twr_vol_s(ch)
+            _ex_twr_vol_s(target_vl.layer_collection)
+            for _vo in bpy.data.objects:
+                if "iuac_ld2_vol_" in _vo.name.lower() or _vo.name == "IUAC_LD2_CloudGobo":
+                    _vo.hide_render = True
         elif zone == "twr_real_golden":
             set_twr_mode(scene, False)
+            def _ex_twr_vol_g(lc):
+                if lc.collection.name == "Realismo_Volumetria_Hero":
+                    lc.exclude = True
+                    lc.collection.hide_render = True
+                    return
+                for ch in lc.children:
+                    _ex_twr_vol_g(ch)
+            _ex_twr_vol_g(target_vl.layer_collection)
+            for _vo in bpy.data.objects:
+                if "iuac_ld2_vol_" in _vo.name.lower() or _vo.name == "IUAC_LD2_CloudGobo":
+                    _vo.hide_render = True
 
         # Asegurar que Plantillas Tecnicas Ocultas sigan excluidas de render
         for tpl_sec in ("SEC_09_Plantillas_Tecnicas_Ocultas",):
@@ -816,8 +853,14 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         )
 
     def world_env_snapshot(scene):
-        info = {"nodes": [], "sun": None, "bg_sky": None, "mix_fac_link": None, "mix_node": None, "mix_fac_val": 0.0}
+        info = {
+            "nodes": [], "sun": None, "bg_sky": None, "sky_hsv": None,
+            "mix_fac_link": None, "mix_node": None, "mix_fac_val": 0.0,
+            "mist": None, "legacy_mist_mix": None,
+        }
         w = scene.world
+        if w and hasattr(w, "mist_settings"):
+            info["mist"] = (float(w.mist_settings.start), float(w.mist_settings.depth), str(w.mist_settings.falloff))
         if w and w.use_nodes and w.node_tree:
             for n in w.node_tree.nodes:
                 if n.type == "TEX_ENVIRONMENT":
@@ -828,6 +871,12 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                         info["bg"] = (n, float(n.inputs["Strength"].default_value))
                     else:
                         info["bg_sky"] = (n, float(n.inputs["Strength"].default_value))
+                elif n.type == "HUE_SAT" and n.name == "IUAC_L5_SkyHSV":
+                    info["sky_hsv"] = (
+                        n,
+                        float(n.inputs["Saturation"].default_value),
+                        float(n.inputs["Value"].default_value),
+                    )
                 elif n.type == "MAPPING":
                     info["mapping"] = (n, n.inputs["Rotation"].default_value[:])
                 elif n.type == "MIX_SHADER":
@@ -836,6 +885,18 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     if n.inputs["Fac"].is_linked:
                         lk = n.inputs["Fac"].links[0]
                         info["mix_fac_link"] = (lk.from_node, lk.from_socket.name)
+        if scene.use_nodes and scene.node_tree is not None:
+            cnt = scene.node_tree
+            leg_mix = cnt.nodes.get("Mix")
+            if leg_mix is None:
+                for nd in cnt.nodes:
+                    if nd.type == "MIX_RGB" and not nd.name.startswith("IUAC_"):
+                        fac_in = nd.inputs.get("Fac") or nd.inputs[0]
+                        if fac_in.is_linked and fac_in.links[0].from_node.name == "Math.002":
+                            leg_mix = nd
+                            break
+            if leg_mix is not None:
+                info["legacy_mist_mix"] = (leg_mix, bool(leg_mix.mute))
         sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
         if sun and sun.type == "LIGHT":
             info["sun"] = (
@@ -847,7 +908,22 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             )
         return info
 
-    def set_golden_mist_compositor(scene, active: bool, target_vl):
+    def _resolve_golden_hdri():
+        cands = [golden_hdri_path]
+        if len(here_parents) >= 3:
+            ph_dir = here_parents[2] / "escenas" / "assets" / "polyhaven_realismo" / "hdris"
+            cands.append(ph_dir / "qwantani_late_afternoon_puresky_4k.exr")
+            cands.append(ph_dir / "qwantani_late_afternoon_puresky_2k.exr")
+        cands.extend([GOLDEN_HDRI_4K, GOLDEN_HDRI_2K])
+        for p in cands:
+            try:
+                if p and Path(p).is_file() and Path(p).stat().st_size > 1_000_000:
+                    return Path(p)
+            except Exception:
+                continue
+        return None
+
+    def set_golden_mist_compositor(scene, snap, active: bool, target_vl):
         if not scene.use_nodes or scene.node_tree is None:
             return
         nt = scene.node_tree
@@ -863,12 +939,24 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             if n.name.startswith("IUAC_L4_GoldenMist"):
                 nt.nodes.remove(n)
 
+        leg_info = snap.get("legacy_mist_mix")
         if not active:
+            if leg_info is not None:
+                leg_info[0].mute = leg_info[1]
+            if snap.get("mist") is not None and scene.world and hasattr(scene.world, "mist_settings"):
+                ms_s, ms_d, ms_f = snap["mist"]
+                scene.world.mist_settings.start = ms_s
+                scene.world.mist_settings.depth = ms_d
+                scene.world.mist_settings.falloff = ms_f
             return
 
+        # Silenciar el Mist legado azul-gris para eliminar el doble pase de niebla
+        if leg_info is not None:
+            leg_info[0].mute = True
+
         target_vl.use_pass_mist = True
-        scene.world.mist_settings.start = 380.0
-        scene.world.mist_settings.depth = 4200.0
+        scene.world.mist_settings.start = 650.0
+        scene.world.mist_settings.depth = 14000.0
         scene.world.mist_settings.falloff = "QUADRATIC"
 
         rl = next((n for n in nt.nodes if n.type == "R_LAYERS"), None)
@@ -886,27 +974,45 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         mr.inputs["From Min"].default_value = 0.0
         mr.inputs["From Max"].default_value = 1.0
         mr.inputs["To Min"].default_value = 0.0
-        mr.inputs["To Max"].default_value = 0.22
-        mr.location = (comp.location.x - 380, comp.location.y - 200)
+        mr.inputs["To Max"].default_value = 0.07
+        mr.location = (comp.location.x - 560, comp.location.y - 180)
         nt.links.new(rl.outputs["Mist"], mr.inputs["Value"])
 
-        try:
+        sky_cut = nt.nodes.new("CompositorNodeMapRange")
+        sky_cut.name = "IUAC_L4_GoldenMistSkyCut"
+        sky_cut.use_clamp = True
+        sky_cut.inputs["From Min"].default_value = 0.90
+        sky_cut.inputs["From Max"].default_value = 0.998
+        sky_cut.inputs["To Min"].default_value = 1.0
+        sky_cut.inputs["To Max"].default_value = 0.0
+        sky_cut.location = (comp.location.x - 560, comp.location.y - 380)
+        nt.links.new(rl.outputs["Mist"], sky_cut.inputs["Value"])
+
+        mul = nt.nodes.new("CompositorNodeMath")
+        mul.name = "IUAC_L4_GoldenMistMul"
+        mul.operation = "MULTIPLY"
+        mul.use_clamp = True
+        mul.location = (comp.location.x - 360, comp.location.y - 240)
+        nt.links.new(mr.outputs["Value"], mul.inputs[0])
+        nt.links.new(sky_cut.outputs["Value"], mul.inputs[1])
+
+        if bpy.app.version >= (4, 0, 0):
             mx = nt.nodes.new("ShaderNodeMix")
             mx.data_type = "RGBA"
             mx.blend_type = "MIX"
             mx.name = "IUAC_L4_GoldenMistMix"
             mx.location = (comp.location.x - 180, comp.location.y)
-            mx.inputs[7].default_value = (1.0, 0.78, 0.50, 1.0)
-            nt.links.new(mr.outputs["Value"], mx.inputs[0])
+            mx.inputs[7].default_value = (1.0, 0.87, 0.70, 1.0)
+            nt.links.new(mul.outputs["Value"], mx.inputs[0])
             nt.links.new(src, mx.inputs[6])
             nt.links.new(mx.outputs[2], tgt_in)
-        except Exception:
+        else:
             mx = nt.nodes.new("CompositorNodeMixRGB")
             mx.blend_type = "MIX"
             mx.name = "IUAC_L4_GoldenMistMix"
             mx.location = (comp.location.x - 180, comp.location.y)
-            mx.inputs[2].default_value = (1.0, 0.78, 0.50, 1.0)
-            nt.links.new(mr.outputs["Value"], mx.inputs[0])
+            mx.inputs[2].default_value = (1.0, 0.87, 0.70, 1.0)
+            nt.links.new(mul.outputs["Value"], mx.inputs[0])
             nt.links.new(src, mx.inputs[1])
             nt.links.new(mx.outputs[0], tgt_in)
 
@@ -917,8 +1023,9 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             for nd in list(wnt.nodes):
                 if nd.name.startswith("IUAC_SB_GoldSky_"):
                     wnt.nodes.remove(nd)
-        if active and golden_hdri_path.is_file():
-            img = bpy.data.images.load(str(golden_hdri_path), check_existing=True)
+        resolved_hdri = _resolve_golden_hdri() if active else None
+        if active and resolved_hdri is not None:
+            img = bpy.data.images.load(str(resolved_hdri), check_existing=True)
             for cs in ("Linear Rec.709", "Linear", "Non-Color"):
                 try:
                     img.colorspace_settings.name = cs
@@ -927,39 +1034,22 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     pass
             for n, _orig in snap["nodes"]:
                 n.image = img
-            # Usar HDRI real para iluminacion fisica y un cielo gradiente dorado->ceruleo en rayos de camara/glossy
+            # Usar el HDRI dorado REAL de Poly Haven en rayos de camara, glossy y GI (sin ColorRamp gris sintetico)
             if snap.get("mix_node") is not None and wnt is not None:
-                tc = wnt.nodes.new("ShaderNodeTexCoord")
-                tc.name = "IUAC_SB_GoldSky_TC"
-                sep = wnt.nodes.new("ShaderNodeSeparateXYZ")
-                sep.name = "IUAC_SB_GoldSky_Sep"
-                ramp = wnt.nodes.new("ShaderNodeValToRGB")
-                ramp.name = "IUAC_SB_GoldSky_Ramp"
-                ramp.color_ramp.interpolation = "B_SPLINE"
-                els = ramp.color_ramp.elements
-                els[0].position = 0.00
-                els[0].color = (1.00, 0.50, 0.18, 1.0)
-                els[1].position = 0.52
-                els[1].color = (0.14, 0.34, 0.72, 1.0)
-                e1 = ramp.color_ramp.elements.new(0.08)
-                e1.color = (1.00, 0.72, 0.38, 1.0)
-                e2 = ramp.color_ramp.elements.new(0.22)
-                e2.color = (0.68, 0.72, 0.80, 1.0)
-                bg_g = wnt.nodes.new("ShaderNodeBackground")
-                bg_g.name = "IUAC_SB_GoldSky_BG"
-                bg_g.inputs["Strength"].default_value = 1.25
-                wnt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
-                wnt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
-                wnt.links.new(ramp.outputs["Color"], bg_g.inputs["Color"])
-                wnt.links.new(bg_g.outputs["Background"], snap["mix_node"].inputs[2])
+                if snap.get("bg_sky") is not None:
+                    wnt.links.new(snap["bg_sky"][0].outputs["Background"], snap["mix_node"].inputs[2])
                 fac_in = snap["mix_node"].inputs["Fac"]
                 if snap.get("mix_fac_link") is not None and not fac_in.is_linked:
                     fn, fs = snap["mix_fac_link"]
                     wnt.links.new(fn.outputs[fs], fac_in)
             if "bg" in snap:
-                snap["bg"][0].inputs["Strength"].default_value = 0.62
+                snap["bg"][0].inputs["Strength"].default_value = 0.82
             if "bg_sky" in snap and snap["bg_sky"] is not None:
-                snap["bg_sky"][0].inputs["Strength"].default_value = 1.05
+                snap["bg_sky"][0].inputs["Strength"].default_value = 1.95
+            if snap.get("sky_hsv") is not None:
+                hsv_nd = snap["sky_hsv"][0]
+                hsv_nd.inputs["Saturation"].default_value = 0.92
+                hsv_nd.inputs["Value"].default_value = 1.02
             if "mapping" in snap:
                 rx, ry, _ = snap["mapping"][1]
                 snap["mapping"][0].inputs["Rotation"].default_value = (rx, ry, math.radians(rot_z_deg))
@@ -967,12 +1057,43 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 sun = snap["sun"][0]
                 sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
                 sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
-                sun.data.energy = 10.5
+                sun.data.energy = 7.4
                 sun.data.color = (1.0, 0.72, 0.42)
-                sun.data.angle = math.radians(0.65)
+                sun.data.angle = math.radians(0.55)
+            print(f"[SB_L4_BL] GOLDEN_HDRI={resolved_hdri.name} rot_z={rot_z_deg:.2f}deg", flush=True)
+        elif active and wnt is not None:
+            # Fallback fisico Nishita si no existe el EXR dorado en disco
+            sky = wnt.nodes.new("ShaderNodeTexSky")
+            sky.name = "IUAC_SB_GoldSky_Nishita"
+            sky.sky_type = "NISHITA"
+            sky.sun_disc = True
+            sky.sun_elevation = math.radians(11.5)
+            sky.sun_rotation = math.radians(rot_z_deg)
+            sky.air_density = 1.1
+            sky.dust_density = 1.0
+            sky.ozone_density = 1.8
+            bg_n = wnt.nodes.new("ShaderNodeBackground")
+            bg_n.name = "IUAC_SB_GoldSky_BG"
+            bg_n.inputs["Strength"].default_value = 0.85
+            wnt.links.new(sky.outputs["Color"], bg_n.inputs["Color"])
+            if "bg" in snap:
+                wnt.links.new(sky.outputs["Color"], snap["bg"][0].inputs["Color"])
+                snap["bg"][0].inputs["Strength"].default_value = 0.75
+            if snap.get("mix_node") is not None:
+                wnt.links.new(bg_n.outputs["Background"], snap["mix_node"].inputs[2])
+            if snap["sun"]:
+                sun = snap["sun"][0]
+                sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
+                sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
+                sun.data.energy = 6.2
+                sun.data.color = (1.0, 0.78, 0.52)
+                sun.data.angle = math.radians(0.60)
+            print("[SB_L4_BL] GOLDEN_FALLBACK=NISHITA (EXR no encontrado)", flush=True)
         else:
             for n, orig_img in snap["nodes"]:
                 n.image = orig_img
+            if wnt is not None and "bg" in snap and snap["nodes"]:
+                wnt.links.new(snap["nodes"][0][0].outputs["Color"], snap["bg"][0].inputs["Color"])
             if snap.get("mix_node") is not None and wnt is not None:
                 if snap.get("bg_sky") is not None:
                     wnt.links.new(snap["bg_sky"][0].outputs["Background"], snap["mix_node"].inputs[2])
@@ -985,6 +1106,10 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 snap["bg"][0].inputs["Strength"].default_value = snap["bg"][1]
             if "bg_sky" in snap and snap["bg_sky"] is not None:
                 snap["bg_sky"][0].inputs["Strength"].default_value = snap["bg_sky"][1]
+            if snap.get("sky_hsv") is not None:
+                hsv_nd, orig_sat, orig_val = snap["sky_hsv"]
+                hsv_nd.inputs["Saturation"].default_value = orig_sat
+                hsv_nd.inputs["Value"].default_value = orig_val
             if "mapping" in snap:
                 snap["mapping"][0].inputs["Rotation"].default_value = snap["mapping"][1]
             if snap["sun"]:
@@ -993,7 +1118,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 sun.data.energy = orig_e
                 sun.data.color = orig_c
                 sun.data.angle = orig_a
-        set_golden_mist_compositor(scene, active, target_vl)
+        set_golden_mist_compositor(scene, snap, active, target_vl)
         target_vl.update()
 
     def apply_p4_sunbeams(scene, snap, active: bool, r_rot, saved=None):
@@ -1279,8 +1404,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         # --- ZONA 7: TORRE TWR PISO 3 REAL + ATARDECER DORADO (1 shot) ---
         "v6_5": {
             "zone": "twr_real_golden", "loc": bw(-1.85, 29.20, 14.82), "tgt": bw(-6.20, 29.05, 14.35),
-            "lens": 22.0, "fstop": 4.0, "exp": 0.0, "golden": True, "golden_rot": 140.0,
-            "hide_subs": ["TWR_Puerta_Hoja", "M2_Puerta_Oeste_Hoja", "M2_Sim_Blackout_"], "tlights": [],
+            "lens": 22.0, "fstop": 4.0, "exp": 0.0, "golden": True, "golden_rot": 135.4,
+            "hide_subs": ["TWR_Puerta_Hoja", "M2_Puerta_Oeste_Hoja", "M2_Sim_Blackout_", "IUAC_LD2_Vol_", "IUAC_LD2_CloudGobo"], "tlights": [],
         },
 
         # --- ZONA 8: EXTERIORES ATARDECER DORADO (5 shots, 0% mar) ---
@@ -1518,7 +1643,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--spp", type=int, default=int(os.environ.get("SB_SPP", "0")))
     ap.add_argument("--res", default=os.environ.get("SB_RES", ""))
     ap.add_argument("--tex-limit", default=os.environ.get("SB_TEX_LIMIT", "AUTO"))
-    ap.add_argument("--backend", default=os.environ.get("SB_BACKEND", "AUTO"), choices=["AUTO", "OPTIX", "CUDA"])
+    ap.add_argument("--backend", default=os.environ.get("SB_BACKEND", "AUTO"), choices=["AUTO", "OPTIX", "CUDA", "CPU"])
     ap.add_argument("--skip-existing", action="store_true", default=env_skip)
     ap.add_argument("--isolated-per-shot", action="store_true", default=env_iso)
     ap.add_argument("--prune-excluded", action="store_true")

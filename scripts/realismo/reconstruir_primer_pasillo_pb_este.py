@@ -116,6 +116,19 @@ HIDE_OBJECTS = (
     # Recepcion: quitar mata izquierda y props viejos falsos (monitor, teclado, lampara)
     "RecP_Maceta_Concreto.001", "RecP_Planta_Ficus.001", "RecP_Maceta_Cuerpo.001", "RecP_Maceta_Tierra.001",
     "RecP_Monitor_Dell", "RecP_Teclado_Mouse", "RecP_Lampara_Escritorio", "RecP_Luz_Lampara_Mesa",
+    # Muro Norte viejo del Pasillo Auditorio y puertas claras abiertas (reemplazadas por puertas ahumadas de ancho completo)
+    "Mesh_858", "Mesh_859", "Mesh_860", "Mesh_861", "Mesh_862",
+    "Mesh_863", "Mesh_864", "Mesh_865", "Mesh_866", "Mesh_867", "Mesh_868",
+    "Puerta_w_aud_s_ent_0", "Puerta_w_aud_s_ent_0_Vidrio",
+    "Puerta_w_aud_s_ent_0_Herraje_Inf_0", "Puerta_w_aud_s_ent_0_Herraje_Inf_1",
+    "Puerta_w_aud_s_ent_0_Herraje_Inf_2", "Puerta_w_aud_s_ent_0_Herraje_Inf_3",
+    "Puerta_w_aud_s_ent_0_Herraje_Sup_0",
+    "Puerta_w_aud_s_ent_0_Jalador_0", "Puerta_w_aud_s_ent_0_Jalador_1", "Puerta_w_aud_s_ent_0_Jalador_2",
+    "Puerta_w_aud_s_ent_1", "Puerta_w_aud_s_ent_1_Vidrio",
+    "Puerta_w_aud_s_ent_1_Herraje_Inf_0", "Puerta_w_aud_s_ent_1_Herraje_Inf_1",
+    "Puerta_w_aud_s_ent_1_Herraje_Inf_2", "Puerta_w_aud_s_ent_1_Herraje_Inf_3",
+    "Puerta_w_aud_s_ent_1_Herraje_Sup_0",
+    "Puerta_w_aud_s_ent_1_Jalador_0", "Puerta_w_aud_s_ent_1_Jalador_1", "Puerta_w_aud_s_ent_1_Jalador_2",
 )
 
 
@@ -1737,8 +1750,8 @@ def main() -> int:
         if ob is not None:
             _transform_obj_verts_root(ob, root, lambda p, l=xmax: Vector((l, p.y, p.z)) if p.x > l else None)
 
-    # Extender hacia el Oeste el piso y muro Sur Auditorio hasta X=3.950 (sin brechas)
-    for nm in ("Mesh_29", "Mesh_858", "Mesh_859", "Mesh_863"):
+    # Extender hacia el Oeste el piso Auditorio hasta X=3.950 (muros viejos ocultos y reemplazados por PB_PP_Auditorio_Puertas)
+    for nm in ("Mesh_29",):
         ob = bpy.data.objects.get(nm)
         if ob is not None:
             _transform_obj_verts_root(ob, root, lambda p: Vector((3.950, p.y, p.z)) if p.x < 4.50 else None)
@@ -1869,6 +1882,8 @@ def main() -> int:
         if 4.44 <= c.x <= 6.14 and 18.66 <= c.y <= 20.82:
             return True
         if 4.05 <= c.x <= 4.65 and 20.80 <= c.y <= 29.45:
+            return True
+        if 4.02 <= c.x <= 6.40 and 29.30 <= c.y <= 29.55:
             return True
         for x0, x1, y0, y1 in old_caf_boxes:
             if x0 <= c.x <= x1 and y0 <= c.y <= y1:
@@ -2250,6 +2265,43 @@ def main() -> int:
         mats["inac_decal"], col_pb, root,
     )
 
+    # 11b. PUERTAS DOBLES ANCHO COMPLETO AUDITORIO (X[4.020, 6.400] = 2.380 m, Z[0.000, 2.250], papel ahumado negro)
+    bm_aud = bmesh.new()
+    # mat: 0=white, 1=base, 2=alu, 3=glass (PB_Vidrio_Ahumado_Reflejante), 4=inox
+    # Sello esquina Oeste (entre Mesh_224/226 en X=3.950, Mesh_211 en Y=29.345 y jamba Oeste X=4.020)
+    _add_box(bm_aud, 3.875, 4.020, 29.345, 29.531, 0.00, 3.20, mat_idx=0)
+    _add_box(bm_aud, 3.950, 4.020, 29.515, 29.531, 0.00, 0.09, mat_idx=1)
+    # Sello muro Este INAC-Auditorio (X[6.400, 6.940], sin solapar Mesh_262 en Y<=29.349)
+    _add_box(bm_aud, 6.400, 6.940, 29.349, 29.515, 0.00, 3.20, mat_idx=0)
+    _add_box(bm_aud, 6.400, 6.940, 29.515, 29.525, 0.00, 0.09, mat_idx=1)
+    _add_box(bm_aud, 6.566, 6.940, 29.339, 29.349, 0.00, 0.09, mat_idx=1)
+    # Dintel blanco sobre puertas ancho completo (mantiene altura exacta Z=2.250 m)
+    _add_box(bm_aud, 4.020, 6.400, 29.349, 29.515, 2.250, 3.200, mat_idx=0)
+    # Marco perimetral aluminio negro mate (X[4.020, 6.400], Z[0.000, 2.250])
+    _add_box(bm_aud, 4.020, 4.065, 29.355, 29.515, 0.000, 2.250, mat_idx=2)
+    _add_box(bm_aud, 6.355, 6.400, 29.355, 29.515, 0.000, 2.250, mat_idx=2)
+    _add_box(bm_aud, 4.065, 6.355, 29.355, 29.515, 2.205, 2.250, mat_idx=2)
+    # Dos hojas simetricas cerradas al ras (1.142 m c/u, junta central 6 mm en X=5.210, zocalo aluminio 85 mm)
+    _build_framed_glass_panel(bm_aud, 4.065, 5.207, 29.390, 29.470, 0.004, 2.203, t_frame=0.045, axis="Y", mat_alu=2, mat_glass=3)
+    _add_box(bm_aud, 4.110, 5.162, 29.390, 29.470, 0.049, 0.090, mat_idx=2)
+    _build_framed_glass_panel(bm_aud, 5.213, 6.355, 29.390, 29.470, 0.004, 2.203, t_frame=0.045, axis="Y", mat_alu=2, mat_glass=3)
+    _add_box(bm_aud, 5.258, 6.310, 29.390, 29.470, 0.049, 0.090, mat_idx=2)
+    # Jaladores tubulares verticales de acero inoxidable en AMBAS caras (pasillo -Y y auditorio +Y)
+    for hx in (5.105, 5.315):
+        _add_cyl_z(bm_aud, hx, 29.335, 0.015, 0.85, 1.45, segs=14, mat_idx=4)
+        _add_box(bm_aud, hx - 0.012, hx + 0.012, 29.335, 29.395, 0.92, 0.945, mat_idx=4)
+        _add_box(bm_aud, hx - 0.012, hx + 0.012, 29.335, 29.395, 1.36, 1.385, mat_idx=4)
+        _add_cyl_z(bm_aud, hx, 29.525, 0.015, 0.85, 1.45, segs=14, mat_idx=4)
+        _add_box(bm_aud, hx - 0.012, hx + 0.012, 29.465, 29.525, 0.92, 0.945, mat_idx=4)
+        _add_box(bm_aud, hx - 0.012, hx + 0.012, 29.465, 29.525, 1.36, 1.385, mat_idx=4)
+    _finalize_mesh(
+        "PB_PP_Auditorio_Puertas", bm_aud,
+        [mats["white"], mats["base"], mats["alu"], mats["glass"], mats["inox"]],
+        col_pb, root, uv_scale=1.0,
+    )
+    # Centrar senal "Auditorio" sobre el nuevo acceso de ancho completo (X=5.210)
+    _set_empty_abs_x("Senal_auditorio", 5.210)
+
     # 12. Techos modulares reales 0.60 x 1.20 m con luminarias LED empotradas EN LA RETICULA
     c1 = _build_modular_ceiling(
         "PB_PP_Techo_Z1", 6.00, 12.24, 5.34, 8.94, 2.75,
@@ -2359,6 +2411,23 @@ def main() -> int:
     check("INAC_Decal_Puerta", h and nm == "PB_PP_Decal_INAC_Puerta", f"{nm} mat={mn}" if h else "MISS")
     h, lp, nm, mn = cast_local((7.05, 22.80, 0.80), (7.05, 24.10, 0.80))
     check("INAC_Vidrio_Ahumado", h and mn == "PB_Vidrio_Ahumado_Reflejante", f"{nm} mat={mn}" if h else "MISS")
+
+    # e2) Puertas dobles ancho completo Auditorio (papel ahumado negro, altura 2.25 m, sello INAC y senal centrada)
+    h, lp, nm, mn = cast_local((4.40, 28.50, 1.20), (4.40, 29.80, 1.20))
+    check("Auditorio_Puerta_Oeste_Ahumado", h and nm == "PB_PP_Auditorio_Puertas" and mn == "PB_Vidrio_Ahumado_Reflejante", f"{nm} mat={mn}" if h else "MISS")
+    h, lp, nm, mn = cast_local((6.00, 28.50, 1.20), (6.00, 29.80, 1.20))
+    check("Auditorio_Puerta_Este_Ahumado", h and nm == "PB_PP_Auditorio_Puertas" and mn == "PB_Vidrio_Ahumado_Reflejante", f"{nm} mat={mn}" if h else "MISS")
+    h, lp, nm, mn = cast_local((4.60, 28.50, 2.45), (4.60, 29.80, 2.45))
+    check("Auditorio_Dintel_Z225", h and nm == "PB_PP_Auditorio_Puertas" and mn == "PB_Pared_Blanca_Renovada", f"{nm} mat={mn}" if h else "MISS")
+    h, lp, nm, mn = cast_local((6.75, 28.50, 1.50), (6.75, 29.80, 1.50))
+    check("Auditorio_Muro_INAC_Sellado", h and nm == "PB_PP_Auditorio_Puertas", f"{nm} y={lp.y:.3f}" if h else "MISS")
+    sen_ob = bpy.data.objects.get("Senal_auditorio_Placa")
+    if sen_ob is not None:
+        sb = _bbox_root(sen_ob, Mi)
+        scx = 0.5 * (sb[0] + sb[1])
+        check("Auditorio_Senal_Centrada", (5.19 <= scx <= 5.23) and (sb[3] < 29.349), f"cx={scx:.3f} maxY={sb[3]:.4f}")
+    else:
+        check("Auditorio_Senal_Centrada", False, "Senal_auditorio_Placa MISSING")
 
     # f) Paso Pasillo Auditorio despejado, ancho exacto 2.00 m y techo raso continuo a Z=2.68 m (sin faldon ni desnivel)
     h, lp, nm, mn = cast_local((5.20, 22.80, 1.50), (5.20, 24.60, 1.50))
