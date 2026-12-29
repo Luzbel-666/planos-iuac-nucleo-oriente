@@ -1,6 +1,6 @@
 {
   "proyecto": "Planos IUAC — Núcleo Oriente (SVBC / Barcelona)",
-  "ultima_actualizacion": "2026-12-26",
+  "ultima_actualizacion": "2026-12-29",
   "carpeta_entregables_limpios": "01_Entregables y Finales/Escenas_3D_Nombres_Claros",
   "nota_seguridad": "Los códigos técnicos (M1..M6, INT_A, INT_B, INT_FINAL) se conservan intactos dentro de escenas/trabajo/ y scripts/ para no romper ningún agente ni script activo.",
   "regla_de_oro": "Siempre corrige en el módulo aislado (01..06). Los ensambles (07..09) se reconstruyen solos por script.",
@@ -160,6 +160,18 @@
       "ruta_tecnica_renders": "renders/trabajo/00_realismo_qa",
       "que_contiene": "Línea base oficial unificada de realismo y QA (1,435.13 MB, MD5 4cf239131213ee7f5b778ae4324b4a7d, SHA-256 98cc1ac4871da72d375c7c9692d77025193d6a2873855a10147c4e7322438b71, 15,035 objetos, 8,962 mallas, 2,430 imágenes empaquetadas, 0 sin empaquetar, defaults seguros 64 spp + OIDN). Unifica Vialidad 8/8 PASS (B1+B2+B3+Empate) + Fachada Este/NE 34v (u0..u11, muro azul divisorio hasta X=42.46, 16 muros y 12 copings con 0 solapes 3D, barandilla perimetral roja de 46 postes, alero SE limpio sin reflectores ni rectángulo azul, equipos NE asentados en Z=3.89, entrecalles unidas en u10, acera al ras del muro amarillo, Mesh_4054 recortada a X<=33.75) + PB 02B 100% solo interior + Estándar IUAC + Entorno 50 km. Editable en Blender 3.6.23 LTS y renderizable en Blender 4.5.9 LTS + AgX.",
       "cuando_editar_aqui": "Línea base oficial unificada (10/10 vistas T4 Blender 4.5.9 LTS + AgX y Vialidad 8/8 PASS el 26/12/2026) para QA visual, lookdev y futura escena de video. No sobrescribir 09 base."
+    },
+    {
+      "numero": "10L4",
+      "codigo_interno": "REALISMO_MAESTRO_L4",
+      "nombre_claro": "10L4 · MAESTRO REALISMO L4 — SVBC + IUAC (Activo · QA 8/8 + Grama v9)",
+      "nombre_chat_sugerido": "10L4 · MAESTRO REALISMO L4",
+      "tipo": "maestro_realismo_l4",
+      "archivo_limpio": "10L4_MAESTRO_REALISMO_L4_SVBC_y_IUAC.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "ruta_tecnica_renders": "renders/trabajo/qa_plaza_obelisco_losas_y_grama_v9",
+      "que_contiene": "Maestro activo de realismo L4 (1043.01 MiB, 1,093,670,948 B, MD5 7d3c71caf60ebe6ecdadd2fd75999598, SHA-256 c3e76a1dc68ac7711e092252eca6e41527a239d86dc31c6b90fa797213818996, 12,967 objetos, 8,135 mallas, 150 luces, 125 cámaras, 2,510 materiales, 2,397 imágenes empaquetadas, 0 sin empaquetar, 0 WebP, 5 SUBSURF>1, 9 macro-sectores SEC_01..SEC_09, 8 View Layers, Blender 3.6.23 LTS, Vialidad 8/8 PASS). Incluye Lookdev L4 v3, PB primer pasillo/auditorio/baño norte, bosque norte satelital, L5 cielo Poly Haven, L6 asfalto 4K, L7 árboles, cierre de fachada/jardineras/topes, marquesina BAER v3, zona oeste ARFF + cerca perimetral, losas obelisco 10.22° y grama mix oficial grass_medium_01 + grass_bermuda_01 (v9).",
+      "cuando_editar_aqui": "Maestro L4 activo sincronizado entre local y Google Drive. No sobrescribir 09_MAESTRO_REALISMO.blend ni 11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend. Para render final/video usar Blender 4.5.9 LTS + AgX + OPENIMAGEDENOISE."
     }
   ]
 }

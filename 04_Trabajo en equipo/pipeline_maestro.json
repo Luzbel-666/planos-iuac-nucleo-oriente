@@ -1,14 +1,15 @@
 {
   "schema_version": "1.0",
-  "nombre": "Pipeline Maestro Reproducible — Planos IUAC / SVBC (09R Unificado)",
-  "ultima_actualizacion": "2026-12-26",
-  "commit_base": "f5f1b32",
+  "nombre": "Pipeline Maestro Reproducible — Planos IUAC / SVBC (09R -> 10L4 -> Video)",
+  "ultima_actualizacion": "2026-12-29",
+  "commit_base": "6c1d24f",
   "regla_dos_versiones": {
     "edicion_guardado": "3.6.23",
     "render_qa_video": "4.5.9",
     "view_transform": "AgX",
     "look": "AgX - Medium High Contrast",
-    "denoiser": "OPENIMAGEDENOISE"
+    "denoiser": "OPENIMAGEDENOISE",
+    "notas_l4": "Edición/guardado de 10_MAESTRO_REALISMO_L4.blend confirmado en Blender 3.6.23 LTS. Render QA/video siempre en Blender 4.5.9 LTS + AgX + OPENIMAGEDENOISE."
   },
   "maestro_inmutable_default": "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
   "etapas": [
@@ -42,7 +43,6 @@
       "blender_version": "3.6.23",
       "script": "scripts/realismo/organizar_sectores_y_viewlayers_maestro.py",
       "owner": "Worker C",
-      "optional_if_missing": true,
       "args_template": [
         "--output",
         "{output}",
@@ -59,7 +59,6 @@
       "blender_version": "3.6.23",
       "script": "scripts/realismo/optimizar_geometria_y_purga_maestra.py",
       "owner": "Worker S",
-      "optional_if_missing": true,
       "args_template": [
         "--output",
         "{output}",
@@ -71,7 +70,7 @@
     {
       "id": "estandarizar_blend_iuac",
       "orden": 5,
-      "descripcion": "Filtro Estándar IUAC (dedup SHA-256, colorspace sRGB/Non-Color, SUBSURF<=1, zstd compress=True, defaults seguros).",
+      "descripcion": "Filtro Estándar IUAC v2 (jpeg_quality=88, ortho_jpeg_quality=92, EXR->PNG16, HDRI half16, dedup SHA-256/mallas/materiales, SUBSURF<=1, zstd compress=True).",
       "tipo": "python_cli",
       "script": "scripts/estandarizar_blend_iuac.py",
       "owner": "Core/Worker S",
@@ -83,7 +82,14 @@
         "--stats-json",
         "{trace_dir}/05_estandarizacion_stats.json"
       ],
-      "output_default": "05_maestro_estandar.blend"
+      "output_default": "05_maestro_estandar.blend",
+      "parametros_v2": {
+        "standard_version": "IUAC_v2",
+        "jpeg_quality": 88,
+        "ortho_jpeg_quality": 92,
+        "keep_exr_32": false,
+        "max_subsurf": 1
+      }
     },
     {
       "id": "validar_gate_vialidad_svbc",
@@ -100,6 +106,74 @@
         "{trace_dir}/06_validador_vialidad.md"
       ],
       "output_default": null
+    }
+  ],
+  "maestro_l4_activo": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+  "maestro_l4_expected_md5": "7d3c71caf60ebe6ecdadd2fd75999598",
+  "maestro_l4_expected_sha256": "c3e76a1dc68ac7711e092252eca6e41527a239d86dc31c6b90fa797213818996",
+  "maestro_l4_size_bytes": 1093670948,
+  "etapas_l4_y_video": [
+    {
+      "id": "aplicar_lookdev_l4_v3",
+      "orden": 7,
+      "descripcion": "Aplica Lookdev L4 v3 (IUAC_LD3_MicroDetalles HVAC, compositor IUAC_LD*/GrainMix, iluminación PBR).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/aplicar_lookdev_l4_v3.py",
+      "owner": "Lookdev/L4",
+      "output_default": "07_lookdev_l4_v3.blend",
+      "script_en_main": true
+    },
+    {
+      "id": "sanear_entorno_p2_y_zona_tecnica",
+      "orden": 8,
+      "descripcion": "Sanea entorno P2 y zona técnica generando la línea base inicial L4 (luego actualizada con parches 2026-12-28/29).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/sanear_entorno_p2_y_zona_tecnica.py",
+      "owner": "Lookdev/L4",
+      "output_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "expected_md5_actual": "7d3c71caf60ebe6ecdadd2fd75999598",
+      "script_en_main": true
+    },
+    {
+      "id": "construir_camaras_video_l4",
+      "orden": 9,
+      "descripcion": "Inyecta 28 planos V1/V2 recalibrados a PB_Ala_Este_02B_Integrada, toggle TWR y puertas animadas en derivado de video (sin tocar 10_L4).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/video/construir_camaras_video.py",
+      "owner": "Video/Worker M",
+      "input_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "args_template": [
+        "--mode",
+        "build",
+        "--output-blend",
+        "{output}",
+        "--qa-json",
+        "{trace_dir}/09_video_paths_qa.json",
+        "--res-x",
+        "1920",
+        "--res-y",
+        "1080"
+      ],
+      "output_default": "escenas/trabajo/00_video_produccion/10_MAESTRO_REALISMO_L4_VIDEO.blend",
+      "script_en_main": true
+    },
+    {
+      "id": "render_pool_t4_y_compilacion",
+      "orden": 10,
+      "descripcion": "Render distribuido mono-zona en Pool T4 gratis (B4.5.9 + AgX + CUDA + OIDN GPU) y compilación FFmpeg (RIFE 2x por plano).",
+      "tipo": "distributed_gpu_pool",
+      "blender_version": "4.5.9",
+      "script": "colab/pool_t4_worker.py",
+      "manager_script": "colab/pool_t4_manager.py",
+      "render_script": "colab/colab_video_render.py",
+      "compiler_script": "scripts/video/compilar_videos_finales.py",
+      "owner": "Video/Pool T4",
+      "output_default": "01_Entregables y Finales/Videos_Finales/",
+      "notas": "Chunks exactos sin cruce de zona: V1 chunk=24 step=2 (65 chunks), V2 chunk=40 step=2 (117 chunks).",
+      "script_en_main": true
     }
   ]
 }

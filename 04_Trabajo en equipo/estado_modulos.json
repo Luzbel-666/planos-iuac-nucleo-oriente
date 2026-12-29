@@ -1,5 +1,5 @@
 {
-  "ultima_actualizacion": "2026-12-26",
+  "ultima_actualizacion": "2026-12-29",
   "carpeta_drive_activa": "https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-",
   "carpeta_drive_archivada_2026_12_21": "https://drive.google.com/drive/folders/1D8zPVVr6UeqOEde79PSjfuVcqngWub9c",
   "modulos": {
@@ -121,7 +121,82 @@
       "md5": "4cf239131213ee7f5b778ae4324b4a7d",
       "sha256": "98cc1ac4871da72d375c7c9692d77025193d6a2873855a10147c4e7322438b71",
       "qa_aprobado": true,
-      "notas": "Nueva línea base oficial unificada verificada el 26/12/2026 (1,435.13 MB, MD5 4cf239131213ee7f5b778ae4324b4a7d, 15,035 objetos, 8,962 mallas, 2,430 imágenes empaquetadas, 0 sin empaquetar, defaults seguros 64 spp + OIDN). Parte de Consenso/09_MAESTRO_VIALIDAD_INTEGRADA_ESTANDAR.blend (Vialidad B1+B2+B3+Empate, 8/8 PASS en validar_gate_vialidad_svbc.py) e integra vía scripts/realismo/integrar_pb_02b_y_fachada_34v_en_09_maestro.py: fachada Este/NE 34v (u0..u11, 16 muros y 12 copings con 0 solapes 3D, entrecalles unidas en u10), muro azul divisorio extendido hasta X=42.46 con botagua y remate exterior, barandilla perimetral roja (46 postes) dividida en ambas caras del muro azul, alero SE limpio (sin reflectores blancos, u0_u1_Alero Z<=3.45, retorno izquierdo empotrado en IUAC_Frente_Muro_Der y cierre Este X=30.35), equipos NE asentados en Z=3.89, acera frontal al ras del muro amarillo (Y=-2.05, X=3.60), Mesh_4054 recortada a X<=33.75 y PB 02B 100% solo interior en (+3.44, +0.44, 0.00). Validado en Tesla T4 con 10 vistas Blender 4.5.9 LTS + AgX + OPTIX + OIDN (26/12/2026)."
+      "notas": "Nueva línea base oficial unificada verificada el 26/12/2026 (1,435.13 MB, MD5 4cf239131213ee7f5b778ae4324b4a7d, 15,035 objetos, 8,962 mallas, 2,430 imágenes empaquetadas, 0 sin empaquetar, defaults seguros 64 spp + OIDN). Parte de Consenso/09_MAESTRO_VIALIDAD_INTEGRADA_ESTANDAR.blend (Vialidad B1+B2+B3+Empate, 8/8 PASS en validar_gate_vialidad_svbc.py) e integra vía scripts/realismo/integrar_pb_02b_y_fachada_34v_en_09_maestro.py: fachada Este/NE 34v (u0..u11, 16 muros y 12 copings con 0 solapes 3D, entrecalles unidas en u10), muro azul divisorio extendido hasta X=42.46 con botagua y remate exterior, barandilla perimetral roja (46 postes) dividida en ambas caras del muro azul, alero SE limpio (sin reflectores blancos, u0_u1_Alero Z<=3.45, retorno izquierdo empotrado en IUAC_Frente_Muro_Der y cierre Este X=30.35), equipos NE asentados en Z=3.89, acera frontal al ras del muro amarillo (Y=-2.05, X=3.60), Mesh_4054 recortada a X<=33.75 y PB 02B 100% solo interior en (+3.44, +0.44, 0.00). Validado en Tesla T4 con 10 vistas Blender 4.5.9 LTS + AgX + OPTIX + OIDN (26/12/2026).",
+      "notas_archivo_disco_actual": "Snapshot publicado 09R en Escenas_3D_Nombres_Claros/: 1,435,130,095 B (MD5 4cf239131213ee7f5b778ae4324b4a7d). Archivo 09_MAESTRO_REALISMO.blend en 00_realismo/ (local y Drive idénticos): 1,419,271,436 B (MD5 694967c338d37f5ac1ef1dd59f6cad54, SHA-256 e75f3294a2b7122ee535d7851b81c9782a89e373824df4be2661f335810dc54f)."
+    },
+    "SECTORES_VIEWLAYERS": {
+      "nombre": "Organización en 9 Macro-Sectores (SEC_01..SEC_09) y 8 View Layers",
+      "responsable": "Worker C",
+      "rama_git": "main",
+      "ultimo_commit": "42520a6",
+      "estado": "integrado_en_l4",
+      "qa_aprobado": true,
+      "contrato_json": "04_Trabajo en equipo/sectores_escena.json",
+      "notas": "9 macro-sectores SEC_01..SEC_09 y 8 View Layers sincronizados entre GitHub y Drive (SHA-256 663E595B9700390897CB5BD89EC1660208F897773AE56D220817806D1A733632). VL_Interior_TWR excluye Realismo_Volumetria_Hero."
+    },
+    "OPTIMIZACION_ESTANDAR_V2": {
+      "nombre": "Optimización Geométrica y Filtro Estándar IUAC v2",
+      "responsable": "Worker S",
+      "rama_git": "main",
+      "estado": "integrado_en_l4",
+      "qa_aprobado": true,
+      "notas": "Base pre-L4 reducida a 854.81 MB (0 WebP, 0 unpacked, 11 EXR->PNG16, HDRI half16, 1,866 doble-ocultos purgados). Tras adiciones de 2026-12-28/29 existen 5 modificadores SUBSURF>1 auditados pendientes de saneamiento en L8."
+    },
+    "PLATAFORMA_CORE_CI": {
+      "nombre": "Librería compartida iuac_core, Contratos SSOT, Notebooks B4.5 AgX y CI/Tests",
+      "responsable": "Worker M (Ronda 1)",
+      "rama_git": "main",
+      "ultimo_commit": "1b0956c",
+      "estado": "completado_en_main",
+      "qa_aprobado": true,
+      "notas": "Integrado en origin/main (CI GitHub Actions activo en verde: py_compile -W error::SyntaxWarning, ruff, pytest, pipeline --dry-run, límite 5 MB)."
+    },
+    "PLANOS_3D_INTERNOS": {
+      "nombre": "Planos Técnicos Internos As-Built Derivados del Modelo 3D (5 láminas + compilado)",
+      "responsable": "Worker M (Ronda 2)",
+      "rama_git": "main",
+      "estado": "entregado_en_drive",
+      "qa_aprobado": true,
+      "drive_folder_id": "1UrxcRZwbYD4AY_s9GzF-1qx82WqMVWjX",
+      "notas": "Aislados 100% de planos oficiales entregados a autoridades."
+    },
+    "REALISMO_MAESTRO_L4": {
+      "nombre": "Maestro Realismo L4 — Sectores + Estándar v2 + Lookdev L4 v3 + Correcciones 2026-12-28/29",
+      "responsable": "Coordinación / Pool T4",
+      "rama_git": "main",
+      "estado": "completado",
+      "ultimo_commit": "6c1d24f",
+      "blend_entregable": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "drive_file_id": "17yfsCZO_wtvbUn9i53nCeoTJbsXsz9YG",
+      "size_bytes": 1093670948,
+      "size_mib": 1043.01,
+      "md5": "7d3c71caf60ebe6ecdadd2fd75999598",
+      "sha256": "c3e76a1dc68ac7711e092252eca6e41527a239d86dc31c6b90fa797213818996",
+      "blender_saved_version": "3.6.23",
+      "objetos": 12967,
+      "mallas": 8135,
+      "luces": 150,
+      "camaras": 125,
+      "materiales": 2510,
+      "imagenes_empaquetadas": 2397,
+      "imagenes_sin_empaquetar": 0,
+      "webp": 0,
+      "subsurf_gt_1": 5,
+      "sectores": 9,
+      "view_layers": 8,
+      "vialidad_gate": "8/8 PASS (2026-12-29)",
+      "qa_piloto": "renders/trabajo/qa_plaza_obelisco_losas_y_grama_v9/",
+      "qa_aprobado": true,
+      "notas": "Incluye Lookdev L4 v3, PB primer pasillo/auditorio/baño norte, bosque norte satelital, L5 cielo Poly Haven, L6 asfalto 4K, L7 árboles, cierre fachada/jardineras/topes, marquesina BAER v3, zona oeste ARFF + cerca perimetral (7410afe), losas obelisco 10.22° (bc5a01e) y grama mix oficial grass_medium_01 + grass_bermuda_01 v9 (6c1d24f). Sincronizado byte a byte con Google Drive."
+    },
+    "VIDEO_PRODUCCION_L4": {
+      "nombre": "Producción de Videos 1 y 2 sobre 10_MAESTRO_REALISMO_L4_VIDEO.blend (Pool T4 Gratis)",
+      "responsable": "Worker M / Pool T4",
+      "rama_git": "main",
+      "estado": "parches_p0_aplicados_listo_para_build",
+      "blend_derivado": "escenas/trabajo/00_video_produccion/10_MAESTRO_REALISMO_L4_VIDEO.blend",
+      "qa_aprobado": false,
+      "notas": "Parches P0-1..P0-7 integrados en origin/main (CLI --start/--end/--step, 1 ViewLayer activo/frame, recalibración BVH 02B, --prune-excluded mono-zona, SSD local + --no-placeholder + --existing-dir, zonas de transición MIRADOR/TWR_REAL/PB_ACCESO, V1 chunk=24 step=2 y V2 chunk=40 step=2). Ver INFORME_WORKER_4K_REALISMO_T4.md para salto a 4K sin OOM."
     }
   }
 }

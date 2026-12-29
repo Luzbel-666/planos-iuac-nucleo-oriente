@@ -25,8 +25,8 @@
   "drive_folder_name": "Planos IUAC",
   "carpeta_drive_activa": "https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-",
   "repo_url": "https://github.com/Luzbel-666/planos-iuac-nucleo-oriente",
-  "ultima_actualizacion": "2026-12-26",
-  "commit_base": "f5f1b32",
+  "ultima_actualizacion": "2026-12-29",
+  "commit_base": "6c1d24f",
   "bases_inmutables_solo_lectura": [
     "escenas/escena_aeropuerto_svbc.blend",
     "escenas/escena_ala_este_planta_baja.blend",
@@ -34,7 +34,9 @@
     "escenas/escena_comedor.blend",
     "escenas/escena_fachada_360.blend",
     "escenas/escena_fachada_360_orbital_colab.blend",
-    "escenas/planta_alta_colab.blend"
+    "escenas/planta_alta_colab.blend",
+    "escenas/trabajo/00_realismo/09_MAESTRO_REALISMO.blend",
+    "escenas/trabajo/00_realismo/11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend"
   ],
   "sistema_coordenadas_mapa_svbc": {
     "archivo_base": "escenas/escena_aeropuerto_svbc.blend",
@@ -53,7 +55,10 @@
       "west_lon": -64.7149658203125,
       "east_lon": -64.66552734375,
       "zoom": 16,
-      "px": [2304, 2304]
+      "px": [
+        2304,
+        2304
+      ]
     },
     "pistas": [
       {
@@ -80,63 +85,171 @@
     "edificios_clave_bounds_m": {
       "Terminal_2": {
         "prioridad": "critica_reemplazo_por_M1_M2",
-        "min": [-104.04, -104.9, 0.0],
-        "max": [102.67, 72.71, 21.1],
-        "center": [-0.69, -16.1, 10.55]
+        "min": [
+          -104.04,
+          -104.9,
+          0.0
+        ],
+        "max": [
+          102.67,
+          72.71,
+          21.1
+        ],
+        "center": [
+          -0.69,
+          -16.1,
+          10.55
+        ]
       },
       "HANGARES_1": {
         "objeto_fsx_real": "HANAGARES_1",
         "prioridad": "alta",
-        "min": [-14.48, 56.51, 0.0],
-        "max": [246.99, 432.3, 9.82],
-        "center": [116.26, 244.41, 4.91]
+        "min": [
+          -14.48,
+          56.51,
+          0.0
+        ],
+        "max": [
+          246.99,
+          432.3,
+          9.82
+        ],
+        "center": [
+          116.26,
+          244.41,
+          4.91
+        ]
       },
       "HANGARES_2": {
         "objeto_fsx_real": "HANAGARES_2",
         "prioridad": "alta",
-        "min": [-1.99, -391.76, 0.0],
-        "max": [215.78, -144.76, 15.34],
-        "center": [106.89, -268.26, 7.67]
+        "min": [
+          -1.99,
+          -391.76,
+          0.0
+        ],
+        "max": [
+          215.78,
+          -144.76,
+          15.34
+        ],
+        "center": [
+          106.89,
+          -268.26,
+          7.67
+        ]
       },
       "HANAGARES_1": {
         "alias_de": "HANGARES_1",
         "nota_compatibilidad": "Nombre real exacto del objeto/malla FSX dentro del .blend; mantenido como alias para scripts existentes.",
         "prioridad": "alta",
-        "min": [-14.48, 56.51, 0.0],
-        "max": [246.99, 432.3, 9.82],
-        "center": [116.26, 244.41, 4.91]
+        "min": [
+          -14.48,
+          56.51,
+          0.0
+        ],
+        "max": [
+          246.99,
+          432.3,
+          9.82
+        ],
+        "center": [
+          116.26,
+          244.41,
+          4.91
+        ]
       },
       "HANAGARES_2": {
         "alias_de": "HANGARES_2",
         "nota_compatibilidad": "Nombre real exacto del objeto/malla FSX dentro del .blend; mantenido como alias para scripts existentes.",
         "prioridad": "alta",
-        "min": [-1.99, -391.76, 0.0],
-        "max": [215.78, -144.76, 15.34],
-        "center": [106.89, -268.26, 7.67]
+        "min": [
+          -1.99,
+          -391.76,
+          0.0
+        ],
+        "max": [
+          215.78,
+          -144.76,
+          15.34
+        ],
+        "center": [
+          106.89,
+          -268.26,
+          7.67
+        ]
       },
       "aduanaseniat": {
         "prioridad": "alta",
-        "min": [174.47, -253.04, -0.55],
-        "max": [221.46, -206.18, 10.39],
-        "center": [197.97, -229.61, 4.92]
+        "min": [
+          174.47,
+          -253.04,
+          -0.55
+        ],
+        "max": [
+          221.46,
+          -206.18,
+          10.39
+        ],
+        "center": [
+          197.97,
+          -229.61,
+          4.92
+        ]
       },
       "SVBC_Terminal": {
         "prioridad": "media",
-        "min": [257.02, -527.66, -0.17],
-        "max": [413.68, -342.12, 17.1],
-        "center": [335.35, -434.89, 8.46]
+        "min": [
+          257.02,
+          -527.66,
+          -0.17
+        ],
+        "max": [
+          413.68,
+          -342.12,
+          17.1
+        ],
+        "center": [
+          335.35,
+          -434.89,
+          8.46
+        ]
       },
       "B_Aerea1": {
         "prioridad": "baja_lado_militar_oeste",
-        "min": [-877.55, -327.84, 0.0],
-        "max": [-611.34, 116.44, 17.51],
-        "center": [-744.44, -105.7, 8.76]
+        "min": [
+          -877.55,
+          -327.84,
+          0.0
+        ],
+        "max": [
+          -611.34,
+          116.44,
+          17.51
+        ],
+        "center": [
+          -744.44,
+          -105.7,
+          8.76
+        ]
       },
       "B_Aerea2": {
         "prioridad": "baja_lado_militar_oeste",
-        "min": [-1134.9, -456.83, -0.1],
-        "max": [-712.51, 14.69, 10.57],
-        "center": [-923.71, -221.07, 5.24]
+        "min": [
+          -1134.9,
+          -456.83,
+          -0.1
+        ],
+        "max": [
+          -712.51,
+          14.69,
+          10.57
+        ],
+        "center": [
+          -923.71,
+          -221.07,
+          5.24
+        ]
       }
     },
     "nota_critica_raw": "assets/aeropuerto_svbc_fsx/raw/ NO está en el repo; M4 debe operar de forma no destructiva abriendo escenas/escena_aeropuerto_svbc.blend y leyendo assets/aeropuerto_svbc_fsx/converted/ sin re-ejecutar construir_aeropuerto_svbc_blender.py desde cero.",
@@ -153,11 +266,19 @@
   "transformacion_edificio_a_svbc": {
     "objeto_raiz": "INT_FINAL_Edificio_IUAC_Root",
     "rotacion_z_deg": 100.217,
-    "traslacion_svbc_m": [-47.14, 16.39, 0.105],
+    "traslacion_svbc_m": [
+      -47.14,
+      16.39,
+      0.105
+    ],
     "fuente": "calibracion_int_final.json y verificación real en INT_FINAL_Edificio_IUAC_Root dentro de 09_MAESTRO_REALISMO.blend",
     "inversa_svbc_a_fachada360_legacy": {
       "rotacion_z_deg": -100.217,
-      "traslacion_m": [47.14, -16.39, -0.16],
+      "traslacion_m": [
+        47.14,
+        -16.39,
+        -0.16
+      ],
       "fuente": "03_Recursos y Scripts/Recursos/Investigacion_Fachada/especificacion_fachada_completa_iuac.json"
     }
   },
@@ -172,20 +293,20 @@
     },
     "niveles_z_m": {
       "vialidad": -0.14,
-      "plataforma_airside": -0.10,
-      "planta_baja": 0.00,
+      "plataforma_airside": -0.1,
+      "planta_baja": 0.0,
       "techo_pb": 4.45,
       "planta_alta_piso": 4.61,
-      "piso_2_app_terraza": 8.00,
+      "piso_2_app_terraza": 8.0,
       "piso_2_app_piso_int": 8.06,
-      "piso_3_terraza": 11.80,
-      "piso_3_pasarela": 13.10,
+      "piso_3_terraza": 11.8,
+      "piso_3_pasarela": 13.1,
       "twr_piso_int": 13.18,
       "twr_antepecho_top": 14.15,
-      "twr_vidrio_top": 16.00,
+      "twr_vidrio_top": 16.0,
       "twr_techo_int": 15.88,
       "twr_cornisa_top": 16.55,
-      "twr_antenas_top": 21.00
+      "twr_antenas_top": 21.0
     }
   },
   "modulos": {
@@ -235,22 +356,43 @@
         "M2_TWR_Iluminacion_y_Camaras"
       ],
       "auditoria_piso3_fachada_vs_plano": {
-        "pasarela_m": [6.40, 7.30],
-        "cabina_exterior_m": [4.40, 4.35],
+        "pasarela_m": [
+          6.4,
+          7.3
+        ],
+        "cabina_exterior_m": [
+          4.4,
+          4.35
+        ],
         "area_cabina_m2": 19.14,
         "margenes_pasarela_m": {
           "oeste": 0.95,
           "este": 1.05,
           "sur": 2.15,
-          "norte": 0.80
+          "norte": 0.8
         },
-        "terraza_sur_m": [6.40, 2.60],
-        "altura_libre_interior_m": 2.70,
-        "antepecho_z_m": [13.10, 14.15],
-        "vidrio_z_m": [14.15, 16.00],
-        "cornisa_z_m": [16.00, 16.55],
+        "terraza_sur_m": [
+          6.4,
+          2.6
+        ],
+        "altura_libre_interior_m": 2.7,
+        "antepecho_z_m": [
+          13.1,
+          14.15
+        ],
+        "vidrio_z_m": [
+          14.15,
+          16.0
+        ],
+        "cornisa_z_m": [
+          16.0,
+          16.55
+        ],
         "barandal_h_m": 0.96,
-        "barandal_z_m": [13.10, 14.06],
+        "barandal_z_m": [
+          13.1,
+          14.06
+        ],
         "puerta_oeste_estado": "validada_ok_0.80m_sin_cambios",
         "escalera_terraza_pasarela_estado": "alineada_1a1_plano_y_3d_lado_este_6_peldanos_1.05x1.10m",
         "diferencias_a_verificar_por_m2": [
@@ -258,21 +400,39 @@
         ]
       },
       "volumen_cabina_exacto_m": {
-        "exterior_x": [-5.25, -0.85],
-        "exterior_y": [28.15, 32.50],
+        "exterior_x": [
+          -5.25,
+          -0.85
+        ],
+        "exterior_y": [
+          28.15,
+          32.5
+        ],
         "espesor_muro_base": 0.22,
-        "interior_libre_x": [-5.03, -1.07],
-        "interior_libre_y": [28.37, 32.28],
-        "z_pasarela": 13.10,
+        "interior_libre_x": [
+          -5.03,
+          -1.07
+        ],
+        "interior_libre_y": [
+          28.37,
+          32.28
+        ],
+        "z_pasarela": 13.1,
         "z_piso_interior": 13.18,
         "z_antepecho_top": 14.15,
         "z_techo_interior": 15.88,
-        "z_vidrio_top": 16.00,
+        "z_vidrio_top": 16.0,
         "flare_vidrio_m": 0.46,
         "puerta_acceso_oeste": {
           "x": -5.25,
-          "y": [28.39, 29.19],
-          "z": [13.10, 15.20]
+          "y": [
+            28.39,
+            29.19
+          ],
+          "z": [
+            13.1,
+            15.2
+          ]
         }
       },
       "nota_bug_placeholder": "En construir_fachada_360.py (07_Respaldo_Interior_Temporal), Tmp_TWR_Consola_Principal está en Y=32.00..33.00 sobresaliendo fuera del muro Norte (Y=32.50). M2 debe diseñar todo dentro de Y=[28.37, 32.28] (con el flare superior permitido sobre Z=14.15) en coordenadas EXACTAS de Fachada 360 para encaje directo en (0,0,0).",
@@ -304,13 +464,19 @@
       "modulos_a_encajar": [
         {
           "archivo": "escenas/escena_area_deportiva_colab.blend",
-          "dimensiones_m": [80.00, 40.00],
+          "dimensiones_m": [
+            80.0,
+            40.0
+          ],
           "area_m2": 3200.0,
           "origen_local": "(0,0) esquina SO de la parcela"
         },
         {
           "archivo": "escenas/escena_comedor.blend",
-          "dimensiones_m": [15.45, 9.95],
+          "dimensiones_m": [
+            15.45,
+            9.95
+          ],
           "area_m2": 153.72,
           "origen_local": "(0,0) esquina SO interior"
         }
@@ -380,7 +546,11 @@
       "carpeta_scripts": "scripts/pb_ala_este",
       "salida_blend": "escenas/trabajo/00_realismo/02B_PB_Ala_Este_Modificada_Optimizada.blend",
       "carpeta_renders_qa": "renders/trabajo/00_pb_ala_este_modificada_qa",
-      "origen_local_b_m": [3.44, 0.44, 0.0],
+      "origen_local_b_m": [
+        3.44,
+        0.44,
+        0.0
+      ],
       "objetos": 4754,
       "elementos_exteriores_removidos": 391,
       "size_mb": 302.77,
@@ -420,6 +590,80 @@
       "imagenes_sin_empaquetar": 0,
       "defaults_seguros": "64 spp + OPENIMAGEDENOISE",
       "validacion": "10/10 vistas Tesla T4 Blender 4.5.9 LTS + AgX + Vialidad 8/8 PASS (2026-12-26)"
+    },
+    "10_MAESTRO_REALISMO_L4": {
+      "codigo_catalogo": "10L4",
+      "nombre": "MAESTRO REALISMO L4 — Sectores + Estándar v2 + Lookdev L4 v3 + Actualizaciones 2026-12-29",
+      "blend_entregable": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "drive_file_id": "17yfsCZO_wtvbUn9i53nCeoTJbsXsz9YG",
+      "ultimo_commit": "6c1d24f",
+      "size_bytes": 1093670948,
+      "size_mib": 1043.01,
+      "md5": "7d3c71caf60ebe6ecdadd2fd75999598",
+      "sha256": "c3e76a1dc68ac7711e092252eca6e41527a239d86dc31c6b90fa797213818996",
+      "blender_saved_version": "3.6.23",
+      "objetos": 12967,
+      "mallas": 8135,
+      "luces": 150,
+      "camaras": 125,
+      "materiales": 2510,
+      "imagenes_empaquetadas": 2397,
+      "imagenes_sin_empaquetar": 0,
+      "webp": 0,
+      "subsurf_gt_1": 5,
+      "macro_sectores": 9,
+      "view_layers": 8,
+      "vialidad_gate": "8/8 PASS (2026-12-29)",
+      "colecciones_lookdev_l4": [
+        "IUAC_LD3_MicroDetalles",
+        "Realismo_Volumetria_Hero"
+      ],
+      "colecciones_agregadas_2026_12_28_29": [
+        "Realismo_Zona_Oeste_ARFF",
+        "Realismo_Grama_3D_PolyHaven"
+      ],
+      "world_default": "SVBC_Daylight_World (kloofendal_38d_partly_cloudy_puresky_4k.exr half16)",
+      "twr_dual_collections": {
+        "hardware_fijo": "M2_Sim_Hardware_Fijo",
+        "estado_real": "M2_Sim_Estado_REAL",
+        "estado_simulador": "M2_Sim_Estado_SIMULADOR"
+      },
+      "regla_no_reprocesar": "NO sobrescribir 09_MAESTRO_REALISMO.blend ni 11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend. NO ejecutar preparar_escena_video.py sobre 10_MAESTRO_REALISMO_L4.blend."
+    },
+    "VIDEO_PRODUCCION_POOL_T4": {
+      "nombre": "Producción de Videos 1 y 2 en Pool T4 Gratis (Blender 4.5.9 LTS + AgX + CUDA + OIDN GPU)",
+      "blend_derivado": "escenas/trabajo/00_video_produccion/10_MAESTRO_REALISMO_L4_VIDEO.blend",
+      "cola_pool_drive": "renders/trabajo/_pool_t4/",
+      "scripts": [
+        "scripts/video/construir_camaras_video.py",
+        "colab/colab_video_render.py",
+        "colab/pool_t4_worker.py",
+        "colab/pool_t4_manager.py",
+        "scripts/video/compilar_videos_finales.py"
+      ],
+      "rangos": {
+        "VIDEO1_INSTITUCIONAL": {
+          "frames": [
+            1,
+            1560
+          ],
+          "chunk_frames": 24,
+          "frame_step": 2,
+          "chunks": 65,
+          "samples": 48
+        },
+        "VIDEO2_WALKTHROUGH_COMPLETO": {
+          "frames": [
+            2001,
+            6680
+          ],
+          "chunk_frames": 40,
+          "frame_step": 2,
+          "chunks": 117,
+          "samples": 32
+        }
+      },
+      "contrato_rife": "Aplicar RIFE 2x por plano respetando cortes y toggles TWR (SHOT_CUT_FRAMES en compilar_videos_finales.py)."
     }
   }
 }
