@@ -1,0 +1,1298 @@
+#!/usr/bin/env python3
+"""
+scripts/realismo/aplicar_ajustes_storyboard_2_0_l10_6.py
+
+Aplica los ajustes locales (0 CU, Blender 3.6.23 LTS) solicitados en la revision
+de Storyboard 2.0 (25 anotaciones + balance de iluminacion exterior) sobre
+`10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend` (ESTRICTAMENTE SOLO LECTURA)
+y guarda un nuevo maestro versionado:
+  `escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend`
+
+NO sobrescribe ningun maestro protegido. 100% idempotente.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from iuac_core.mesh_ops import enforce_up_z_normals, safe_save_blend  # noqa: E402
+
+SRC_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend"
+DST_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend"
+TEX_L10_6 = REPO_ROOT / "escenas" / "assets" / "texturas_l10_6"
+HERO_DIR = REPO_ROOT / "escenas" / "assets" / "textures_4k_hero"
+REPORT_DEFAULT = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "aplicacion_l10_6_report.json"
+
+
+def _parse_args() -> argparse.Namespace:
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--output", default=str(DST_DEFAULT))
+    ap.add_argument("--report-json", default=str(REPORT_DEFAULT))
+    return ap.parse_args(argv)
+
+
+def _get_or_create_box(
+    name: str,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+    z0: float,
+    z1: float,
+    mat: bpy.types.Material | None,
+    col: bpy.types.Collection,
+    root: bpy.types.Object,
+    uv_scale_m: float | None = None,
+) -> bpy.types.Object:
+    old = bpy.data.objects.get(name)
+    if old is not None:
+        old_me = old.data
+        bpy.data.objects.remove(old, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+    bm = bmesh.new()
+    cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+    sx, sy, sz = max(1e-4, x1 - x0), max(1e-4, y1 - y0), max(1e-4, z1 - z0)
+    bmesh.ops.create_cube(
+        bm,
+        size=1.0,
+        matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0)),
+    )
+    if uv_scale_m is not None:
+        uv_layer = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            n = f.normal
+            for lp in f.loops:
+                co = lp.vert.co
+                if abs(n.z) >= 0.7:
+                    lp[uv_layer].uv = (co.x / uv_scale_m, co.y / uv_scale_m)
+                elif abs(n.x) >= 0.7:
+                    lp[uv_layer].uv = (co.y / uv_scale_m, co.z / uv_scale_m)
+                else:
+                    lp[uv_layer].uv = (co.x / uv_scale_m, co.z / uv_scale_m)
+    me = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(me)
+    bm.free()
+    if mat is not None:
+        me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    col.objects.link(ob)
+    ob.parent = root
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    ob.matrix_basis = Matrix.Identity(4)
+    return ob
+
+
+def _local_bbox(ob: bpy.types.Object, R_inv: Matrix) -> tuple[float, float, float, float, float, float]:
+    pts = [R_inv @ (ob.matrix_world @ Vector(c)) for c in ob.bound_box]
+    return (
+        min(p.x for p in pts), max(p.x for p in pts),
+        min(p.y for p in pts), max(p.y for p in pts),
+        min(p.z for p in pts), max(p.z for p in pts),
+    )
+
+
+def _shift_mesh_local_z(ob: bpy.types.Object, R: Matrix, R_inv: Matrix, dz: float) -> None:
+    if ob is None or ob.type != "MESH" or ob.data is None:
+        return
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+    mw = ob.matrix_world.copy()
+    mw_inv = mw.inverted_safe()
+    for v in ob.data.vertices:
+        pl = R_inv @ (mw @ v.co)
+        pl.z += dz
+        v.co = mw_inv @ (R @ pl)
+    ob.data.update()
+
+
+def _set_mesh_local_z_extremes(
+    ob: bpy.types.Object,
+    R: Matrix,
+    R_inv: Matrix,
+    *,
+    new_min_z: float | None = None,
+    new_max_z: float | None = None,
+    tol: float = 0.08,
+) -> int:
+    if ob is None or ob.type != "MESH" or ob.data is None:
+        return 0
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+    mw = ob.matrix_world.copy()
+    mw_inv = mw.inverted_safe()
+    pls = [R_inv @ (mw @ v.co) for v in ob.data.vertices]
+    if not pls:
+        return 0
+    cur_min = min(p.z for p in pls)
+    cur_max = max(p.z for p in pls)
+    changed = 0
+    for idx, p in enumerate(pls):
+        mod = False
+        if new_min_z is not None and abs(p.z - cur_min) <= tol:
+            p.z = new_min_z
+            mod = True
+        if new_max_z is not None and abs(p.z - cur_max) <= tol:
+            p.z = new_max_z
+            mod = True
+        if mod:
+            ob.data.vertices[idx].co = mw_inv @ (R @ p)
+            changed += 1
+    if changed:
+        ob.data.update()
+    return changed
+
+
+def _load_image(path: Path, colorspace: str = "sRGB", pack: bool = False) -> bpy.types.Image:
+    p = path.resolve()
+    if not p.is_file():
+        raise FileNotFoundError(f"Textura no encontrada: {p}")
+    img = bpy.data.images.load(str(p), check_existing=True)
+    img.filepath = str(p)
+    try:
+        img.colorspace_settings.name = colorspace
+    except Exception:
+        pass
+    if pack and img.packed_file is None:
+        img.pack()
+    return img
+
+
+def _set_bsdf_input(bsdf: bpy.types.Node, names: tuple[str, ...], val: Any) -> None:
+    for nm in names:
+        inp = bsdf.inputs.get(nm)
+        if inp is not None and not inp.is_linked:
+            inp.default_value = val
+            return
+
+
+def _add_tube_segment(bm: bmesh.types.BMesh, p0: Vector, p1: Vector, radius: float, segs: int = 12) -> None:
+    vec = p1 - p0
+    length = vec.length
+    if length < 1e-4:
+        return
+    z_dir = vec.normalized()
+    up = Vector((0.0, 0.0, 1.0)) if abs(z_dir.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+    x_dir = up.cross(z_dir).normalized()
+    y_dir = z_dir.cross(x_dir).normalized()
+    ring0 = []
+    ring1 = []
+    for i in range(segs):
+        ang = 2.0 * math.pi * i / segs
+        off = (x_dir * math.cos(ang) + y_dir * math.sin(ang)) * radius
+        ring0.append(bm.verts.new(p0 + off))
+        ring1.append(bm.verts.new(p1 + off))
+    for i in range(segs):
+        j = (i + 1) % segs
+        bm.faces.new((ring0[i], ring0[j], ring1[j], ring1[i]))
+    bm.faces.new(list(reversed(ring0)))
+    bm.faces.new(ring1)
+
+
+def _add_sphere_joint(bm: bmesh.types.BMesh, center: Vector, radius: float) -> None:
+    bmesh.ops.create_uvsphere(
+        bm,
+        u_segments=12,
+        v_segments=8,
+        radius=radius * 1.03,
+        matrix=Matrix.Translation(center),
+    )
+
+
+def fix_v5_10_ceiling_gap(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Img 0 (v5_10): Sella el escalon / interseccion negra en techo sobre Int5A_P12_Dintel_Transicion."""
+    col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    dintel = bpy.data.objects.get("Int5A_P12_Dintel_Transicion")
+    mat_wall = bpy.data.materials.get("Int_Pared_Blanca_Satin")
+    mat_ceil = bpy.data.materials.get("Int_Techo_Blanco_Mate")
+    # Recortar dintel para que no penetre Techo_S (evita z-fighting/sombra negra en Cycles)
+    trimmed = 0
+    if dintel is not None:
+        trimmed = _set_mesh_local_z_extremes(dintel, R, R_inv, new_max_z=7.156, tol=0.05)
+    # Tapa/faja blanca continua entre Techo_S (z=7.16) y Techo_N (z=6.99) y frente limpio en y=23.33
+    _get_or_create_box(
+        "Int5A_P12_Dintel_Sello_L10_6",
+        -6.02, -3.93, 23.33, 23.56, 6.97, 7.21,
+        mat_wall, col, root,
+    )
+    _get_or_create_box(
+        "Int5A_P12_Techo_Puente_L10_6",
+        -6.02, -3.93, 23.30, 23.62, 7.158, 7.222,
+        mat_ceil, col, root,
+    )
+    # Diagnosticar si Torre_Antigua_Nucleo_Int invade y < 23.55 en x=-6..-3.95
+    deps = bpy.context.evaluated_depsgraph_get()
+    hits = []
+    for px in (-5.5, -5.0, -4.5):
+        o = R @ Vector((px, 22.8, 7.08))
+        d = (R.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+        hit, loc, _n, _i, ob, _m = bpy.context.scene.ray_cast(deps, o, d, distance=1.5)
+        hits.append({"x": px, "hit": ob.name if hit else None, "y_l": round((R_inv @ loc).y, 3) if hit else None})
+    return {"trimmed_dintel_verts": trimmed, "ray_hits_post": hits}
+
+
+def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Img 1 y 2 (v5_9): Elimina desnivel 16 cm en piso Int3A<->Int5A y alinea franja gris."""
+    piso_3a = bpy.data.objects.get("Int3A_Vestibulo_Piso")
+    piso_5s = bpy.data.objects.get("Int5A_Pasillo12_Piso_S")
+    piso_5n = bpy.data.objects.get("Int5A_Pasillo12_Piso_N")
+    dz = -0.160
+    if piso_3a and piso_5s:
+        z_3a = _local_bbox(piso_3a, R_inv)[5]
+        z_5s = _local_bbox(piso_5s, R_inv)[5]
+        dz = z_3a - z_5s
+    if abs(dz) > 0.002:
+        for nm in (
+            "Int5A_Pasillo12_Piso_S",
+            "Int5A_Pasillo12_Piso_N",
+            "Int5A_Nicho_Dep1_Piso",
+            "Int5A_Nicho_Dep2_Piso",
+            "Int5A_Nicho_Dep1_Rod_N",
+            "Int5A_Nicho_Dep1_Rod_S",
+            "Int5A_Nicho_Dep2_Rod_N",
+            "Int5A_Nicho_Dep2_Rod_S",
+            "Int5B_Banca_Piso",
+            "M1_Empalme_INT5A_Delta_Pasillo",
+        ):
+            ob = bpy.data.objects.get(nm)
+            if ob is not None:
+                _shift_mesh_local_z(ob, R, R_inv, dz)
+        # Bajar losas superpuestas del corredor (PA_Descanso1_Piso gris y Borde rojo) bajo z=4.456
+        for nm, extra_dz in (
+            ("PA_Descanso1_Piso", -0.005),
+            ("PA_Descanso1_Borde_Impermeable", -0.030),
+        ):
+            ob = bpy.data.objects.get(nm)
+            if ob is not None:
+                _shift_mesh_local_z(ob, R, R_inv, dz + extra_dz)
+        # Bajar caras horizontales z~4.52 de Piso2_Base_Bloque y Torre_Antigua_Nucleo_Int (piso rojo que cubria y=19..26)
+        lowered_block_verts = 0
+        for nm in ("Piso2_Base_Bloque", "Torre_Antigua_Nucleo_Int"):
+            ob = bpy.data.objects.get(nm)
+            if ob is not None and ob.type == "MESH" and ob.data is not None:
+                if ob.data.users > 1:
+                    ob.data = ob.data.copy()
+                mw = ob.matrix_world.copy()
+                mw_inv = mw.inverted_safe()
+                mod = False
+                for v in ob.data.vertices:
+                    pl = R_inv @ (mw @ v.co)
+                    if 4.46 <= pl.z <= 4.58:
+                        pl.z = 4.435
+                        v.co = mw_inv @ (R @ pl)
+                        lowered_block_verts += 1
+                        mod = True
+                if mod:
+                    ob.data.update()
+        # Bajar rodapies del pasillo Int5A para que apoyen a ras en el nuevo piso
+        for ob in bpy.data.objects:
+            if ob.type == "MESH" and ob.name.startswith("Int5A_") and "Rodapie" in ob.name:
+                _shift_mesh_local_z(ob, R, R_inv, dz)
+        # Extender hacia abajo muros grises/fondo de Int5A, nichos, Int6 y primer tramo escalera roja
+        for ob in bpy.data.objects:
+            if ob.type != "MESH":
+                continue
+            if (
+                (ob.name.startswith("Int5A_P12_Muro") and ("_Gris" in ob.name or "Fondo" in ob.name))
+                or (ob.name.startswith("Int5A_Nicho_Dep") and "_Gris" in ob.name)
+                or ob.name in ("Int6_Esc_Muro_O_Sur", "Int6_Esc_Muro_S_O", "Int6_Esc_Muro_N_O")
+            ):
+                _set_mesh_local_z_extremes(ob, R, R_inv, new_min_z=4.445, tol=0.10)
+            elif ob.name == "Int6_Esc_Tramo1":
+                _set_mesh_local_z_extremes(ob, R, R_inv, new_min_z=4.450, tol=0.05)
+    else:
+        lowered_block_verts = 0
+
+    # Alinear linea superior del zocalo gris en Int3A, Int3B, Int5A y PB_HallEsc_Zocalo_*_O a exacto local z = 6.050
+    target_wainscot_z = 6.050
+    aligned_gris = 0
+    aligned_blanco = 0
+    for ob in bpy.data.objects:
+        if ob.type != "MESH":
+            continue
+        nm = ob.name
+        is_pa_gris = (
+            (nm.startswith("Int3A_") and ("_Gris" in nm or nm.endswith(("Jamba_N", "Pilar_M", "Pilar_S"))))
+            or (nm.startswith("Int3B_") and nm.endswith("_Gris"))
+            or (nm.startswith("Int5A_P12_Muro") and nm.endswith("_Gris"))
+            or nm in ("PB_HallEsc_Zocalo_Ret_O", "PB_HallEsc_Zocalo_Inc_O")
+        )
+        is_pa_blanco = (
+            (nm.startswith("Int3A_") and (nm.endswith("_Blanco") or nm.endswith("_Sup")))
+            or (nm.startswith("Int3B_") and (nm.endswith("_Blanco") or nm.endswith("_Blanco_Inf")))
+            or (nm.startswith("Int5A_P12_Muro") and nm.endswith("_Blanco"))
+        )
+        if is_pa_gris:
+            if _set_mesh_local_z_extremes(ob, R, R_inv, new_max_z=target_wainscot_z, tol=0.12):
+                aligned_gris += 1
+        elif is_pa_blanco:
+            if _set_mesh_local_z_extremes(ob, R, R_inv, new_min_z=target_wainscot_z, tol=0.12):
+                aligned_blanco += 1
+
+    # Recortar barra negra Int3A_MuroN_Rodapie en el vano de la puerta doble blanca (-5.54..-3.96)
+    col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    rod_orig = bpy.data.objects.get("Int3A_MuroN_Rodapie")
+    mat_rod = bpy.data.materials.get("Int_Rodapie_Negro")
+    if rod_orig is not None:
+        rod_orig.hide_viewport = True
+        rod_orig.hide_render = True
+        if rod_orig.data and rod_orig.data.materials:
+            mat_rod = rod_orig.data.materials[0] or mat_rod
+    _get_or_create_box("Int3A_MuroN_Rodapie_O_L10_6", -6.00, -5.54, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
+    _get_or_create_box("Int3A_MuroN_Rodapie_E_L10_6", -3.96, -0.28, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
+
+    # Sellar cualquier linea negra de umbral bajo las hojas de la puerta doble blanca (z_top=4.452 < 4.456 sin z-fighting)
+    mat_floor = bpy.data.materials.get("Int_Terrazzo_PA_Crema")
+    _get_or_create_box(
+        "Int3A_Umbral_Piso_Sello_L10_6",
+        -5.60, -3.90, 4.46, 4.70, 4.38, 4.452,
+        mat_floor, col, root, uv_scale_m=1.2,
+    )
+
+    # Verificar por raycast vertical (22 puntos x=-4.98, y=5..26) que 100% golpea Int5A_Pasillo12_Piso_*
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    floor_bad = []
+    for py in range(5, 27):
+        o = R @ Vector((-4.98, float(py), 5.20))
+        d = (R.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
+        hit, loc, _n, _i, ob, _m = bpy.context.scene.ray_cast(deps, o, d, distance=2.0)
+        hname = ob.name if hit else None
+        hz = round((R_inv @ loc).z, 4) if hit else None
+        if hname not in ("Int5A_Pasillo12_Piso_S", "Int5A_Pasillo12_Piso_N"):
+            floor_bad.append({"y": py, "hit": hname, "z": hz})
+    return {
+        "floor_dz": round(dz, 4),
+        "lowered_block_verts": lowered_block_verts,
+        "target_wainscot_z_local": target_wainscot_z,
+        "aligned_gris": aligned_gris,
+        "aligned_blanco": aligned_blanco,
+        "corridor_ray_ok": f"{22 - len(floor_bad)}/22",
+        "corridor_ray_bad": floor_bad,
+    }
+
+
+def fix_v2_4_east_roof_hole(root: bpy.types.Object) -> dict[str, Any]:
+    """Img 5 (v2_3/v2_4): Sella los huecos de cubierta del ala Este sin salirse de los muros 34v."""
+    col = bpy.data.collections.get("05_Ext_Fachada_Airside") or bpy.context.scene.collection
+    mat = bpy.data.materials.get("Membrana_Azotea_Rojo_Terracota_PBR")
+    slabs = [
+        # Banda frontal-este entre PB_Losa_Cubierta_Desnivel_Frontal (24.4) y muro u0_u1 (30.05)
+        ("PB_Azotea_Este_Sello_SE_L10_6", 24.30, 30.20, 1.65, 10.60, 3.72, 3.90),
+        # Saliente u1_u2_u3_u4
+        ("PB_Azotea_Este_Sello_SE_Sal_L10_6", 30.05, 33.95, 6.55, 10.55, 3.72, 3.90),
+        # Banda media-este entre Baja (20.65)/Canal (24.4) y muro u4_u5 (30.80) hasta Modificada_34v (27.2)
+        ("PB_Azotea_Este_Sello_Mid_L10_6", 20.55, 31.00, 11.46, 27.35, 3.72, 3.90),
+        # Saliente u5_u6_u7
+        ("PB_Azotea_Este_Sello_Mid_Sal_L10_6", 30.80, 33.50, 19.30, 27.35, 3.72, 3.90),
+    ]
+    created = []
+    for nm, x0, x1, y0, y1, z0, z1 in slabs:
+        ob = _get_or_create_box(nm, x0, x1, y0, y1, z0, z1, mat, col, root, uv_scale_m=4.0)
+        enforce_up_z_normals(ob, z_mid=0.5 * (z0 + z1))
+        created.append(nm)
+    return {"created_slabs": created}
+
+
+def fix_v2_6_curved_stair_soffit(root: bpy.types.Object) -> dict[str, Any]:
+    """Img 6 (v2_6): Reemplaza 6 bloques tipo LEGO bajo Tramo 2 por losa inclinada + 1 viga transversal real."""
+    removed_hidden = []
+    for nm in (
+        "Int2_Sofito_Tramo2_1",
+        "Int2_Sofito_Tramo2_2",
+        "Int2_Sofito_Tramo2_3",
+        "PB_HallEsc_Tramo2_VigaTransv_0",
+        "PB_HallEsc_Tramo2_VigaTransv_1",
+        "PB_HallEsc_Tramo2_VigaTransv_2",
+    ):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            ob.hide_viewport = True
+            ob.hide_render = True
+            removed_hidden.append(nm)
+
+    col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    mat = bpy.data.materials.get("PB_HallEsc_Concreto_Blanco") or bpy.data.materials.get("Int_Pared_Blanca_Satin")
+
+    # Perfil real medido de PB_HallEsc_Tramo2 (y=-2.75..0.55, z=2.06..4.281, x=-5.795..-3.63)
+    # Losa inclinada continua (0.20 m espesor vertical bajo los escalones) flush con parapeto curvo y pared Oeste
+    name_soffit = "PB_HallEsc_Tramo2_Sofito_Inclinado_L10_6"
+    old = bpy.data.objects.get(name_soffit)
+    if old is not None:
+        old_me = old.data
+        bpy.data.objects.remove(old, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+
+    x0, x1 = -5.795, -3.595
+    y0, y1 = -2.78, 0.62
+    # Z de la cara inferior (soffit) y superior (insertada dentro de la masa de escalones)
+    z0_bot, z0_top = 1.98, 2.22
+    z1_bot, z1_top = 4.02, 4.30
+    bm = bmesh.new()
+    v000 = bm.verts.new((x0, y0, z0_bot))
+    v100 = bm.verts.new((x1, y0, z0_bot))
+    v110 = bm.verts.new((x1, y1, z1_bot))
+    v010 = bm.verts.new((x0, y1, z1_bot))
+    v001 = bm.verts.new((x0, y0, z0_top))
+    v101 = bm.verts.new((x1, y0, z0_top))
+    v111 = bm.verts.new((x1, y1, z1_top))
+    v011 = bm.verts.new((x0, y1, z1_top))
+    bm.faces.new((v000, v010, v110, v100))  # cara inferior inclinada
+    bm.faces.new((v001, v101, v111, v011))  # cara superior
+    bm.faces.new((v000, v100, v101, v001))  # frente inferior
+    bm.faces.new((v010, v011, v111, v110))  # remate superior
+    bm.faces.new((v000, v001, v011, v010))  # lateral Oeste
+    bm.faces.new((v100, v110, v111, v101))  # lateral Este
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(f"{name_soffit}_Mesh")
+    bm.to_mesh(me)
+    bm.free()
+    if mat is not None:
+        me.materials.append(mat)
+    ob_sof = bpy.data.objects.new(name_soffit, me)
+    col.objects.link(ob_sof)
+    ob_sof.parent = root
+    ob_sof.matrix_parent_inverse = Matrix.Identity(4)
+    ob_sof.matrix_basis = Matrix.Identity(4)
+
+    # UNA sola viga transversal arquitectonica limpia (como en FOTO_162823 y FOTO_162821)
+    t_mid = 0.44
+    ym0 = y0 + (y1 - y0) * t_mid - 0.12
+    ym1 = y0 + (y1 - y0) * t_mid + 0.12
+    z_at_mid = z0_bot + (z1_bot - z0_bot) * t_mid
+    _get_or_create_box(
+        "PB_HallEsc_Tramo2_Viga_Real_L10_6",
+        x0, x1, ym0, ym1, z_at_mid - 0.19, z_at_mid + 0.10,
+        mat, col, root,
+    )
+    return {"hidden_boxy": removed_hidden, "created": [name_soffit, "PB_HallEsc_Tramo2_Viga_Real_L10_6"]}
+
+
+def fix_v2_7_iuac_plaque(root: bpy.types.Object) -> dict[str, Any]:
+    """Img 7 (v2_7): Crea cartel institucional IUAC enmarcado centrado sobre Int3A_Puerta_Doble_Blanca."""
+    col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    sign_img_p = TEX_L10_6 / "iuac_cartel_entrada_pa_2k.png"
+    img = _load_image(sign_img_p, "sRGB", pack=False)
+
+    mat_frame = bpy.data.materials.get("Int_Marco_Aluminio_Cartel_L10_6") or bpy.data.materials.new("Int_Marco_Aluminio_Cartel_L10_6")
+    mat_frame.use_nodes = True
+    bsdf_f = next(n for n in mat_frame.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bsdf_f, ("Base Color",), (0.72, 0.74, 0.77, 1.0))
+    _set_bsdf_input(bsdf_f, ("Metallic",), 0.90)
+    _set_bsdf_input(bsdf_f, ("Roughness",), 0.24)
+
+    mat_face = bpy.data.materials.get("Int_Cartel_IUAC_PA_L10_6") or bpy.data.materials.new("Int_Cartel_IUAC_PA_L10_6")
+    mat_face.use_nodes = True
+    nt = mat_face.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "CLIP"
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    _set_bsdf_input(bsdf, ("Roughness",), 0.28)
+    _set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.55)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    # Centrado sobre la puerta doble blanca: x=(-5.502..-3.998) -> centro -4.75, cara sur muro y=4.52
+    cx = -4.75
+    w_half = 0.76
+    z0, z1 = 6.72, 7.48
+    y_wall = 4.520
+    # Marco metalico
+    _get_or_create_box("Int3A_Cartel_IUAC_Marco_L10_6", cx - w_half - 0.03, cx + w_half + 0.03, y_wall - 0.042, y_wall + 0.005, z0 - 0.03, z1 + 0.03, mat_frame, col, root)
+
+    # Placa frontal orientada hacia -Y local (de frente a la camara v2_7)
+    name_p = "Int3A_Cartel_IUAC_Placa_L10_6"
+    old = bpy.data.objects.get(name_p)
+    if old is not None:
+        old_me = old.data
+        bpy.data.objects.remove(old, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+    bm = bmesh.new()
+    yf = y_wall - 0.045
+    v0 = bm.verts.new((cx - w_half, yf, z0))
+    v1 = bm.verts.new((cx + w_half, yf, z0))
+    v2 = bm.verts.new((cx + w_half, yf, z1))
+    v3 = bm.verts.new((cx - w_half, yf, z1))
+    # Normal hacia -Y (visto desde y < yf, sentido CCW es v0->v1->v2->v3)
+    f = bm.faces.new((v0, v1, v2, v3))
+    uv_layer = bm.loops.layers.uv.verify()
+    uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    for lp, uv in zip(f.loops, uvs):
+        lp[uv_layer].uv = uv
+    me = bpy.data.meshes.new(f"{name_p}_Mesh")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat_face)
+    ob_p = bpy.data.objects.new(name_p, me)
+    col.objects.link(ob_p)
+    ob_p.parent = root
+    ob_p.matrix_parent_inverse = Matrix.Identity(4)
+    ob_p.matrix_basis = Matrix.Identity(4)
+    return {"sign_img": str(sign_img_p), "frame_z": [z0, z1]}
+
+
+def fix_classrooms_eco_lighting() -> dict[str, Any]:
+    """Img 3, 8, 16, 17: Asegura paneles LED/splits visibles y suaviza hotspots en Aula Eco."""
+    shown = 0
+    for ob in bpy.data.objects:
+        if any(k in ob.name for k in ("Panel_L_Alfa", "Panel_L_Bravo", "Panel_L_PA4_Chr", "Panel_L_PA6_Eco", "SplitAC")):
+            if ob.hide_render or ob.hide_viewport:
+                ob.hide_render = False
+                ob.hide_viewport = False
+                shown += 1
+
+    # Mejorar emision del difusor LED en aulas (se ve el panel encendido claramente)
+    tuned_dif_mats = []
+    for mat in bpy.data.materials:
+        ml = mat.name.lower()
+        if any(k in ml for k in ("led_panel", "panel_led")) and "twr" not in ml and "aluminio" not in ml and "bolardo" not in ml:
+            if not mat.use_nodes:
+                continue
+            bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf:
+                _set_bsdf_input(bsdf, ("Emission Color", "Emission"), (1.0, 0.97, 0.92, 1.0))
+                _set_bsdf_input(bsdf, ("Emission Strength",), 4.8)
+                tuned_dif_mats.append(mat.name)
+
+    # Rebalancear luces de techo en Aula Eco (sin halos duros en pared)
+    tuned_lights = 0
+    for ob in bpy.data.objects:
+        if ob.type == "LIGHT" and ob.name.startswith("Panel_L_PA6_Eco_") and ob.name.endswith("_Luz"):
+            ob.data.energy = 62.0
+            ob.data.shape = "RECTANGLE"
+            ob.data.size = 0.56
+            ob.data.size_y = 0.56
+            if hasattr(ob.data, "spread"):
+                ob.data.spread = math.radians(82.0)
+            tuned_lights += 1
+    return {"shown_objects": shown, "tuned_dif_mats": tuned_dif_mats[:8], "eco_lights_tuned": tuned_lights}
+
+
+def fix_v5_12_remove_wall_rust() -> dict[str, Any]:
+    """Img 9 (v5_12): Elimina pintura oxidada/descascarada en pasillo P2 APP."""
+    clean_wall = bpy.data.materials.get("Int_Pared_Blanca_Satin")
+    clean_ceil = bpy.data.materials.get("Int_Techo_Blanco_Mate")
+    clean_metal = bpy.data.materials.get("Int_Metal_Oscuro")
+    changed = []
+    for nm, target in (
+        ("Int7_PasilloP2_MuroE", clean_wall),
+        ("Int7_PasilloP2_MuroN", clean_wall),
+        ("Int7_PasilloP2_MuroO", clean_wall),
+        ("Int7_PasilloP2_Tubo_Oxido", clean_ceil),
+        ("Int6_Lampara_Oxido_Base", clean_metal),
+        ("Int6_Lampara_Oxido_Vastago", clean_metal),
+    ):
+        ob = bpy.data.objects.get(nm)
+        if ob and ob.type == "MESH" and target is not None:
+            ob.data.materials.clear()
+            ob.data.materials.append(target)
+            changed.append(f"{nm}->{target.name}")
+    for ob in bpy.data.objects:
+        if ob.type == "MESH" and ob.data and any(
+            m and m.name in ("Int_Yeso_Descascarado_APP", "Int_Hierro_Oxidado_Techo") for m in ob.data.materials
+        ):
+            if ob.name.startswith(("Int6_", "Int7_")) and "Reja" not in ob.name:
+                target = clean_wall if ob.name.startswith("Int7_PasilloP2_Muro") else clean_metal
+                if target is not None:
+                    ob.data.materials.clear()
+                    ob.data.materials.append(target)
+                    changed.append(f"{ob.name}->{target.name}")
+    return {"reassigned": sorted(set(changed))}
+
+
+def fix_v4_3_roof_membrane_4k() -> dict[str, Any]:
+    """Img 15 (v4_3): Reconstruye Membrana_Azotea_Rojo_Terracota_PBR con manto asfaltico rojo oxido real."""
+    mat = bpy.data.materials.get("Membrana_Azotea_Rojo_Terracota_PBR")
+    if mat is None:
+        return {"skipped": "mat_not_found"}
+    img_d = _load_image(TEX_L10_6 / "manto_asfaltico_rojo_2k_diff.jpg", "sRGB", pack=False)
+    img_n = _load_image(TEX_L10_6 / "manto_asfaltico_rojo_2k_nor_gl.jpg", "Non-Color", pack=False)
+    img_r = _load_image(TEX_L10_6 / "manto_asfaltico_rojo_2k_rough.jpg", "Non-Color", pack=False)
+    img_a = _load_image(TEX_L10_6 / "manto_asfaltico_rojo_2k_ao.jpg", "Non-Color", pack=False)
+
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (820, 0)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (480, 0)
+
+    # Coordenadas Object del edificio / mundo con escala 4.0 m x 4.0 m por baldosa (4 rollos = 1.0 m exacto)
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-960, 0)
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.location = (-740, 0)
+    mapping.inputs["Scale"].default_value = (0.25, 0.25, 0.25)
+    # Alinear rollos paralelos al eje del edificio (-10.22 deg)
+    mapping.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(-10.22))
+    nt.links.new(geom.outputs["Position"], mapping.inputs["Vector"])
+
+    td = nt.nodes.new("ShaderNodeTexImage")
+    td.name = "Manto_Diff"
+    td.image = img_d
+    td.projection = "BOX"
+    td.projection_blend = 0.08
+    td.location = (-440, 260)
+    nt.links.new(mapping.outputs["Vector"], td.inputs["Vector"])
+
+    ta = nt.nodes.new("ShaderNodeTexImage")
+    ta.name = "Manto_AO"
+    ta.image = img_a
+    ta.projection = "BOX"
+    ta.projection_blend = 0.08
+    ta.location = (-440, 20)
+    nt.links.new(mapping.outputs["Vector"], ta.inputs["Vector"])
+
+    tr = nt.nodes.new("ShaderNodeTexImage")
+    tr.name = "Manto_Rough"
+    tr.image = img_r
+    tr.projection = "BOX"
+    tr.projection_blend = 0.08
+    tr.location = (-440, -220)
+    nt.links.new(mapping.outputs["Vector"], tr.inputs["Vector"])
+
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.name = "Manto_Nor"
+    tn.image = img_n
+    tn.projection = "BOX"
+    tn.projection_blend = 0.08
+    tn.location = (-440, -460)
+    nt.links.new(mapping.outputs["Vector"], tn.inputs["Vector"])
+
+    # Variacion macro sutil (±7%) sin deslavar el rojo oxido
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.location = (-440, 500)
+    noise.inputs["Scale"].default_value = 0.09
+    noise.inputs["Detail"].default_value = 4.0
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    mr_m = nt.nodes.new("ShaderNodeMapRange")
+    mr_m.location = (-180, 500)
+    mr_m.inputs["From Min"].default_value = 0.25
+    mr_m.inputs["From Max"].default_value = 0.75
+    mr_m.inputs["To Min"].default_value = 0.90
+    mr_m.inputs["To Max"].default_value = 1.07
+    nt.links.new(noise.outputs["Fac"], mr_m.inputs["Value"])
+
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.location = (-60, 220)
+    mix_ao.inputs[0].default_value = 0.65
+    nt.links.new(td.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ta.outputs["Color"], mix_ao.inputs[7])
+
+    mix_mac = nt.nodes.new("ShaderNodeMix")
+    mix_mac.data_type = "RGBA"
+    mix_mac.blend_type = "MULTIPLY"
+    mix_mac.location = (180, 240)
+    mix_mac.inputs[0].default_value = 0.75
+    nt.links.new(mix_ao.outputs[2], mix_mac.inputs[6])
+    nt.links.new(mr_m.outputs["Result"], mix_mac.inputs[7])
+
+    # Oscurecer ligeramente a rojo oxido ladrillo real (FOTO_163210 / FOTO_163155)
+    hsv_m = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv_m.location = (330, 240)
+    hsv_m.inputs["Saturation"].default_value = 0.90
+    hsv_m.inputs["Value"].default_value = 0.72
+    nt.links.new(mix_mac.outputs[2], hsv_m.inputs["Color"])
+
+    nt.links.new(hsv_m.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tr.outputs["Color"], bsdf.inputs["Roughness"])
+
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.location = (180, -340)
+    nmap.inputs["Strength"].default_value = 1.15
+    nt.links.new(tn.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+    _set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.36)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return {"updated": mat.name, "mode": "box_world_4m_calibrated_oxide_red"}
+
+
+def fix_v1_5_apron_and_terrain() -> dict[str, Any]:
+    """Img 18 y 19 (v1_5): Apron a asphalt_02 4K limpio y terrenos a PBR Poly Haven sin manchas camo."""
+    out = {}
+    asph_dir = HERO_DIR / "ext_vialidad_asfalto"
+    mat_apron = bpy.data.materials.get("Mat_INT_FINAL_Apron_Central_Weathered")
+    if mat_apron and (asph_dir / "diff.jpg").is_file():
+        img_d = _load_image(asph_dir / "diff.jpg", "sRGB", pack=False)
+        img_n = _load_image(asph_dir / "nor_gl.jpg", "Non-Color", pack=False)
+        img_r = _load_image(asph_dir / "rough.jpg", "Non-Color", pack=False)
+        img_a = _load_image(asph_dir / "ao.jpg", "Non-Color", pack=False)
+
+        mat_apron.use_nodes = True
+        nt = mat_apron.node_tree
+        nt.nodes.clear()
+        o = nt.nodes.new("ShaderNodeOutputMaterial")
+        o.location = (920, 0)
+        bs = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bs.location = (600, 0)
+
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+        geom.location = (-1080, 0)
+        m1 = nt.nodes.new("ShaderNodeMapping")
+        m1.location = (-860, 220)
+        m1.inputs["Scale"].default_value = (0.14, 0.14, 0.14)
+        nt.links.new(geom.outputs["Position"], m1.inputs["Vector"])
+        m2 = nt.nodes.new("ShaderNodeMapping")
+        m2.location = (-860, -140)
+        m2.inputs["Scale"].default_value = (0.055, 0.055, 0.055)
+        m2.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(37.0))
+        nt.links.new(geom.outputs["Position"], m2.inputs["Vector"])
+
+        d1 = nt.nodes.new("ShaderNodeTexImage"); d1.image = img_d; d1.location = (-580, 320)
+        d2 = nt.nodes.new("ShaderNodeTexImage"); d2.image = img_d; d2.location = (-580, 60)
+        r1 = nt.nodes.new("ShaderNodeTexImage"); r1.image = img_r; r1.location = (-580, -200)
+        a1 = nt.nodes.new("ShaderNodeTexImage"); a1.image = img_a; a1.location = (-580, -440)
+        n1 = nt.nodes.new("ShaderNodeTexImage"); n1.image = img_n; n1.location = (-580, -680)
+        nt.links.new(m1.outputs["Vector"], d1.inputs["Vector"])
+        nt.links.new(m2.outputs["Vector"], d2.inputs["Vector"])
+        nt.links.new(m1.outputs["Vector"], r1.inputs["Vector"])
+        nt.links.new(m1.outputs["Vector"], a1.inputs["Vector"])
+        nt.links.new(m1.outputs["Vector"], n1.inputs["Vector"])
+
+        tn_mix = nt.nodes.new("ShaderNodeTexNoise")
+        tn_mix.location = (-580, 560)
+        tn_mix.inputs["Scale"].default_value = 0.045
+        tn_mix.inputs["Detail"].default_value = 4.0
+        nt.links.new(geom.outputs["Position"], tn_mix.inputs["Vector"])
+
+        mx_d = nt.nodes.new("ShaderNodeMix")
+        mx_d.data_type = "RGBA"
+        mx_d.blend_type = "MIX"
+        mx_d.location = (-220, 220)
+        nt.links.new(tn_mix.outputs["Fac"], mx_d.inputs[0])
+        nt.links.new(d1.outputs["Color"], mx_d.inputs[6])
+        nt.links.new(d2.outputs["Color"], mx_d.inputs[7])
+
+        hsv = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv.location = (60, 220)
+        hsv.inputs["Saturation"].default_value = 0.85
+        hsv.inputs["Value"].default_value = 0.50
+        nt.links.new(mx_d.outputs[2], hsv.inputs["Color"])
+
+        mx_ao = nt.nodes.new("ShaderNodeMix")
+        mx_ao.data_type = "RGBA"
+        mx_ao.blend_type = "MULTIPLY"
+        mx_ao.location = (300, 220)
+        mx_ao.inputs[0].default_value = 0.55
+        nt.links.new(hsv.outputs["Color"], mx_ao.inputs[6])
+        nt.links.new(a1.outputs["Color"], mx_ao.inputs[7])
+        nt.links.new(mx_ao.outputs[2], bs.inputs["Base Color"])
+
+        nt.links.new(r1.outputs["Color"], bs.inputs["Roughness"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.location = (220, -480)
+        nm.inputs["Strength"].default_value = 0.90
+        nt.links.new(n1.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bs.inputs["Normal"])
+        _set_bsdf_input(bs, ("Specular IOR Level", "Specular"), 0.42)
+        nt.links.new(bs.outputs["BSDF"], o.inputs["Surface"])
+        out["apron"] = "asphalt_02_4k_dual_scale"
+
+    # Terrenos (Img 19): eliminar ruido camo amarillo-verde/marron y usar PBR fino de grama seca + tierra sabana
+    gr_dir = HERO_DIR / "ext_terreno_grama"
+    su_dir = HERO_DIR / "ext_terreno_suelos"
+    if (gr_dir / "diff.jpg").is_file() and (su_dir / "diff.jpg").is_file():
+        gd = _load_image(gr_dir / "diff.jpg", "sRGB", pack=False)
+        gr = _load_image(gr_dir / "rough.jpg", "Non-Color", pack=False)
+        gn = _load_image(gr_dir / "nor_gl.jpg", "Non-Color", pack=False)
+        sd = _load_image(su_dir / "diff.jpg", "sRGB", pack=False)
+        sr = _load_image(su_dir / "rough.jpg", "Non-Color", pack=False)
+        sn = _load_image(su_dir / "nor_gl.jpg", "Non-Color", pack=False)
+
+        for mn, grass_bias in (
+            ("Mat_Suelo_Canal_Pantanoso_SVBC", 0.56),
+            ("Mat_Suelo_Modulos_Tecnicos_Este_PH", 0.42),
+        ):
+            mat = bpy.data.materials.get(mn)
+            if mat is None:
+                continue
+            mat.use_nodes = True
+            nt = mat.node_tree
+            nt.nodes.clear()
+            o = nt.nodes.new("ShaderNodeOutputMaterial")
+            o.location = (1000, 0)
+            bs = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            bs.location = (660, 0)
+
+            geom = nt.nodes.new("ShaderNodeNewGeometry")
+            geom.location = (-1200, 0)
+            mg1 = nt.nodes.new("ShaderNodeMapping"); mg1.location = (-960, 320); mg1.inputs["Scale"].default_value = (0.16, 0.16, 0.16)
+            mg2 = nt.nodes.new("ShaderNodeMapping"); mg2.location = (-960, 40); mg2.inputs["Scale"].default_value = (0.048, 0.048, 0.048); mg2.inputs["Rotation"].default_value = (0.0, 0.0, 0.72)
+            ms1 = nt.nodes.new("ShaderNodeMapping"); ms1.location = (-960, -280); ms1.inputs["Scale"].default_value = (0.15, 0.15, 0.15)
+            nt.links.new(geom.outputs["Position"], mg1.inputs["Vector"])
+            nt.links.new(geom.outputs["Position"], mg2.inputs["Vector"])
+            nt.links.new(geom.outputs["Position"], ms1.inputs["Vector"])
+
+            tg1 = nt.nodes.new("ShaderNodeTexImage"); tg1.image = gd; tg1.location = (-680, 420)
+            tg2 = nt.nodes.new("ShaderNodeTexImage"); tg2.image = gd; tg2.location = (-680, 160)
+            ts1 = nt.nodes.new("ShaderNodeTexImage"); ts1.image = sd; ts1.location = (-680, -140)
+            trg = nt.nodes.new("ShaderNodeTexImage"); trg.image = gr; trg.location = (-680, -400)
+            trs = nt.nodes.new("ShaderNodeTexImage"); trs.image = sr; trs.location = (-680, -640)
+            tng = nt.nodes.new("ShaderNodeTexImage"); tng.image = gn; tng.location = (-680, -880)
+            tns = nt.nodes.new("ShaderNodeTexImage"); tns.image = sn; tns.location = (-680, -1120)
+            nt.links.new(mg1.outputs["Vector"], tg1.inputs["Vector"])
+            nt.links.new(mg2.outputs["Vector"], tg2.inputs["Vector"])
+            nt.links.new(ms1.outputs["Vector"], ts1.inputs["Vector"])
+            nt.links.new(mg1.outputs["Vector"], trg.inputs["Vector"])
+            nt.links.new(ms1.outputs["Vector"], trs.inputs["Vector"])
+            nt.links.new(mg1.outputs["Vector"], tng.inputs["Vector"])
+            nt.links.new(ms1.outputs["Vector"], tns.inputs["Vector"])
+
+            # Mascaras suaves multi-escala (sin manchas grandes artificiales)
+            nf = nt.nodes.new("ShaderNodeTexNoise"); nf.location = (-680, 700)
+            nf.inputs["Scale"].default_value = 0.032
+            nf.inputs["Detail"].default_value = 8.0
+            nf.inputs["Roughness"].default_value = 0.65
+            nt.links.new(geom.outputs["Position"], nf.inputs["Vector"])
+
+            mr = nt.nodes.new("ShaderNodeMapRange"); mr.location = (-400, 700)
+            mr.inputs["From Min"].default_value = max(0.05, grass_bias - 0.18)
+            mr.inputs["From Max"].default_value = min(0.95, grass_bias + 0.18)
+            mr.inputs["To Min"].default_value = 0.18
+            mr.inputs["To Max"].default_value = 0.85
+            nt.links.new(nf.outputs["Fac"], mr.inputs["Value"])
+
+            mx_g = nt.nodes.new("ShaderNodeMix"); mx_g.data_type = "RGBA"; mx_g.location = (-360, 280)
+            mx_g.inputs[0].default_value = 0.42
+            nt.links.new(tg1.outputs["Color"], mx_g.inputs[6])
+            nt.links.new(tg2.outputs["Color"], mx_g.inputs[7])
+
+            # Desaturar y calentar tono hacia sabana seca natural de Barcelona SVBC
+            hg = nt.nodes.new("ShaderNodeHueSaturation"); hg.location = (-120, 280)
+            hg.inputs["Hue"].default_value = 0.472
+            hg.inputs["Saturation"].default_value = 0.56
+            hg.inputs["Value"].default_value = 0.92
+            nt.links.new(mx_g.outputs[2], hg.inputs["Color"])
+
+            hs = nt.nodes.new("ShaderNodeHueSaturation"); hs.location = (-120, -40)
+            hs.inputs["Hue"].default_value = 0.505
+            hs.inputs["Saturation"].default_value = 0.72
+            hs.inputs["Value"].default_value = 1.10
+            nt.links.new(ts1.outputs["Color"], hs.inputs["Color"])
+
+            mx_c = nt.nodes.new("ShaderNodeMix"); mx_c.data_type = "RGBA"; mx_c.location = (220, 180)
+            nt.links.new(mr.outputs["Result"], mx_c.inputs[0])
+            nt.links.new(hs.outputs["Color"], mx_c.inputs[6])
+            nt.links.new(hg.outputs["Color"], mx_c.inputs[7])
+            nt.links.new(mx_c.outputs[2], bs.inputs["Base Color"])
+
+            mx_r = nt.nodes.new("ShaderNodeMix"); mx_r.data_type = "RGBA"; mx_r.location = (220, -280)
+            nt.links.new(mr.outputs["Result"], mx_r.inputs[0])
+            nt.links.new(trs.outputs["Color"], mx_r.inputs[6])
+            nt.links.new(trg.outputs["Color"], mx_r.inputs[7])
+            nt.links.new(mx_r.outputs[2], bs.inputs["Roughness"])
+
+            mx_n = nt.nodes.new("ShaderNodeMix"); mx_n.data_type = "RGBA"; mx_n.location = (220, -680)
+            nt.links.new(mr.outputs["Result"], mx_n.inputs[0])
+            nt.links.new(tns.outputs["Color"], mx_n.inputs[6])
+            nt.links.new(tng.outputs["Color"], mx_n.inputs[7])
+            nm = nt.nodes.new("ShaderNodeNormalMap"); nm.location = (440, -680); nm.inputs["Strength"].default_value = 0.85
+            nt.links.new(mx_n.outputs[2], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], bs.inputs["Normal"])
+
+            _set_bsdf_input(bs, ("Specular IOR Level", "Specular"), 0.25)
+            nt.links.new(bs.outputs["BSDF"], o.inputs["Surface"])
+            out[mn] = "polyhaven_4k_savanna_blend"
+    return out
+
+
+def fix_v5_11_porthole_and_handrail(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Img 20 (v5_11): Quita luz cuadrada en ojo de buey y une barandilla continua Int6_Esc_Pasamanos."""
+    fixed_lights = []
+    for nm, new_loc_local in (
+        ("Int6_OjoBuey_Luz_Bounce", (-0.18, 24.82, 6.90)),
+        ("Int6_OjoBuey_Sup_Bounce", (-0.18, 24.82, 9.85)),
+    ):
+        lo = bpy.data.objects.get(nm)
+        if lo and lo.type == "LIGHT":
+            lo.data.type = "AREA"
+            lo.data.shape = "DISK"
+            lo.data.size = 0.56
+            lo.data.energy = 16.0
+            lo.data.color = (0.94, 0.97, 1.0)
+            if hasattr(lo.data, "spread"):
+                lo.data.spread = math.radians(58.0)
+            if lo.parent is None:
+                lo.location = R @ Vector(new_loc_local)
+            else:
+                lo.location = new_loc_local
+            if hasattr(lo, "visible_camera"):
+                lo.visible_camera = False
+            if hasattr(lo, "visible_glossy"):
+                lo.visible_glossy = False
+            fixed_lights.append(nm)
+
+    # Crear codos/uniones continuas del pasamanos Int6_Esc_Pasamanos (endpoints medidos en local)
+    col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    mat_m = bpy.data.materials.get("Int_Metal_Oscuro")
+    name_join = "Int6_Esc_Pasamanos_Uniones_L10_6"
+    old = bpy.data.objects.get(name_join)
+    if old is not None:
+        old_me = old.data
+        bpy.data.objects.remove(old, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+
+    # Endpoints del pasamanos superior (z rail) e inferior (z stringer)
+    top_joints = [
+        (Vector((-1.260, 24.772, 6.818)), Vector((-1.260, 24.588, 6.782))),
+        (Vector((-3.040, 24.602, 7.848)), Vector((-3.038, 24.758, 7.813))),
+        (Vector((-1.262, 24.772, 9.117)), Vector((-1.292, 24.765, 9.118))),
+    ]
+    bot_joints = [
+        (Vector((-1.248, 24.845, 6.708)), Vector((-1.248, 24.515, 6.677))),
+        (Vector((-3.052, 24.675, 7.738)), Vector((-3.051, 24.685, 7.707))),
+        (Vector((-1.249, 24.845, 9.008)), Vector((-1.225, 24.775, 9.005))),
+    ]
+    bm = bmesh.new()
+    for p0, p1 in top_joints:
+        _add_tube_segment(bm, p0, p1, 0.022, segs=12)
+        _add_sphere_joint(bm, p0, 0.022)
+        _add_sphere_joint(bm, p1, 0.022)
+    for p0, p1 in bot_joints:
+        _add_tube_segment(bm, p0, p1, 0.020, segs=12)
+        _add_sphere_joint(bm, p0, 0.020)
+        _add_sphere_joint(bm, p1, 0.020)
+    me = bpy.data.meshes.new(f"{name_join}_Mesh")
+    bm.to_mesh(me)
+    bm.free()
+    if mat_m is not None:
+        me.materials.append(mat_m)
+    ob_j = bpy.data.objects.new(name_join, me)
+    col.objects.link(ob_j)
+    ob_j.parent = root
+    ob_j.matrix_parent_inverse = Matrix.Identity(4)
+    ob_j.matrix_basis = Matrix.Identity(4)
+    return {"fixed_lights": fixed_lights, "handrail_joints": name_join}
+
+
+def fix_v6_1_instructor_monitor_support(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Img 21 (v6_1): Corrige placas VESA rotadas 90 deg, mantiene brazo conectado al poste y aparta lampara."""
+    hidden_stubs = []
+    for nm in ("M5_Int_Inst_Mon1_07", "M5_Int_Inst_Mon2_07"):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            ob.hide_viewport = True
+            ob.hide_render = True
+            hidden_stubs.append(nm)
+
+    def _bbox_center_local(ob: bpy.types.Object) -> Vector:
+        b = _local_bbox(ob, R_inv)
+        return Vector((0.5 * (b[0] + b[1]), 0.5 * (b[2] + b[3]), 0.5 * (b[4] + b[5])))
+
+    def _apply_local_xform(ob: bpy.types.Object, M_local: Matrix) -> None:
+        mw = ob.matrix_world.copy()
+        ob.matrix_world = R @ M_local @ R_inv @ mw
+
+    # 1. Trasladar DualArmBK_04..17 juntos (dz=-0.083, dy=+0.028) para seguir sujetos al poste vertical 01
+    #    y despejar la parte trasera de ambos monitores
+    arm_shift_local = Vector((0.0, 0.028, -0.083))
+    M_arm = Matrix.Translation(arm_shift_local)
+    moved_arms = 0
+    for idx in range(4, 18):
+        ao = bpy.data.objects.get(f"M5_Int_Inst_DualArmBK_{idx:02d}")
+        if ao is not None:
+            _apply_local_xform(ao, M_arm)
+            moved_arms += 1
+    bpy.context.view_layer.update()
+
+    z_axis = Vector((0.0, 0.0, 1.0))
+
+    def _align_vesa_and_link(
+        mon_name: str,
+        plate_idx: int,
+        knuckle_idx: int,
+        arm_idxs: tuple[int, int],
+        wrist_idx: int,
+        elbow_idx: int,
+        rot_deg_z: float,
+    ) -> dict[str, Any]:
+        mon = bpy.data.objects.get(mon_name)
+        plate = bpy.data.objects.get(f"M5_Int_Inst_DualArmBK_{plate_idx:02d}")
+        knuckle = bpy.data.objects.get(f"M5_Int_Inst_DualArmBK_{knuckle_idx:02d}")
+        wrist = bpy.data.objects.get(f"M5_Int_Inst_DualArmBK_{wrist_idx:02d}")
+        elbow = bpy.data.objects.get(f"M5_Int_Inst_DualArmBK_{elbow_idx:02d}")
+        if not (mon and plate and knuckle):
+            return {"skipped": mon_name}
+
+        # Medir por raycast la cara trasera exacta en el centro del monitor
+        bm = _local_bbox(mon, R_inv)
+        cx_mon = 0.5 * (bm[0] + bm[1])
+        cz_mon = 9.148
+        deps = bpy.context.evaluated_depsgraph_get()
+        hit_m, loc_m, _nm, _im, ob_m, _mm = bpy.context.scene.ray_cast(
+            deps, R @ Vector((cx_mon, bm[3] + 0.30, cz_mon)), (R.to_3x3() @ Vector((0.0, -1.0, 0.0))).normalized(), distance=0.80
+        )
+        y_rear_surface = (R_inv @ loc_m).y if (hit_m and ob_m and ob_m.name.startswith(mon_name[:16])) else bm[3]
+
+        # Rotar placa VESA + rotula 90 deg (+/- yaw monitor) sobre el centro de la placa
+        piv = _bbox_center_local(plate)
+        M_rot = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(rot_deg_z), 4, z_axis) @ Matrix.Translation(-piv)
+        _apply_local_xform(plate, M_rot)
+        _apply_local_xform(knuckle, M_rot)
+        bpy.context.view_layer.update()
+
+        # Asentar placa plana detras de la cara trasera real (sin penetrar ni flotar)
+        bp = _local_bbox(plate, R_inv)
+        tx = cx_mon - 0.5 * (bp[0] + bp[1])
+        ty = (y_rear_surface + 0.002) - bp[2]
+        tz = cz_mon - 0.5 * (bp[4] + bp[5])
+        M_snap = Matrix.Translation(Vector((tx, ty, tz)))
+        _apply_local_xform(plate, M_snap)
+        _apply_local_xform(knuckle, M_snap)
+        bpy.context.view_layer.update()
+
+        # Reconectar antebrazo (arm_idxs + wrist) desde codo (elbow) hasta parte trasera de knuckle
+        link_info = {}
+        if wrist and elbow:
+            p_elbow = _bbox_center_local(elbow)
+            p_wrist_old = _bbox_center_local(wrist)
+            bk = _local_bbox(knuckle, R_inv)
+            p_wrist_new = Vector((0.5 * (bk[0] + bk[1]), bk[3], 0.5 * (bk[4] + bk[5])))
+            v_old = p_wrist_old - p_elbow
+            v_new = p_wrist_new - p_elbow
+            if v_old.length > 1e-4 and v_new.length > 1e-4:
+                q_diff = v_old.normalized().rotation_difference(v_new.normalized())
+                s_fac = v_new.length / v_old.length
+                M_link = (
+                    Matrix.Translation(p_elbow)
+                    @ q_diff.to_matrix().to_4x4()
+                    @ Matrix.Scale(s_fac, 4)
+                    @ Matrix.Translation(-p_elbow)
+                )
+                for aidx in arm_idxs:
+                    ao = bpy.data.objects.get(f"M5_Int_Inst_DualArmBK_{aidx:02d}")
+                    if ao is not None:
+                        _apply_local_xform(ao, M_link)
+                _apply_local_xform(wrist, Matrix.Translation(p_wrist_new - p_wrist_old))
+                bpy.context.view_layer.update()
+                link_info = {"scale": round(s_fac, 3), "wrist_new": [round(v, 4) for v in p_wrist_new]}
+
+        bp_fin = _local_bbox(plate, R_inv)
+        return {
+            "plate_bbox_after": [round(v, 4) for v in bp_fin],
+            "y_rear_surface": round(y_rear_surface, 4),
+            "clearance_y": round(bp_fin[2] - y_rear_surface, 4),
+            "link": link_info,
+        }
+
+    # Right (Mon2, yaw=-6): flat face was +X -> rotate -96 deg so flat face points -Y toward Mon2 back
+    res_r = _align_vesa_and_link("M5_Int_Inst_Mon2_02", 11, 12, (7, 8), 9, 6, -96.0)
+    # Left (Mon1, yaw=+6): flat face was -X -> rotate +96 deg so flat face points -Y toward Mon1 back
+    res_l = _align_vesa_and_link("M5_Int_Inst_Mon1_02", 16, 17, (13, 14), 15, 10, 96.0)
+
+    # Desplazar la lampara articulada ~0.16 m en +X local para despejar completamente el borde de Mon2
+    lamp_objs = [o for o in bpy.data.objects if o.name.startswith("M5_Int_Inst_LampBK_")]
+    lamp_shift_local = Vector((0.16, 0.02, 0.0))
+    clamp = bpy.data.objects.get("M5_Int_Inst_LampBK_04")
+    lamp_moved = False
+    if clamp and _local_bbox(clamp, R_inv)[0] < -2.78:
+        lw = R.to_3x3() @ lamp_shift_local
+        for lo in lamp_objs:
+            if lo.parent is None:
+                lo.location += lw
+            else:
+                lo.matrix_world.translation = lo.matrix_world.translation + lw
+        lamp_moved = True
+
+    return {
+        "hidden_stubs": hidden_stubs,
+        "moved_arms_04_17": moved_arms,
+        "arm_shift_local": [round(v, 3) for v in arm_shift_local],
+        "right_mon2_vesa": res_r,
+        "left_mon1_vesa": res_l,
+        "lamp_moved": lamp_moved,
+        "lamp_count": len(lamp_objs),
+    }
+
+
+def fix_v5_6_ceiling_hole(root: bpy.types.Object) -> dict[str, Any]:
+    """Img 22 (v5_6): Sella el hueco de cielo sobre las puertas de vidrio en PB_02B_Techos_LED."""
+    col = bpy.data.collections.get("PB_02B_Techos_LED") or bpy.context.scene.collection
+    mat_ceil = bpy.data.materials.get("Int_Techo_Blanco_Mate") or bpy.data.materials.get("PB_Techo_Modular_Blanco")
+    mat_wall = bpy.data.materials.get("Int_Pared_Blanca_Satin") or bpy.data.materials.get("PB_Pared_Blanca_Renovada")
+    # Sellar tapa superior sobre PB_PP_Techo_Z2 (z=2.802) hasta techo Mesh_1056 (z=3.16)
+    _get_or_create_box("PB_02B_Techo_Sello_v5_6_L10_6", 5.50, 12.10, 9.20, 18.20, 3.06, 3.24, mat_ceil, col, root)
+    # Faja/dintel vertical en x=11.86 que cierra el salto entre 2.75 y 3.24
+    _get_or_create_box("PB_02B_Dintel_Salto_v5_6_L10_6", 11.78, 11.95, 9.20, 18.20, 2.76, 3.24, mat_wall, col, root)
+    # Cierre sur y norte sobre el marco de la puerta
+    _get_or_create_box("PB_02B_Faja_Norte_v5_6_L10_6", 5.50, 12.10, 17.85, 18.10, 2.76, 3.24, mat_wall, col, root)
+    _get_or_create_box("PB_02B_Faja_Sur_v5_6_L10_6", 5.50, 12.10, 9.35, 9.55, 2.76, 3.24, mat_wall, col, root)
+    return {"created": 4, "collection": col.name}
+
+
+def fix_v5_7_reception_glass() -> dict[str, Any]:
+    """Img 23 (v5_7): Aclara tinte cian excesivo en vidrio de puertas de Recepcion PB."""
+    tuned = []
+    for mn in ("PB_Vidrio_Ahumado_Reflejante", "Vidrio_Loggia_Oscuro_Reflectivo"):
+        mat = bpy.data.materials.get(mn)
+        if mat and mat.use_nodes:
+            for nd in mat.node_tree.nodes:
+                if nd.type == "BSDF_TRANSPARENT":
+                    c = nd.inputs["Color"].default_value
+                    # Suavizar tinte azul fuerte en transparencia sin perder realismo arquitectonico
+                    if mn == "Vidrio_Loggia_Oscuro_Reflectivo" and c[2] > c[0] * 1.8:
+                        nd.inputs["Color"].default_value = (0.58, 0.72, 0.80, 1.0)
+                    elif mn == "PB_Vidrio_Ahumado_Reflejante" and c[0] < 0.72:
+                        nd.inputs["Color"].default_value = (0.76, 0.80, 0.82, 1.0)
+            tuned.append(mn)
+    return {"tuned_glass": tuned}
+
+
+def fix_v5_8_portico_lighting(root: bpy.types.Object) -> dict[str, Any]:
+    """Img 24 (v5_8): Ilumina el portico azul de entrada a la escalera principal."""
+    col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    dif = bpy.data.objects.get("PB_HallEsc_Plafon_Difusor_3D")
+    mat_led = bpy.data.materials.get("PB_HallEsc_LED_Emisivo_L10_6") or bpy.data.materials.new("PB_HallEsc_LED_Emisivo_L10_6")
+    mat_led.use_nodes = True
+    bs = next(n for n in mat_led.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs, ("Base Color",), (1.0, 0.98, 0.94, 1.0))
+    _set_bsdf_input(bs, ("Emission Color", "Emission"), (1.0, 0.97, 0.92, 1.0))
+    _set_bsdf_input(bs, ("Emission Strength",), 6.5)
+    if dif and dif.type == "MESH":
+        dif.data.materials.clear()
+        dif.data.materials.append(mat_led)
+
+    p_luz = bpy.data.objects.get("PB_HallEsc_Plafon_Luz")
+    if p_luz and p_luz.type == "LIGHT":
+        p_luz.data.energy = 155.0
+        p_luz.data.color = (1.0, 0.96, 0.90)
+        p_luz.data.size = 0.85
+
+    fill = bpy.data.objects.get("PB_HallEsc_Luz_Pasaje_Fill")
+    if fill and fill.type == "LIGHT":
+        fill.data.energy = 120.0
+        fill.data.color = (1.0, 0.97, 0.92)
+        if hasattr(fill.data, "size"):
+            fill.data.size = 1.25
+
+    # Luminaria lineal adicional en pasaje exterior azul bajo PB_HallEsc_Pasaje_Plafon_ExtN
+    _get_or_create_box("PB_HallEsc_Pasaje_LED_L10_6", 1.10, 2.35, 4.46, 4.66, 3.66, 3.68, mat_led, col, root)
+    l_name = "PB_HallEsc_Pasaje_LED_Luz_L10_6"
+    old_l = bpy.data.objects.get(l_name)
+    if old_l:
+        ld_old = old_l.data
+        bpy.data.objects.remove(old_l, do_unlink=True)
+        if ld_old and ld_old.users == 0:
+            bpy.data.lights.remove(ld_old)
+    ld = bpy.data.lights.new(l_name, type="AREA")
+    ld.shape = "RECTANGLE"
+    ld.size = 1.25
+    ld.size_y = 0.30
+    ld.energy = 95.0
+    ld.color = (1.0, 0.96, 0.90)
+    lo = bpy.data.objects.new(l_name, ld)
+    col.objects.link(lo)
+    lo.parent = root
+    lo.matrix_parent_inverse = Matrix.Identity(4)
+    lo.location = (1.72, 4.56, 3.62)
+    return {"plafon_energy": 155.0, "pasaje_fill_energy": 120.0, "added_led": l_name}
+
+
+def fix_global_exterior_lighting() -> dict[str, Any]:
+    """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
+    sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
+    if sun and sun.type == "LIGHT":
+        sun.data.energy = 5.30
+    bg_gi = None
+    bg_sky = None
+    w = bpy.context.scene.world
+    if w and w.use_nodes:
+        for n in w.node_tree.nodes:
+            if n.type == "BACKGROUND":
+                ci = n.inputs.get("Color")
+                if ci and ci.is_linked and ci.links[0].from_node.type == "TEX_ENVIRONMENT":
+                    n.inputs["Strength"].default_value = 0.60
+                    bg_gi = 0.60
+                else:
+                    n.inputs["Strength"].default_value = 1.75
+                    bg_sky = 1.75
+            elif n.type == "HUE_SAT" and n.name == "IUAC_L5_SkyHSV":
+                n.inputs["Saturation"].default_value = 1.26
+                n.inputs["Value"].default_value = 0.94
+    return {"sun_energy": 5.30, "bg_gi": bg_gi, "bg_sky": bg_sky}
+
+
+def main() -> int:
+    args = _parse_args()
+    out_blend = Path(args.output).resolve()
+    rep_path = Path(args.report_json).resolve()
+    rep_path.parent.mkdir(parents=True, exist_ok=True)
+
+    print(f"[L10_6] Abriendo fuente SOLO LECTURA: {SRC_DEFAULT}", flush=True)
+    bpy.ops.wm.open_mainfile(filepath=str(SRC_DEFAULT))
+
+    root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
+    assert root is not None, "Falta INT_FINAL_Edificio_IUAC_Root"
+    bpy.context.view_layer.update()
+    R = root.matrix_world.copy()
+    R_inv = R.inverted_safe()
+
+    report: dict[str, Any] = {
+        "source": str(SRC_DEFAULT),
+        "output": str(out_blend),
+        "blender_version": bpy.app.version_string,
+        "fixes": {},
+    }
+    report["fixes"]["img0_v5_10_ceiling"] = fix_v5_10_ceiling_gap(root, R, R_inv)
+    report["fixes"]["img1_2_v5_9_floor_wainscot"] = fix_v5_9_floor_and_wainscot(root, R, R_inv)
+    report["fixes"]["img5_v2_4_east_roof_hole"] = fix_v2_4_east_roof_hole(root)
+    report["fixes"]["img6_v2_6_stair_soffit"] = fix_v2_6_curved_stair_soffit(root)
+    report["fixes"]["img7_v2_7_iuac_plaque"] = fix_v2_7_iuac_plaque(root)
+    report["fixes"]["img3_8_16_17_classrooms"] = fix_classrooms_eco_lighting()
+    report["fixes"]["img9_v5_12_no_rust"] = fix_v5_12_remove_wall_rust()
+    report["fixes"]["img15_v4_3_roof_4k"] = fix_v4_3_roof_membrane_4k()
+    report["fixes"]["img18_19_v1_5_apron_terrain"] = fix_v1_5_apron_and_terrain()
+    report["fixes"]["img20_v5_11_porthole_handrail"] = fix_v5_11_porthole_and_handrail(root, R, R_inv)
+    report["fixes"]["img21_v6_1_monitor_support"] = fix_v6_1_instructor_monitor_support(root, R, R_inv)
+    report["fixes"]["img22_v5_6_ceiling_hole"] = fix_v5_6_ceiling_hole(root)
+    report["fixes"]["img23_v5_7_reception_glass"] = fix_v5_7_reception_glass()
+    report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
+    report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
+
+    # Verificar imagenes sin empaquetar validas (sin rutas /tmp huerfanas)
+    missing = []
+    for im in bpy.data.images:
+        if im.name in ("Render Result", "Viewer Node") or im.type == "RENDER_RESULT":
+            continue
+        if im.packed_file is None and im.source == "FILE":
+            ap = Path(bpy.path.abspath(im.filepath))
+            if not ap.is_file():
+                missing.append({"name": im.name, "filepath": im.filepath})
+    report["missing_unpacked_before_save"] = missing
+
+    print(f"[L10_6] Guardando atomicamente -> {out_blend}...", flush=True)
+    safe_save_blend(bpy, out_blend, protected_paths=[SRC_DEFAULT])
+    report["output_size_mb"] = round(out_blend.stat().st_size / 1048576.0, 2)
+    rep_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"[L10_6] COMPLETADO: {out_blend.name} ({report['output_size_mb']} MB) | missing={len(missing)}", flush=True)
+    print(json.dumps(report["fixes"], indent=2, ensure_ascii=False), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

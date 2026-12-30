@@ -1388,3 +1388,91 @@ def test_build_storyboard_html_v2_clean_and_backward_compatible() -> None:
     assert "Storyboard Técnico y Banco de Imágenes — IUAC" in html_v1
     assert "10_MAESTRO_REALISMO_L4.blend" in html_v1
     assert 'id="modeCompareV1Btn" data-mode="compare-v1" style="display:none;"' in html_v1
+
+
+def test_frustum_culling_updates_view_layer_and_instanced_empty_bbox() -> None:
+    from types import SimpleNamespace
+
+    from iuac_core import frustum_culling
+
+    updated = {"count": 0}
+
+    class _FakeVL:
+        def update(self) -> None:
+            updated["count"] += 1
+
+    class _FakeMW:
+        translation = (10.0, 20.0, 0.0)
+
+        def __matmul__(self, pt: tuple[float, float, float]) -> tuple[float, float, float]:
+            return (self.translation[0] + pt[0], self.translation[1] + pt[1], self.translation[2] + pt[2])
+
+    tpl_mesh = SimpleNamespace(
+        name="_Tpl_Tree_Mesh",
+        type="MESH",
+        bound_box=[(-3.0, -3.0, 0.0), (3.0, 3.0, 8.0)],
+        matrix_world=SimpleNamespace(translation=(0.0, 0.0, 0.0)),
+    )
+    tpl_col = SimpleNamespace(name="_Tpl_Tree", objects=[tpl_mesh], children=[])
+    inst_empty = SimpleNamespace(
+        name="Realismo_Mango_Tree_NE",
+        type="EMPTY",
+        bound_box=None,
+        instance_collection=tpl_col,
+        matrix_world=_FakeMW(),
+        users_collection=[SimpleNamespace(name="06_Ext_Vialidad_y_Entorno")],
+        material_slots=[],
+        parent=None,
+        modifiers=[],
+    )
+    small_panel = SimpleNamespace(
+        name="Panel_L_PA6_Eco_P1_Difusor",
+        type="MESH",
+        bound_box=[(-0.2, -0.2, 0.0), (0.2, 0.2, 0.05)],
+        matrix_world=_FakeMW(),
+        users_collection=[SimpleNamespace(name="M1_PA_Planta_Alta_Integrada")],
+        material_slots=[],
+        parent=None,
+        modifiers=[],
+    )
+    cam = SimpleNamespace(name="CAM_TEST", type="CAMERA", matrix_world=_FakeMW(), bound_box=None, users_collection=[], material_slots=[], parent=None, modifiers=[])
+    fake_bpy = SimpleNamespace(
+        data=SimpleNamespace(objects=[inst_empty, small_panel, cam], images=[]),
+        context=SimpleNamespace(view_layer=_FakeVL()),
+    )
+    fake_scene = SimpleNamespace(camera=cam, frame_current=1)
+    # Simula que los objetos estan detras de camara; aun asi NO deben podarse por bbox/tokens protegidos
+    res = frustum_culling.classify_scene_objects(
+        fake_bpy,
+        fake_scene,
+        [cam],
+        w2c_fn=lambda _sc, _c, _pt: (5.0, 5.0, -20.0),
+    )
+    assert updated["count"] >= 1
+    assert res["diags"]["Realismo_Mango_Tree_NE"] > 10.0
+    pruned_names = {o.name for o in res["safe_prune"]}
+    assert "Realismo_Mango_Tree_NE" not in pruned_names
+    assert "Panel_L_PA6_Eco_P1_Difusor" not in pruned_names
+
+
+def test_storyboard_2_0_l10_6_polish_pipeline_contracts() -> None:
+    sb_src = (REPO_ROOT / "scripts" / "storyboard" / "render_storyboard_l4_t4.py").read_text(encoding="utf-8")
+    wk_src = (REPO_ROOT / "colab" / "pool_t4_worker.py").read_text(encoding="utf-8")
+    assert "evening_road_01_puresky_4k" in sb_src
+    assert "evening_road_01_puresky_4k" in wk_src
+    assert '"pb_02b_extview"' in sb_src
+    assert '"v5_7": "pb_02b_extview"' in sb_src
+    assert '"open_double_door": "Int3A_Puerta_Doble_Blanca"' in sb_src
+    assert "bpy.context.view_layer.update()" in sb_src
+    # Verificar que no exista asignacion activa denoiser='OPTIX' via AST (ignora docstrings)
+    tree = ast.parse(sb_src)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if getattr(tgt, "attr", "") == "denoiser" and isinstance(node.value, ast.Constant):
+                    assert str(node.value.value).upper() != "OPTIX"
+    cat = json.loads((REPO_ROOT / "04_Trabajo en equipo" / "catalogo_hero_4k.json").read_text(encoding="utf-8"))
+    by_id = {e["id"]: e for e in cat["entries"]}
+    assert by_id["hdri_sky_golden_4k"]["polyhaven_slug"] == "evening_road_01_puresky"
+    assert "manto_asfaltico_rojo_" in by_id["ext_azotea_terracota"]["image_prefixes"]
+

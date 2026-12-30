@@ -40,7 +40,7 @@
       "polyhaven_alt_slugs": ["asphalt_pit_lane", "tar_roof"],
       "ambientcg_fallback_id": "Asphalt033",
       "materials": ["Membrana_Azotea_Rojo_Terracota_PBR"],
-      "image_prefixes": ["bitumen_"],
+      "image_prefixes": ["manto_asfaltico_rojo_", "bitumen_"],
       "nor_res": 4096,
       "maps": ["diff", "nor_gl", "rough", "ao"]
     },
@@ -301,11 +301,11 @@
       "id": "hdri_sky_golden_4k",
       "zone": "world",
       "asset_type": "hdri",
-      "polyhaven_slug": "qwantani_late_afternoon_puresky",
-      "local_source": "escenas/assets/polyhaven_realismo/hdris/qwantani_late_afternoon_puresky_4k.exr",
-      "output_filename": "qwantani_late_afternoon_puresky_4k_half16_zip.exr",
+      "polyhaven_slug": "evening_road_01_puresky",
+      "local_source": "escenas/assets/polyhaven_realismo/hdris/evening_road_01_puresky_4k.exr",
+      "output_filename": "evening_road_01_puresky_4k_half16_zip.exr",
       "materials": ["SVBC_Daylight_World"],
-      "image_prefixes": ["qwantani_late_afternoon_puresky_4k"],
+      "image_prefixes": ["evening_road_01_puresky_4k", "qwantani_late_afternoon_puresky_4k"],
       "maps": ["hdri"]
     },
     {

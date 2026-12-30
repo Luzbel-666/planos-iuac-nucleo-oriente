@@ -50,8 +50,8 @@ CURRENT_JSON_REL = Path("escenas/trabajo/00_realismo/render_pkg_t4/releases/CURR
 DRIVE_BLEND_DEFAULT = DRIVE_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L4.blend"
 LOCAL_BLEND_DEFAULT = Path("/content/10_MAESTRO_REALISMO_L4.blend")
 ASSETS_DIR = Path("/content/l4_assets")
-GOLDEN_HDRI_4K = ASSETS_DIR / "qwantani_late_afternoon_puresky_4k.exr"
-GOLDEN_HDRI_2K = ASSETS_DIR / "qwantani_late_afternoon_puresky_2k.exr"
+GOLDEN_HDRI_4K = ASSETS_DIR / "evening_road_01_puresky_4k.exr"
+GOLDEN_HDRI_2K = ASSETS_DIR / "evening_road_01_puresky_2k.exr"
 UA = {"User-Agent": "Mozilla/5.0"}
 
 # Orden canonico de zonas y tomas (44 shots 3D: v1_5 .. v7_5, alineado 1:1 con build_storyboard_html.py)
@@ -60,6 +60,7 @@ ZONE_ORDER = [
     "staircase_fpv",
     "planta_alta",
     "pb_02b",
+    "pb_02b_extview",
     "app_m5",
     "twr_transition",
     "twr_sim",
@@ -91,7 +92,7 @@ SHOT_TO_ZONE = {
     "v5_10": "planta_alta", "v5_11": "planta_alta",
     "v3_7": "pb_02b", "v4_1": "pb_02b", "v5_1": "pb_02b",
     "v5_2": "pb_02b", "v5_3": "pb_02b", "v5_4": "pb_02b",
-    "v5_5": "pb_02b", "v5_6": "pb_02b", "v5_7": "pb_02b",
+    "v5_5": "pb_02b", "v5_6": "pb_02b", "v5_7": "pb_02b_extview",
     "v5_12": "app_m5", "v5_13": "app_m5", "v6_1": "app_m5", "v6_2": "app_m5",
     "v6_3": "twr_transition", "v6_4": "twr_transition",
     "v6_5": "twr_sim", "v6_6": "twr_sim",
@@ -243,11 +244,17 @@ def ensure_blender45() -> None:
 
 def ensure_golden_hdri() -> Path:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    if GOLDEN_HDRI_4K.is_file() and GOLDEN_HDRI_4K.stat().st_size > 1_000_000:
-        print(f"[SB_L4] HDRI Golden 4K listo: {GOLDEN_HDRI_4K.stat().st_size / 1048576:.1f} MB", flush=True)
-        return GOLDEN_HDRI_4K
+    for local_cand in (
+        Path("/content/pool_cache/textures_4k_hero/hdris/evening_road_01_puresky_4k_half16_zip.exr"),
+        REPO_ROOT_HINT / "escenas" / "assets" / "textures_4k_hero" / "hdris" / "evening_road_01_puresky_4k_half16_zip.exr",
+        REPO_ROOT_HINT / "escenas" / "assets" / "polyhaven_realismo" / "hdris" / "evening_road_01_puresky_4k.exr",
+        GOLDEN_HDRI_4K,
+    ):
+        if local_cand.is_file() and local_cand.stat().st_size > 1_000_000:
+            print(f"[SB_L4] HDRI Golden 4K listo: {local_cand.name} ({local_cand.stat().st_size / 1048576:.1f} MB)", flush=True)
+            return local_cand
     try:
-        req = urllib.request.Request("https://api.polyhaven.com/files/qwantani_late_afternoon_puresky", headers=UA)
+        req = urllib.request.Request("https://api.polyhaven.com/files/evening_road_01_puresky", headers=UA)
         with urllib.request.urlopen(req, timeout=30) as r:
             data = json.loads(r.read().decode("utf-8"))
         for res_key, dst in (("4k", GOLDEN_HDRI_4K), ("2k", GOLDEN_HDRI_2K)):
@@ -498,7 +505,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             scene.cycles.denoising_use_gpu = True
         oidn_mode = "OIDN GPU"
 
-        is_int = zone_name in ("staircase_fpv", "planta_alta", "pb_02b", "app_m5", "twr_transition", "twr_sim", "twr_real_golden")
+        is_int = zone_name in ("staircase_fpv", "planta_alta", "pb_02b", "pb_02b_extview", "app_m5", "twr_transition", "twr_sim", "twr_real_golden")
         scene.cycles.max_bounces = 12 if is_int else 10
         scene.cycles.diffuse_bounces = 6 if is_int else 4
         scene.cycles.glossy_bounces = 6 if is_int else 5
@@ -753,7 +760,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 return
             nl = name.lower()
             force_keep = (
-                (zone == "pb_02b" and "pb_ala_este_02b" in nl)
+                (zone in ("pb_02b", "pb_02b_extview") and "pb_ala_este_02b" in nl)
+                or (zone == "pb_02b_extview" and any(k in nl for k in ("estacionamiento", "bismarckia", "vialidad", "terreno", "grama_3d", "horizonte", "baer", "hangar", "vehic")))
                 or (zone == "app_m5" and ("m5_" in nl or "07b_int_" in nl))
                 or (zone in ("planta_alta", "staircase_fpv") and ("m1_pa_" in nl or "07b_int_" in nl))
                 or (zone == "staircase_fpv" and ("bismarckia" in nl or "estacionamiento" in nl))
@@ -776,6 +784,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             "staircase_fpv": "VL_Interior_PA",
             "planta_alta": "VL_Interior_PA",
             "pb_02b": "VL_Interior_PB_Ala_Este",
+            "pb_02b_extview": "VL_Interior_PB_Ala_Este",
             "app_m5": "VL_Interior_APP",
             "twr_transition": "VL_Interior_TWR",
             "twr_sim": "VL_Interior_TWR",
@@ -823,9 +832,28 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             _unexclude_branch(target_vl, "SEC_02E_Recorrido_Comun")
             _unexclude_branch(target_vl, "07b_Int_Recorrido_Aeropuerto")
         elif zone == "pb_02b":
-            # Permite vista exterior limpia desde Recepcion PB hacia estacionamiento y palmas (v5_7)
+            # Permite vista exterior limpia desde Recepcion PB hacia estacionamiento y palmas
             _unexclude_branch(target_vl, "Realismo_Palmas_Bismarckia")
             _unexclude_branch(target_vl, "Realismo_Estacionamiento_Satelital")
+        elif zone == "pb_02b_extview":
+            # Vista exterior completa a traves de las puertas de vidrio de Recepcion PB (v5_7)
+            for nm in (
+                "01_Terreno_Satelital_SVBC",
+                "M4_SVBC_Terreno_AltaRes",
+                "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+                "06_Ext_Vialidad_y_Entorno",
+                "B1_Vialidad_Reconstruida_WGS84",
+                "Realismo_Vialidad_Acceso_Terminal",
+                "Realismo_Estacionamiento_Satelital",
+                "Realismo_Palmas_Bismarckia",
+                "Realismo_Grama_3D_PolyHaven",
+                "03_Ext_Cuerpo_Central_BAER",
+                "05_Ext_Fachada_Airside",
+                "04_Hangares_y_Base_Aerea",
+                "Realismo_Horizonte_SVBC",
+                "Realismo_Vehiculos_SVBC",
+            ):
+                _unexclude_branch(target_vl, nm)
         elif zone == "app_m5":
             # Mostrar pasillo exterior Piso 2 para la transicion v5_12/v5_13 desde corredor neutro hacia puerta M5
             _unexclude_branch(target_vl, "SEC_02E_Recorrido_Comun")
@@ -1069,12 +1097,14 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         cands = [golden_hdri_path]
         if getattr(args, "tex4k_dir", ""):
             t4h = Path(args.tex4k_dir) / "hdris"
-            cands.append(t4h / "qwantani_late_afternoon_puresky_4k_half16_zip.exr")
-            cands.append(t4h / "qwantani_late_afternoon_puresky_4k.exr")
+            cands.append(t4h / "evening_road_01_puresky_4k_half16_zip.exr")
+            cands.append(t4h / "evening_road_01_puresky_4k.exr")
         if len(here_parents) >= 3:
+            ph_h4k = here_parents[2] / "escenas" / "assets" / "textures_4k_hero" / "hdris"
+            cands.append(ph_h4k / "evening_road_01_puresky_4k_half16_zip.exr")
             ph_dir = here_parents[2] / "escenas" / "assets" / "polyhaven_realismo" / "hdris"
-            cands.append(ph_dir / "qwantani_late_afternoon_puresky_4k.exr")
-            cands.append(ph_dir / "qwantani_late_afternoon_puresky_2k.exr")
+            cands.append(ph_dir / "evening_road_01_puresky_4k.exr")
+            cands.append(ph_dir / "evening_road_01_puresky_2k.exr")
         cands.extend([GOLDEN_HDRI_4K, GOLDEN_HDRI_2K])
         for p in cands:
             try:
@@ -1204,13 +1234,13 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     fn, fs = snap["mix_fac_link"]
                     wnt.links.new(fn.outputs[fs], fac_in)
             if "bg" in snap:
-                snap["bg"][0].inputs["Strength"].default_value = 0.82
+                snap["bg"][0].inputs["Strength"].default_value = 0.72
             if "bg_sky" in snap and snap["bg_sky"] is not None:
-                snap["bg_sky"][0].inputs["Strength"].default_value = 1.95
+                snap["bg_sky"][0].inputs["Strength"].default_value = 1.55
             if snap.get("sky_hsv") is not None:
                 hsv_nd = snap["sky_hsv"][0]
-                hsv_nd.inputs["Saturation"].default_value = 0.92
-                hsv_nd.inputs["Value"].default_value = 1.02
+                hsv_nd.inputs["Saturation"].default_value = 1.04
+                hsv_nd.inputs["Value"].default_value = 0.96
             if "mapping" in snap:
                 rx, ry, _ = snap["mapping"][1]
                 snap["mapping"][0].inputs["Rotation"].default_value = (rx, ry, math.radians(rot_z_deg))
@@ -1218,8 +1248,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 sun = snap["sun"][0]
                 sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
                 sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
-                sun.data.energy = 7.4
-                sun.data.color = (1.0, 0.72, 0.42)
+                sun.data.energy = 5.8
+                sun.data.color = (1.0, 0.74, 0.45)
                 sun.data.angle = math.radians(0.55)
             print(f"[SB_L4_BL] GOLDEN_HDRI={resolved_hdri.name} rot_z={rot_z_deg:.2f}deg", flush=True)
         elif active and wnt is not None:
@@ -1892,35 +1922,35 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         # --- ZONA 1: EXTERIOR DAY (8 shots, 0% mar) ---
         "v1_5": {
             "zone": "exterior_day", "loc": bw(15.0, -45.0, 620.0), "tgt": bw(15.0, 30.0, 0.0),
-            "lens": 28.0, "fstop": 8.0, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 28.0, "fstop": 8.0, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v2_1": {
             "zone": "exterior_day", "loc": bw(-88.0, -24.0, 30.0), "tgt": bw(-4.0, 8.0, 5.0),
-            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 28.0, "fstop": 7.1, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v2_2": {
             "zone": "exterior_day", "loc": bw(-44.0, -78.0, 28.0), "tgt": bw(4.0, 8.0, 5.0),
-            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 28.0, "fstop": 7.1, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v2_3": {
             "zone": "exterior_day", "loc": bw(58.0, -44.0, 26.0), "tgt": bw(0.0, 8.0, 5.5),
-            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 28.0, "fstop": 7.1, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v2_4": {
             "zone": "exterior_day", "loc": bw(90.0, -10.0, 28.0), "tgt": bw(-8.0, 12.0, 5.0),
-            "lens": 26.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 26.0, "fstop": 7.1, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v2_5": {
             "zone": "exterior_day", "loc": bw(4.5, -16.5, 2.3), "tgt": bw(-1.8, -1.0, 2.6),
-            "lens": 20.0, "fstop": 5.6, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 20.0, "fstop": 5.6, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v4_2": {
             "zone": "exterior_day", "loc": bw(-5.5, 68.0, 13.0), "tgt": bw(-3.0, 28.0, 8.6),
-            "lens": 28.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 28.0, "fstop": 7.1, "exp": -0.22, "golden": False, "tlights": [],
         },
         "v4_3": {
             "zone": "exterior_day", "loc": bw(-22.0, 74.0, 22.0), "tgt": bw(16.0, 18.0, 4.5),
-            "lens": 24.0, "fstop": 7.1, "exp": 0.0, "golden": False, "tlights": [],
+            "lens": 24.0, "fstop": 7.1, "exp": -0.22, "golden": False, "tlights": [],
         },
 
         # --- ZONA 2: STAIRCASE FPV (5 shots: v2_6..v2_8 + dron v5_8..v5_9) ---
@@ -1938,12 +1968,12 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         },
         "v5_8": {
             "zone": "staircase_fpv", "loc": bw(2.80, 0.40, 1.72), "tgt": bw(-1.45, 1.55, 1.75),
-            "lens": 19.0, "fstop": 4.0, "exp": 0.05, "golden": False, "tlights": [],
+            "lens": 19.0, "fstop": 4.0, "exp": 0.22, "golden": False, "tlights": [],
         },
         "v5_9": {
             "zone": "staircase_fpv", "loc": bw(-4.74, 1.20, 5.40), "tgt": bw(-4.85, 8.75, 5.90),
             "lens": 18.0, "fstop": 4.0, "exp": 0.08, "golden": False,
-            "hide_subs": ["Int3A_Puerta_Doble_Blanca"], "tlights": [],
+            "open_double_door": "Int3A_Puerta_Doble_Blanca", "tlights": [],
         },
 
         # --- ZONA 3: PLANTA ALTA (8 shots: v3_1..v3_6 + dron v5_10..v5_11) ---
@@ -2027,22 +2057,23 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             "tlights": [{"loc": bw(23.0, 16.1, 2.72), "e": 65.0, "c": (1.0, 0.97, 0.92)}],
         },
         "v5_6": {
-            "zone": "pb_02b", "loc": bw(14.50, 16.00, 1.62), "tgt": bw(5.80, 13.50, 1.55),
+            "zone": "pb_02b", "loc": bw(13.80, 16.15, 1.62), "tgt": bw(7.20, 15.85, 1.52),
             "lens": 20.0, "fstop": 3.8, "exp": -0.08, "golden": False,
             "tlights": [{"loc": bw(11.5, 15.9, 2.72), "e": 65.0, "c": (1.0, 0.97, 0.92)}],
         },
         "v5_7": {
-            "zone": "pb_02b", "loc": bw(8.10, 6.50, 1.62), "tgt": bw(8.22, -0.10, 1.58),
+            "zone": "pb_02b_extview", "loc": bw(8.10, 6.50, 1.62), "tgt": bw(8.22, -0.10, 1.58),
             "lens": 19.0, "fstop": 3.8, "exp": -0.10, "golden": False,
             "tlights": [{"loc": bw(7.6, 4.5, 2.70), "e": 70.0, "c": (1.0, 0.97, 0.92)}],
         },
 
         # --- ZONA 5: SIMULADOR APP PISO 2 M5 (4 shots: dron v5_12, umbral v5_13, v6_1, v6_2) ---
         "v5_12": {
-            "zone": "app_m5", "loc": bw(-1.05, 25.45, 9.36), "tgt": bw(-1.55, 29.80, 9.20),
+            "zone": "app_m5", "loc": bw(-1.35, 26.15, 9.36), "tgt": bw(-1.60, 29.80, 9.20),
             "lens": 17.5, "fstop": 3.8, "exp": 0.10, "golden": False, "dim_m5_cool": True,
             "hide_subs": [
-                "IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O", "M5_Arq_PuertaSE_Hoja", "M5_Arq_PuertaSE_ZocaloInox",
+                "IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O", "Int6_Reja_Roja_Norte", "Int6_Reja_Cerradura_Laton",
+                "M5_Arq_PuertaSE_Hoja", "M5_Arq_PuertaSE_ZocaloInox",
                 "M5_Arq_PuertaSE_Manilla", "M5_Arq_PuertaSE_Brazo", "M5_Arq_PuertaSE_Cierrapuertas",
                 "M5_Arq_SenalRestringida_",
             ],
@@ -2184,6 +2215,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             if ce not in zone_cams:
                 zone_cams.append(ce)
         if zone_cams:
+            # Critico: actualizar view_layer ANTES de frustum culling para evitar matrix_world=Identity
+            bpy.context.view_layer.update()
             fc_res = fc_mod.apply_safe_frustum_culling(bpy, scene, cameras=zone_cams, margin=float(getattr(args, "frustum_margin", 0.30)))
             in_frustum_imgs_sb = set(fc_res.get("in_frustum_images", []))
             print(f"[SB_L4_BL] FRUSTUM_CULL: in={fc_res['in_frustum_count']} keep={fc_res['reflection_shadow_keep_count']} pruned={fc_res['safe_pruned_count']}", flush=True)
@@ -2242,6 +2275,49 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     if es is not None and not es.is_linked:
                         es.default_value = em_str
         print(f"[SB_L4_BL] M5_SCREENS_SWAPPED={swapped} from {scr_dir}", flush=True)
+
+    def _set_double_door_open(prefix: str, open_deg: float = 68.0) -> list[tuple[Any, Any]]:
+        """Abre ambas hojas de una puerta doble pivotando sobre sus bisagras hacia el pasillo (+Y local)."""
+        saved_xforms: list[tuple[Any, Any]] = []
+        hoja_l = bpy.data.objects.get(f"{prefix}_Hoja_L")
+        hoja_r = bpy.data.objects.get(f"{prefix}_Hoja_R")
+        tir_1 = bpy.data.objects.get(f"{prefix}_Tirador_1")
+        tir_2 = bpy.data.objects.get(f"{prefix}_Tirador_2")
+        if hoja_l is None or hoja_r is None:
+            return saved_xforms
+        target_vl.update()
+
+        def _local_pts(ob):
+            return [R_inv @ (ob.matrix_world @ Vector(c)) for c in ob.bound_box]
+
+        pts_l = _local_pts(hoja_l)
+        pts_r = _local_pts(hoja_r)
+        # Bisagra izquierda = min X de Hoja_L; bisagra derecha = max X de Hoja_R; centro Y de cada hoja
+        piv_l_local = Vector((min(p.x for p in pts_l), 0.5 * (min(p.y for p in pts_l) + max(p.y for p in pts_l)), 0.0))
+        piv_r_local = Vector((max(p.x for p in pts_r), 0.5 * (min(p.y for p in pts_r) + max(p.y for p in pts_r)), 0.0))
+        ang = math.radians(float(open_deg))
+        # Hoja_L gira +ang (hacia +Y local, dentro del corredor Int5A); Hoja_R gira -ang
+        pairs = [((hoja_l, tir_1), piv_l_local, ang), ((hoja_r, tir_2), piv_r_local, -ang)]
+        for objs, piv_loc, theta in pairs:
+            piv_w = R @ piv_loc
+            z_axis_w = (R.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
+            rot_w = Matrix.Translation(piv_w) @ Matrix.Rotation(theta, 4, z_axis_w) @ Matrix.Translation(-piv_w)
+            for ob in objs:
+                if ob is None:
+                    continue
+                saved_xforms.append((ob, ob.matrix_world.copy()))
+                ob.matrix_world = rot_w @ ob.matrix_world
+        target_vl.update()
+        return saved_xforms
+
+    def _restore_xforms(saved_xforms: list[tuple[Any, Any]]) -> None:
+        for ob, mw in saved_xforms:
+            try:
+                ob.matrix_world = mw
+            except Exception:
+                pass
+        if saved_xforms:
+            target_vl.update()
 
     m5_light_backups = []
 
@@ -2305,6 +2381,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     hidden_prev.append((o, bool(o.hide_viewport), bool(o.hide_render)))
                     o.hide_viewport = True
                     o.hide_render = True
+        opened_door_xforms = _set_double_door_open(spec["open_double_door"], 68.0) if spec.get("open_double_door") else []
 
         tmp_lights = [] if raycast_only else [
             add_temp_light(scene, f"_tmp_sb_{sid}_{i}", tl["loc"], energy=tl["e"], color=tl["c"])
@@ -2362,6 +2439,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             )
             apply_p4_sunbeams(scene, ws, False, R.to_3x3(), p4_saved)
             set_m5_cool(False)
+            _restore_xforms(opened_door_xforms)
             for o, prev_hv, prev_hr in hidden_prev:
                 try:
                     o.hide_viewport = prev_hv
@@ -2466,6 +2544,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             scene.view_settings.exposure = old_exp
             apply_p4_sunbeams(scene, ws, False, R.to_3x3(), p4_saved)
             set_m5_cool(False)
+            _restore_xforms(opened_door_xforms)
             for o, prev_hv, prev_hr in hidden_prev:
                 try:
                     o.hide_viewport = prev_hv

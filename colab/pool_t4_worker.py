@@ -44,8 +44,8 @@ B45_DIR = Path("/content/blender45")
 B45_BIN = B45_DIR / "blender"
 B45_URL = "https://download.blender.org/release/Blender4.5/blender-4.5.9-linux-x64.tar.xz"
 ASSETS_DIR = Path("/content/l4_assets")
-GOLDEN_HDRI_4K = ASSETS_DIR / "qwantani_late_afternoon_puresky_4k.exr"
-GOLDEN_HDRI_2K = ASSETS_DIR / "qwantani_late_afternoon_puresky_2k.exr"
+GOLDEN_HDRI_4K = ASSETS_DIR / "evening_road_01_puresky_4k.exr"
+GOLDEN_HDRI_2K = ASSETS_DIR / "evening_road_01_puresky_2k.exr"
 POOL_CACHE_DIR = Path("/content/pool_cache")
 REPO_STAGE_DIR = Path("/content/iuac_repo")
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -268,20 +268,20 @@ def ensure_blender45() -> None:
 def ensure_golden_hdri(tex4k_dir: Path | None = None) -> Path:
     if tex4k_dir is not None:
         for fn in (
-            "qwantani_late_afternoon_puresky_4k_half16_zip.exr",
-            "qwantani_late_afternoon_puresky_4k.exr",
+            "evening_road_01_puresky_4k_half16_zip.exr",
+            "evening_road_01_puresky_4k.exr",
         ):
             cand = tex4k_dir / "hdris" / fn
             if cand.is_file() and cand.stat().st_size > 1_000_000:
                 return cand
-    cached_hero = POOL_CACHE_DIR / "textures_4k_hero" / "hdris" / "qwantani_late_afternoon_puresky_4k_half16_zip.exr"
+    cached_hero = POOL_CACHE_DIR / "textures_4k_hero" / "hdris" / "evening_road_01_puresky_4k_half16_zip.exr"
     if cached_hero.is_file() and cached_hero.stat().st_size > 1_000_000:
         return cached_hero
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     if GOLDEN_HDRI_4K.is_file() and GOLDEN_HDRI_4K.stat().st_size > 1_000_000:
         return GOLDEN_HDRI_4K
     try:
-        req = urllib.request.Request("https://api.polyhaven.com/files/qwantani_late_afternoon_puresky", headers=UA)
+        req = urllib.request.Request("https://api.polyhaven.com/files/evening_road_01_puresky", headers=UA)
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         for res_key, dst in (("4k", GOLDEN_HDRI_4K), ("2k", GOLDEN_HDRI_2K)):

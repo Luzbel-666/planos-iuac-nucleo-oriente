@@ -346,7 +346,8 @@
         "10_MAESTRO_L10_DESUR",
         "10_MAESTRO_L10_3_DESUR",
         "10_MAESTRO_L10_4_CIUDAD_ESE",
-        "10_MAESTRO_L10_5_GN_GALPONES"
+        "10_MAESTRO_L10_5_GN_GALPONES",
+        "10_MAESTRO_L10_6_SB2_POLISH"
       ],
       "current_pointer": "escenas/trabajo/00_realismo/render_pkg_t4/releases/CURRENT.json",
       "library_assets_migrados_y_verificados": 13,
@@ -363,7 +364,7 @@
       "nombre": "Storyboard 2.0 — 44/44 Renders 3D Nativos 4K UHD (AgX · 256/384/512 spp) + HTML Interactivo 2.0 y Renders Mejores",
       "responsable": "Coordinación / Pool 6x Tesla T4",
       "rama_git": "main",
-      "estado": "completado_validado_4k_agx",
+      "estado": "listo_para_rerender_4k_l10_6",
       "qa_aprobado": true,
       "resolucion_3d": "3840x2160",
       "total_vinetas": 48,
@@ -389,6 +390,37 @@
       "html_entregable": "01_Entregables y Finales/Storyboard_2_0/index.html",
       "renders_mejores_dir": "01_Entregables y Finales/Renders_Mejores/",
       "notas": "Renderizado 100% en Pool colaborativo de 6x Colab Tesla T4 (0 fallos, 6/6 desconectadas automaticamente al drenar pending/). 15/15 portadas hero en Renders_Mejores/ (PNG 4K nativos sin perdida). Comparador interactivo v1.0 vs v2.0 y 3D Puro vs Final incluido en Storyboard_2_0/index.html (sin codigos tecnicos en entregables). Nota QA visual transparente: 41/44 tomas impecables (incluyendo v6_3 persianas a mitad, v6_4/v6_5/v6_6 proyectores 360 TWR y v6_7 atardecer); 3 tomas secundarias (v5_6 jamba blanca ~42% izquierda, v5_8 porton azul en sombra mean_luma=0.0987, v5_12 manchas oxido/envejecido existentes en pasillo Piso 2) quedan documentadas como candidatas opcionales a re-render selectivo rapido."
+    },
+    "SB2_POLISH_L10_6": {
+      "nombre": "L10.6 — Pulido Integral Storyboard 2.0 (25 Anotaciones + Balance Exterior + Texturas 4K + Cola 4K Lista)",
+      "responsable": "Coordinación / Local (0 CU)",
+      "rama_git": "main",
+      "estado": "validado_local_0cu_cola_4k_lista",
+      "blend_entregable": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend",
+      "blend_base_l10_5": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend",
+      "render_pkg_t4": "escenas/trabajo/00_realismo/render_pkg_t4/releases/10_MAESTRO_L10_6_SB2_POLISH_UNPACKED.blend",
+      "size_bytes": 985179020,
+      "size_mib": 939.54,
+      "md5": "69e6c814fc8d26fc9ce5bee82418b588",
+      "sha256": "23bd27c05c85a223ac8d64692422ab86359fe1418f4cebffc54ab7b9302df3b1",
+      "unpacked_size_bytes": 303214932,
+      "unpacked_size_mib": 289.17,
+      "unpacked_md5": "5eca12957f496bb3a5d7a747a34359e0",
+      "unpacked_sha256": "bf489878274a0b67e8d97a5610433c61efa42375f6ecbc32d388fb5804995c15",
+      "blender_saved_version": "3.6.23",
+      "gate1": "PASS (build_master_pipeline --dry-run OK; py_compile -W error::SyntaxWarning limpio; pytest 45 passed, 1 skipped)",
+      "gate2": "8/8 PASS (27.61 s, incluyendo GATE_8_INMUTABLES)",
+      "raycast_44_tomas": "44/44 clear=True (0 bloqueadas por zona/View Layer)",
+      "corridor_floor_raycast": "22/22 Int5A_Pasillo12_Piso_* (0 intrusiones, 56 verts bajados en Piso2_Base_Bloque/Torre_Antigua_Nucleo_Int, sello umbral z=4.452 sin Z-fighting)",
+      "vesa_monitor_snap": "DualArmBK 11/16 rotadas -96/+96 deg y asentadas por raycast a 0.002 m tras Mon2/Mon1 (y_rear=28.8669), antebrazos reconectados (scale=0.854/0.856), lampara despejada (28 piezas)",
+      "texturas_4k_agregadas": [
+        "escenas/assets/textures_4k_hero/ext_azotea_terracota/ (manto_asfaltico_rojo calibrado rojo oxido ladrillo con costuras de rollo 1 m, Sat=0.90/Val=0.72)",
+        "escenas/assets/textures_4k_hero/int_senaletica/iuac_cartel_entrada_pa_2k.png",
+        "escenas/assets/textures_4k_hero/hdris/evening_road_01_puresky_4k_half16_zip.exr (17.66 MB, atardecer con nubes)"
+      ],
+      "qa_validacion_local": "renders/trabajo/qa_l10_6_local_precheck/",
+      "qa_aprobado": true,
+      "notas": "Atiende las 25 anotaciones de usuario sobre contact_sheet_44_all.png + balance global exterior (Sol=5.30, sky/gi balanceados, exp exterior=-0.22). Corrige frustum_culling.py (view_layer.update + bbox real en EMPTY con instance_collection + tokens protegidos para LED/AC/mango/mobiliario/APP/TWR), encuadre/puertas 68 deg v5_9, zocalo gris 6.050 + rodapie recortado, v5_10 techo sellado + terrazo continuo, v5_6 techo sellado, v5_7 vidrio aclarado + exterior visible, v5_8 portico azul iluminado, v5_11 ojo de buey circular + pasamanos unido, v5_12 sin oxido ni reja ni placa flotante, v2_6 sofito inclinado + 1 viga real, v2_7 cartel IUAC, v2_4 techo Este sellado + arbol mango visible, v1_5 asfalto apron Val=0.50 + sabana calida Hue=0.472/Sat=0.56. Pre-check visual local auditado a resolucion high (sheet_A/B/C, v5_9, v5_10, v5_12, v6_1, mon2_back/side/top, v1_5, v4_3). Cola 4K lista en _pool_t4/pending/ para re-renderizar en 6x Colab Tesla T4 (Blender 4.5.9 LTS, AgX, 3840x2160, 256/384/512 spp)."
     }
   }
 }

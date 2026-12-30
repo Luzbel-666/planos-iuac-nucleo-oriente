@@ -46,6 +46,10 @@ ALWAYS_KEEP_COL_PREFIXES: tuple[str, ...] = (
     "M4_SVBC_Terreno_AltaRes",
     "Realismo_Horizonte_SVBC",
     "Realismo_Entorno_50km",
+    # Colecciones de arboles focales y luminarias protegidas (props pequenos fuera de frustum si se podan)
+    "PB_02B_Techos_LED",
+    "07b_Int_Recorrido_Aeropuerto",
+    "Realismo_Mango_Tree",
 )
 STRUCTURAL_NAME_TOKENS: tuple[str, ...] = (
     "muro", "pared", "wall", "piso", "suelo", "floor", "techo", "cielo", "ceiling",
@@ -55,6 +59,10 @@ STRUCTURAL_NAME_TOKENS: tuple[str, ...] = (
     "calzada", "ramal", "bulevar", "escalera", "stair", "barandal", "marquesina",
     "obelisco", "isla_central", "cesped", "grama3d", "cerca", "porton", "arff",
     "subestacion", "seniat", "cancha", "root", "anchor", "portal",
+    # Luminarias, climatizacion, mobiliario hero y vegetacion focal protegidos
+    "panel_l_", "difusor", "carcasa", "splitac", "mango", "entorno_arbol",
+    "monitor", "consola", "dualarm", "lampbk", "silla", "pupitre", "escritorio",
+    "teclado", "pizarra", "cartel_iuac", "arbol", "palma", "led", "lamp", "split",
 )
 
 
@@ -70,14 +78,70 @@ def _vec_tuple(v: Any) -> tuple[float, float, float]:
     return (float(v[0]), float(v[1]), float(v[2]))
 
 
-def _world_bbox_corners_and_diag(obj: Any) -> tuple[list[tuple[float, float, float]], float]:
+def _collection_local_bounds(col: Any, _cache: dict[int, tuple[float, float, float, float, float, float] | None] | None = None) -> tuple[float, float, float, float, float, float] | None:
+    """Calcula el AABB local (minx, maxx, miny, maxy, minz, maxz) de una instance_collection."""
+    if col is None:
+        return None
+    cache = _cache if _cache is not None else {}
+    cid = id(col)
+    if cid in cache:
+        return cache[cid]
+    cache[cid] = None  # evita ciclos infinitos
+    xs: list[float] = []
+    ys: list[float] = []
+    zs: list[float] = []
+    vec_cls = None
+    try:
+        from mathutils import Vector as _Vec  # type: ignore
+
+        vec_cls = _Vec
+    except Exception:
+        vec_cls = None
+
+    for member in getattr(col, "objects", ()):
+        mbb = getattr(member, "bound_box", None)
+        mmw = getattr(member, "matrix_world", None)
+        if mbb:
+            for c in mbb:
+                if mmw is not None and hasattr(mmw, "__matmul__"):
+                    pt = mmw @ (vec_cls(c) if vec_cls is not None else c)
+                else:
+                    pt = c
+                xs.append(float(pt[0]))
+                ys.append(float(pt[1]))
+                zs.append(float(pt[2]))
+        elif getattr(member, "type", "") == "EMPTY" and getattr(member, "instance_collection", None) is not None:
+            sub = _collection_local_bounds(member.instance_collection, cache)
+            if sub is not None:
+                for sx in (sub[0], sub[1]):
+                    for sy in (sub[2], sub[3]):
+                        for sz in (sub[4], sub[5]):
+                            if mmw is not None and hasattr(mmw, "__matmul__"):
+                                pt = mmw @ (vec_cls((sx, sy, sz)) if vec_cls is not None else (sx, sy, sz))
+                            else:
+                                pt = (sx, sy, sz)
+                            xs.append(float(pt[0]))
+                            ys.append(float(pt[1]))
+                            zs.append(float(pt[2]))
+
+    for ch in getattr(col, "children", ()):
+        sub = _collection_local_bounds(ch, cache)
+        if sub is not None:
+            xs.extend((sub[0], sub[1]))
+            ys.extend((sub[2], sub[3]))
+            zs.extend((sub[4], sub[5]))
+
+    res = (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)) if xs else None
+    cache[cid] = res
+    return res
+
+
+def _world_bbox_corners_and_diag(
+    obj: Any,
+    col_bounds_cache: dict[int, tuple[float, float, float, float, float, float] | None] | None = None,
+) -> tuple[list[tuple[float, float, float]], float]:
     mw = obj.matrix_world
     bb = getattr(obj, "bound_box", None)
-    if not bb:
-        tr = getattr(mw, "translation", (0.0, 0.0, 0.0))
-        pt = _vec_tuple(tr)
-        return [pt], 0.0
-    corners: list[tuple[float, float, float]] = []
     vec_cls = None
     if hasattr(mw, "__matmul__"):
         try:
@@ -86,7 +150,27 @@ def _world_bbox_corners_and_diag(obj: Any) -> tuple[list[tuple[float, float, flo
             vec_cls = _Vec
         except Exception:
             vec_cls = None
-    for c in bb:
+
+    raw_corners: list[tuple[float, float, float]] | None = None
+    if bb:
+        raw_corners = [_vec_tuple(c) for c in bb]
+    elif getattr(obj, "type", "") == "EMPTY" and getattr(obj, "instance_collection", None) is not None:
+        cb = _collection_local_bounds(obj.instance_collection, col_bounds_cache)
+        if cb is not None:
+            raw_corners = [
+                (cx, cy, cz)
+                for cx in (cb[0], cb[1])
+                for cy in (cb[2], cb[3])
+                for cz in (cb[4], cb[5])
+            ]
+
+    if not raw_corners:
+        tr = getattr(mw, "translation", (0.0, 0.0, 0.0))
+        pt = _vec_tuple(tr)
+        return [pt], 0.0
+
+    corners: list[tuple[float, float, float]] = []
+    for c in raw_corners:
         if hasattr(mw, "__matmul__"):
             wc = mw @ (vec_cls(c) if vec_cls is not None else c)
         else:
@@ -197,8 +281,18 @@ def classify_scene_objects(
 
         w2c_fn = _real_w2c
 
+    # Garantizar matrices_world actualizadas (critico para camaras recien creadas)
+    try:
+        ctx = getattr(bpy_module, "context", None)
+        vl = getattr(ctx, "view_layer", None) if ctx is not None else None
+        if vl is not None and hasattr(vl, "update"):
+            vl.update()
+    except Exception:
+        pass
+
     all_objs = list(getattr(bpy_module.data, "objects", ()))
     frames = frame_samples if frame_samples else [None]
+    col_bounds_cache: dict[int, tuple[float, float, float, float, float, float] | None] = {}
 
     in_frustum_names: set[str] = set()
     min_depth_by_name: dict[str, float] = {}
@@ -208,9 +302,16 @@ def classify_scene_objects(
     for fr in frames:
         if fr is not None and hasattr(scene, "frame_set"):
             scene.frame_set(int(fr))
+            try:
+                ctx = getattr(bpy_module, "context", None)
+                vl = getattr(ctx, "view_layer", None) if ctx is not None else None
+                if vl is not None and hasattr(vl, "update"):
+                    vl.update()
+            except Exception:
+                pass
         for obj in all_objs:
             nm = getattr(obj, "name", "")
-            corners, diag = _world_bbox_corners_and_diag(obj)
+            corners, diag = _world_bbox_corners_and_diag(obj, col_bounds_cache)
             if diag > diags.get(nm, 0.0):
                 diags[nm] = diag
             if nm in in_frustum_names:
