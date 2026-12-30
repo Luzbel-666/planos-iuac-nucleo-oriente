@@ -34,6 +34,14 @@ SRC_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_RE
 DST_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend"
 TEX_L10_6 = REPO_ROOT / "escenas" / "assets" / "texturas_l10_6"
 HERO_DIR = REPO_ROOT / "escenas" / "assets" / "textures_4k_hero"
+BENCH_4SEAT_ASSET = (
+    REPO_ROOT
+    / "escenas"
+    / "assets"
+    / "models"
+    / "waiting-chair-4-seater_60a2c01e-083c-4127-b911-fa5b6915ce24"
+    / "waiting_chair_4_seater_b36.glb"
+)
 REPORT_DEFAULT = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "aplicacion_l10_6_report.json"
 
 
@@ -1630,6 +1638,167 @@ def fix_reception_portal_floor_line(root: bpy.types.Object, R: Matrix, R_inv: Ma
     }
 
 
+def fix_pb_zona1_bench_blenderkit(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Reemplaza PB_PP_Banca4_Negra_Z1 por Waiting Chair 4 Seater (BlenderKit) y limpia saliente Mesh_33."""
+    if not BENCH_4SEAT_ASSET.is_file():
+        raise FileNotFoundError(f"Asset BlenderKit no encontrado: {BENCH_4SEAT_ASSET}")
+
+    # 1. Limpiar saliente gris de Mesh_33 y Muros_Zocalo_Nivel_Infill detras de la banca (Zona 1, y < 8.96)
+    trimmed_info: dict[str, Any] = {}
+    for nm in ("Mesh_33", "Muros_Zocalo_Nivel_Infill"):
+        ob = bpy.data.objects.get(nm)
+        if ob is None or ob.type != "MESH" or ob.data is None:
+            trimmed_info[nm] = {"status": "missing"}
+            continue
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()
+        me = ob.data
+        mw = ob.matrix_world.copy()
+        M = R_inv @ mw
+        M_inv = M.inverted_safe()
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=(0.0, 8.96, 0.0),
+            plane_no=(0.0, 1.0, 0.0),
+            use_snap_center=False,
+            clear_inner=False,
+            clear_outer=False,
+        )
+        moved = 0
+        for v in bm.verts:
+            if 5.30 <= v.co.y <= 8.97 and 11.65 <= v.co.x < 12.11:
+                v.co.x = 12.12
+                moved += 1
+        bad = [
+            (round(v.co.x, 3), round(v.co.y, 3))
+            for v in bm.verts
+            if 5.40 <= v.co.y <= 8.93 and 11.00 <= v.co.x < 12.105
+        ]
+        bmesh.ops.transform(bm, matrix=M_inv, verts=bm.verts)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
+        trimmed_info[nm] = {"moved_verts": moved, "protruding_left": len(bad)}
+
+    # 2. Ocultar banca procedural previa (conservar referencia heredada)
+    old_proc = bpy.data.objects.get("PB_PP_Banca4_Negra_Z1")
+    if old_proc is not None:
+        old_proc.hide_viewport = True
+        old_proc.hide_render = True
+
+    # 3. Eliminar instancia previa (idempotencia)
+    bench_name = "PB_PP_Banca4_Silla_BlenderKit_L10_6"
+    prev = bpy.data.objects.get(bench_name)
+    if prev is not None:
+        prev_me = prev.data
+        bpy.data.objects.remove(prev, do_unlink=True)
+        if prev_me and prev_me.users == 0:
+            bpy.data.meshes.remove(prev_me)
+
+    # 4. Importar glTF/GLB de BlenderKit (con texturas 2K PNG embebidas)
+    before_objs = set(bpy.data.objects)
+    before_mats = set(bpy.data.materials)
+    bpy.ops.import_scene.gltf(filepath=str(BENCH_4SEAT_ASSET))
+    added_objs = [o for o in bpy.data.objects if o not in before_objs]
+    mesh_objs = [o for o in added_objs if o.type == "MESH" and o.data is not None]
+    if not mesh_objs:
+        raise RuntimeError(f"El asset {BENCH_4SEAT_ASSET.name} no produjo mallas al importar.")
+
+    # Hornear transformaciones del import glTF y unir si hubiese varias mallas
+    for mo in mesh_objs:
+        if mo.data.users > 1:
+            mo.data = mo.data.copy()
+        mw_local = mo.matrix_world.copy()
+        mo.parent = None
+        mo.matrix_basis = Matrix.Identity(4)
+        mo.data.transform(mw_local)
+        mo.data.update()
+
+    if len(mesh_objs) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for mo in mesh_objs:
+            mo.select_set(True)
+        bpy.context.view_layer.objects.active = mesh_objs[0]
+        bpy.ops.object.join()
+        bench = bpy.context.view_layer.objects.active
+    else:
+        bench = mesh_objs[0]
+
+    # Eliminar Empties/ayudas temporales del import
+    for o in added_objs:
+        if o != bench and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    # 5. Rotar -90 deg en Z (+Y respaldo -> +X muro Este; -Y frente -> -X pasillo) y apoyar en z=0.0
+    me = bench.data
+    me.transform(Matrix.Rotation(-math.pi / 2.0, 4, "Z"))
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
+    dx = 12.055 - max(xs)
+    dy = 7.175 - 0.5 * (min(ys) + max(ys))
+    dz = 0.000 - min(zs)
+    me.transform(Matrix.Translation((dx, dy, dz)))
+    me.update()
+
+    # 6. Asignar nombre, coleccion y padre root (sin escalas residuales)
+    bench.name = bench_name
+    bench.data.name = f"{bench_name}_Mesh"
+    col = bpy.data.collections.get("PB_Ala_Este_02B_Integrada") or bpy.context.scene.collection
+    for c in list(bench.users_collection):
+        c.objects.unlink(bench)
+    col.objects.link(bench)
+    bench.parent = root
+    bench.matrix_parent_inverse = Matrix.Identity(4)
+    bench.matrix_basis = Matrix.Identity(4)
+    bench.hide_viewport = False
+    bench.hide_render = False
+
+    # Asegurar doble cara en Cycles para malla metalica perforada y empaquetar imagenes nuevas si no lo estan
+    mats_info = []
+    for m in (set(bpy.data.materials) - before_mats):
+        m.use_backface_culling = False
+        mats_info.append(m.name)
+        if m.use_nodes:
+            for nd in m.node_tree.nodes:
+                if nd.type == "TEX_IMAGE" and nd.image is not None and nd.image.packed_file is None and nd.image.source == "FILE":
+                    if Path(bpy.path.abspath(nd.image.filepath)).is_file():
+                        nd.image.pack()
+
+    bpy.context.view_layer.update()
+    bxs = [v.co.x for v in me.vertices]
+    bys = [v.co.y for v in me.vertices]
+    bzs = [v.co.z for v in me.vertices]
+    hi_xs = [v.co.x for v in me.vertices if v.co.z > 0.55]
+    lo_xs = [v.co.x for v in me.vertices if 0.25 <= v.co.z <= 0.48]
+    back_avg_x = sum(hi_xs) / len(hi_xs) if hi_xs else 0.0
+    seat_avg_x = sum(lo_xs) / len(lo_xs) if lo_xs else 0.0
+    facing_minus_x = back_avg_x > seat_avg_x
+
+    return {
+        "asset": BENCH_4SEAT_ASSET.name,
+        "blenderkit_id": "60a2c01e-083c-4127-b911-fa5b6915ce24",
+        "object_name": bench.name,
+        "verts": len(me.vertices),
+        "polys": len(me.polygons),
+        "x_range": [round(min(bxs), 4), round(max(bxs), 4)],
+        "y_range": [round(min(bys), 4), round(max(bys), 4)],
+        "z_range": [round(min(bzs), 4), round(max(bzs), 4)],
+        "back_avg_x": round(back_avg_x, 4),
+        "seat_avg_x": round(seat_avg_x, 4),
+        "facing_minus_x": facing_minus_x,
+        "materials": sorted(mats_info),
+        "old_hidden": old_proc is not None,
+        "mesh33_trimmed": all(v.get("protruding_left", 1) == 0 for v in trimmed_info.values()),
+        "trimmed_detail": trimmed_info,
+    }
+
+
 def fix_global_exterior_lighting() -> dict[str, Any]:
     """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
@@ -1691,6 +1860,7 @@ def main() -> int:
     report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
     report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()
     report["fixes"]["reception_portal_floor_line"] = fix_reception_portal_floor_line(root, R, R_inv)
+    report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
 
     # Verificar imagenes sin empaquetar validas (sin rutas /tmp huerfanas)
