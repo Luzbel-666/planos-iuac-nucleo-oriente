@@ -1659,6 +1659,313 @@ def fix_reception_portal_white_jambs(root: bpy.types.Object, R: Matrix, R_inv: M
     }
 
 
+def fix_reception_fire_cabinet_extinguisher(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Ahueca PB_RecP_Gabinete_Incendio, aclara su vidrio y coloca un extintor real adentro."""
+    tcol = bpy.data.collections.get("Taller_Tpl_fire_extinguisher")
+    if tcol is None:
+        return {"status": "missing_Taller_Tpl_fire_extinguisher"}
+
+    src_meshes = [o for o in tcol.objects if o.type == "MESH" and o.data is not None]
+    if not src_meshes:
+        return {"status": "empty_Taller_Tpl_fire_extinguisher"}
+
+    # 1. Material interior claro satinado (alto contraste contra extintor rojo)
+    mat_int_name = "PB_RecP_Gabinete_Interior_L10_6"
+    mat_int = bpy.data.materials.get(mat_int_name) or bpy.data.materials.new(mat_int_name)
+    mat_int.use_nodes = True
+    bs_int = next(n for n in mat_int.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs_int, ("Base Color",), (0.84, 0.82, 0.78, 1.0))
+    _set_bsdf_input(bs_int, ("Metallic",), 0.12)
+    _set_bsdf_input(bs_int, ("Roughness",), 0.45)
+
+    # 2. Vidrio frontal claro de seguridad (deja ver el extintor nitido + sombra limpia)
+    mat_gl_name = "Vidrio_Gabinete_Extintor_L10_6"
+    mat_gl = bpy.data.materials.get(mat_gl_name) or bpy.data.materials.new(mat_gl_name)
+    mat_gl.use_nodes = True
+    nt = mat_gl.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (760, 0)
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.location = (-420, 180)
+    lw.inputs["Blend"].default_value = 0.45
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.clamp = True
+    mr.location = (-200, 180)
+    mr.inputs["From Min"].default_value = 0.0
+    mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 0.02
+    mr.inputs["To Max"].default_value = 0.14
+    nt.links.new(lw.outputs["Facing"], mr.inputs["Value"])
+
+    tr_vis = nt.nodes.new("ShaderNodeBsdfTransparent")
+    tr_vis.location = (-160, -40)
+    tr_vis.inputs["Color"].default_value = (0.96, 0.99, 1.0, 1.0)
+    gl_vis = nt.nodes.new("ShaderNodeBsdfGlossy")
+    gl_vis.location = (-160, -240)
+    gl_vis.inputs["Color"].default_value = (0.92, 0.97, 1.0, 1.0)
+    gl_vis.inputs["Roughness"].default_value = 0.02
+    mix_vis = nt.nodes.new("ShaderNodeMixShader")
+    mix_vis.location = (180, -40)
+    nt.links.new(mr.outputs["Result"], mix_vis.inputs[0])
+    nt.links.new(tr_vis.outputs["BSDF"], mix_vis.inputs[1])
+    nt.links.new(gl_vis.outputs["BSDF"], mix_vis.inputs[2])
+
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    lp.location = (180, 220)
+    tr_sh = nt.nodes.new("ShaderNodeBsdfTransparent")
+    tr_sh.location = (180, -240)
+    tr_sh.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    mix_out = nt.nodes.new("ShaderNodeMixShader")
+    mix_out.location = (480, 0)
+    nt.links.new(lp.outputs["Is Shadow Ray"], mix_out.inputs[0])
+    nt.links.new(mix_vis.outputs["Shader"], mix_out.inputs[1])
+    nt.links.new(tr_sh.outputs["BSDF"], mix_out.inputs[2])
+    nt.links.new(mix_out.outputs["Shader"], out.inputs["Surface"])
+
+    mat_red = bpy.data.materials.get("PB_RecP_Gabinete_Rojo")
+    mat_metal = bpy.data.materials.get("Aluminio_Asta_Plata")
+    col = bpy.data.collections.get("PB_Ala_Este_02B_Integrada") or bpy.context.scene.collection
+
+    # 3. Reconstruir PB_RecP_Gabinete_Incendio hueco (20 cm profundidad: x=[11.885, 12.085])
+    cab_name = "PB_RecP_Gabinete_Incendio"
+    old_cab = bpy.data.objects.get(cab_name)
+    if old_cab is not None:
+        old_me = old_cab.data
+        bpy.data.objects.remove(old_cab, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+
+    def _add_box_mat(bm: bmesh.types.BMesh, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, midx: int) -> None:
+        cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+        sx, sy, sz = x1 - x0, y1 - y0, z1 - z0
+        ret = bmesh.ops.create_cube(
+            bm,
+            size=1.0,
+            matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0)),
+        )
+        verts_set = set(ret["verts"])
+        for f in bm.faces:
+            if all(v in verts_set for v in f.verts):
+                f.material_index = midx
+
+    bm = bmesh.new()
+    # Carcasa exterior roja (mat 0)
+    _add_box_mat(bm, 12.078, 12.085, 4.050, 4.600, 1.000, 1.720, 0)  # espalda ext
+    _add_box_mat(bm, 11.906, 12.078, 4.050, 4.600, 1.000, 1.015, 0)  # base
+    _add_box_mat(bm, 11.906, 12.078, 4.050, 4.600, 1.705, 1.720, 0)  # techo
+    _add_box_mat(bm, 11.906, 12.078, 4.050, 4.065, 1.015, 1.705, 0)  # lateral sur
+    _add_box_mat(bm, 11.906, 12.078, 4.585, 4.600, 1.015, 1.705, 0)  # lateral norte
+    # Marco frontal puerta roja (ventana y=[4.110, 4.540], z=[1.060, 1.660])
+    _add_box_mat(bm, 11.885, 11.906, 4.050, 4.600, 1.000, 1.060, 0)
+    _add_box_mat(bm, 11.885, 11.906, 4.050, 4.600, 1.660, 1.720, 0)
+    _add_box_mat(bm, 11.885, 11.906, 4.050, 4.110, 1.060, 1.660, 0)
+    _add_box_mat(bm, 11.885, 11.906, 4.540, 4.600, 1.060, 1.660, 0)
+    # Revestimiento interior claro (mat 3) + repisa a ras del borde inf z=1.060
+    _add_box_mat(bm, 12.071, 12.078, 4.066, 4.584, 1.016, 1.704, 3)  # fondo
+    _add_box_mat(bm, 11.907, 12.071, 4.066, 4.584, 1.016, 1.060, 3)  # repisa z=1.060
+    _add_box_mat(bm, 11.907, 12.071, 4.066, 4.584, 1.698, 1.704, 3)  # cielo int
+    _add_box_mat(bm, 11.907, 12.071, 4.066, 4.072, 1.060, 1.698, 3)  # lateral sur int
+    _add_box_mat(bm, 11.907, 12.071, 4.578, 4.584, 1.060, 1.698, 3)  # lateral norte int
+    # Vidrio frontal claro (mat 1) y manilla plateada (mat 2)
+    _add_box_mat(bm, 11.894, 11.898, 4.110, 4.540, 1.060, 1.660, 1)
+    _add_box_mat(bm, 11.868, 11.886, 4.070, 4.090, 1.310, 1.410, 2)
+
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        for lp in f.loops:
+            co = lp.vert.co
+            if abs(n.z) >= 0.7:
+                lp[uv_layer].uv = (co.x / 0.5, co.y / 0.5)
+            elif abs(n.x) >= 0.7:
+                lp[uv_layer].uv = (co.y / 0.5, co.z / 0.5)
+            else:
+                lp[uv_layer].uv = (co.x / 0.5, co.z / 0.5)
+
+    me_cab = bpy.data.meshes.new(f"{cab_name}_Mesh")
+    bm.to_mesh(me_cab)
+    bm.free()
+    for m in (mat_red, mat_gl, mat_metal, mat_int):
+        me_cab.materials.append(m)
+    ob_cab = bpy.data.objects.new(cab_name, me_cab)
+    col.objects.link(ob_cab)
+    ob_cab.parent = root
+    ob_cab.matrix_parent_inverse = Matrix.Identity(4)
+    ob_cab.matrix_basis = Matrix.Identity(4)
+
+    # 4. Clonar y unir el extintor realista de Taller_Tpl_fire_extinguisher dentro de la cavidad
+    ext_name = "PB_RecP_Extintor_Gabinete_L10_6"
+    old_ext = bpy.data.objects.get(ext_name)
+    if old_ext is not None:
+        old_eme = old_ext.data
+        bpy.data.objects.remove(old_ext, do_unlink=True)
+        if old_eme and old_eme.users == 0:
+            bpy.data.meshes.remove(old_eme)
+
+    clones = []
+    for src in src_meshes:
+        dup = src.copy()
+        dup.data = src.data.copy()
+        mw_src = src.matrix_world.copy()
+        dup.parent = None
+        dup.matrix_basis = Matrix.Identity(4)
+        dup.data.transform(mw_src)
+        dup.data.update()
+        col.objects.link(dup)
+        clones.append(dup)
+
+    if len(clones) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for c in clones:
+            c.select_set(True)
+        bpy.context.view_layer.objects.active = clones[0]
+        bpy.ops.object.join()
+        ext_ob = bpy.context.view_layer.objects.active
+    else:
+        ext_ob = clones[0]
+
+    # Rotar -90 deg en Z (manometro -Y -> -X hacia el vidrio frontal) y escalar 0.72x
+    me_ext = ext_ob.data
+    me_ext.transform(Matrix.Diagonal((0.72, 0.72, 0.72, 1.0)) @ Matrix.Rotation(-math.pi / 2.0, 4, "Z"))
+    xs = [v.co.x for v in me_ext.vertices]
+    ys = [v.co.y for v in me_ext.vertices]
+    zs = [v.co.z for v in me_ext.vertices]
+    dx = 11.989 - 0.5 * (min(xs) + max(xs))
+    dy = 4.325 - 0.5 * (min(ys) + max(ys))
+    dz = 1.060 - min(zs)
+    me_ext.transform(Matrix.Translation((dx, dy, dz)))
+    me_ext.update()
+
+    ext_ob.name = ext_name
+    ext_ob.data.name = f"{ext_name}_Mesh"
+    ext_ob.parent = root
+    ext_ob.matrix_parent_inverse = Matrix.Identity(4)
+    ext_ob.matrix_basis = Matrix.Identity(4)
+    ext_ob.hide_viewport = False
+    ext_ob.hide_render = False
+    for slot in ext_ob.material_slots:
+        if slot.material is not None:
+            slot.material.use_backface_culling = False
+
+    # 5. Reemplazar shader del tanque SOLO en esta copia (elimina recuadro negro horneado) y envolver etiqueta espanola
+    tank_slot_idx = None
+    for idx, slot in enumerate(ext_ob.material_slots):
+        if slot.material is not None and slot.material.name.startswith("Tank.001"):
+            tank_slot_idx = idx
+            break
+
+    mat_tank_name = "PB_RecP_Extintor_Tanque_L10_6"
+    mat_tank = bpy.data.materials.get(mat_tank_name) or bpy.data.materials.new(mat_tank_name)
+    mat_tank.use_nodes = True
+    bs_tk = next(n for n in mat_tank.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs_tk, ("Base Color",), (0.62, 0.024, 0.024, 1.0))
+    _set_bsdf_input(bs_tk, ("Metallic",), 0.18)
+    _set_bsdf_input(bs_tk, ("Roughness",), 0.20)
+    _set_bsdf_input(bs_tk, ("Coat Weight", "Clearcoat"), 0.70)
+    _set_bsdf_input(bs_tk, ("Coat Roughness", "Clearcoat Roughness"), 0.08)
+
+    tank_cx, tank_cy, tank_r = 11.989, 4.325, 0.0688
+    if tank_slot_idx is not None:
+        ext_ob.material_slots[tank_slot_idx].material = mat_tank
+        t_verts = {
+            vi
+            for p in me_ext.polygons
+            if p.material_index == tank_slot_idx
+            for vi in p.vertices
+        }
+        mid_pts = [me_ext.vertices[vi].co for vi in t_verts if 1.15 <= me_ext.vertices[vi].co.z <= 1.38]
+        if mid_pts:
+            txs = [p.x for p in mid_pts]
+            tys = [p.y for p in mid_pts]
+            tank_cx = 0.5 * (min(txs) + max(txs))
+            tank_cy = 0.5 * (min(tys) + max(tys))
+            tank_r = 0.25 * ((max(txs) - min(txs)) + (max(tys) - min(tys)))
+
+    lbl_name = "PB_RecP_Extintor_Etiqueta_L10_6"
+    old_lbl = bpy.data.objects.get(lbl_name)
+    if old_lbl is not None:
+        old_lme = old_lbl.data
+        bpy.data.objects.remove(old_lbl, do_unlink=True)
+        if old_lme and old_lme.users == 0:
+            bpy.data.meshes.remove(old_lme)
+
+    lbl_path = TEX_L10_6 / "etiqueta_extintor_pqs_es.png"
+    lbl_created = False
+    if lbl_path.is_file():
+        lbl_img = _load_image(lbl_path, "sRGB", pack=True)
+        mat_lbl_name = "PB_RecP_Extintor_Etiqueta_Mat_L10_6"
+        mat_lbl = bpy.data.materials.get(mat_lbl_name) or bpy.data.materials.new(mat_lbl_name)
+        mat_lbl.use_nodes = True
+        mat_lbl.use_backface_culling = False
+        ntl = mat_lbl.node_tree
+        ntl.nodes.clear()
+        out_l = ntl.nodes.new("ShaderNodeOutputMaterial")
+        bs_l = ntl.nodes.new("ShaderNodeBsdfPrincipled")
+        tx_l = ntl.nodes.new("ShaderNodeTexImage")
+        tx_l.image = lbl_img
+        tx_l.extension = "CLIP"
+        ntl.links.new(tx_l.outputs["Color"], bs_l.inputs["Base Color"])
+        _set_bsdf_input(bs_l, ("Roughness",), 0.30)
+        _set_bsdf_input(bs_l, ("Specular IOR Level", "Specular"), 0.45)
+        ntl.links.new(bs_l.outputs["BSDF"], out_l.inputs["Surface"])
+
+        bm_l = bmesh.new()
+        uv_l = bm_l.loops.layers.uv.verify()
+        segs = 24
+        half_ang = 0.68
+        r_lbl = tank_r + 0.0012
+        zl0, zl1 = 1.19, 1.40
+        cols_v = []
+        for s in range(segs + 1):
+            t = s / segs
+            ang = (math.pi - half_ang) + t * (2.0 * half_ang)
+            px = tank_cx + r_lbl * math.cos(ang)
+            py = tank_cy + r_lbl * math.sin(ang)
+            cols_v.append((bm_l.verts.new((px, py, zl0)), bm_l.verts.new((px, py, zl1)), t))
+        for s in range(segs):
+            v00, v01, t0 = cols_v[s]
+            v10, v11, t1 = cols_v[s + 1]
+            f = bm_l.faces.new((v00, v10, v11, v01))
+            for lp, uv in zip(f.loops, ((t0, 0.0), (t1, 0.0), (t1, 1.0), (t0, 1.0))):
+                lp[uv_l].uv = uv
+        me_l = bpy.data.meshes.new(f"{lbl_name}_Mesh")
+        bm_l.to_mesh(me_l)
+        bm_l.free()
+        me_l.materials.append(mat_lbl)
+        ob_l = bpy.data.objects.new(lbl_name, me_l)
+        col.objects.link(ob_l)
+        ob_l.parent = root
+        ob_l.matrix_parent_inverse = Matrix.Identity(4)
+        ob_l.matrix_basis = Matrix.Identity(4)
+        lbl_created = True
+
+    bxs = [v.co.x for v in me_ext.vertices]
+    bys = [v.co.y for v in me_ext.vertices]
+    bzs = [v.co.z for v in me_ext.vertices]
+    fits = (
+        min(bxs) > 11.907 and max(bxs) < 12.071
+        and min(bys) > 4.072 and max(bys) < 4.578
+        and min(bzs) >= 1.059 and max(bzs) < 1.660
+    )
+    return {
+        "cabinet_name": ob_cab.name,
+        "cabinet_x_range": [11.885, 12.085],
+        "cabinet_glass_mat": mat_gl_name,
+        "cabinet_interior_mat": mat_int_name,
+        "extinguisher_name": ext_ob.name,
+        "tank_material": mat_tank_name,
+        "label_created": lbl_created,
+        "tank_center_r": [round(tank_cx, 4), round(tank_cy, 4), round(tank_r, 4)],
+        "source_parts": len(src_meshes),
+        "verts": len(me_ext.vertices),
+        "x_range": [round(min(bxs), 4), round(max(bxs), 4)],
+        "y_range": [round(min(bys), 4), round(max(bys), 4)],
+        "z_range": [round(min(bzs), 4), round(max(bzs), 4)],
+        "fits_inside_cavity": fits,
+    }
+
+
 def fix_pb_zona1_bench_blenderkit(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
     """Reemplaza PB_PP_Banca4_Negra_Z1 por Waiting Chair 4 Seater (BlenderKit) y limpia saliente Mesh_33."""
     if not BENCH_4SEAT_ASSET.is_file():
@@ -1882,6 +2189,7 @@ def main() -> int:
     report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()
     report["fixes"]["reception_portal_floor_line"] = fix_reception_portal_floor_line(root, R, R_inv)
     report["fixes"]["reception_portal_white_jambs"] = fix_reception_portal_white_jambs(root, R, R_inv)
+    report["fixes"]["reception_fire_cabinet_extinguisher"] = fix_reception_fire_cabinet_extinguisher(root, R, R_inv)
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
 
