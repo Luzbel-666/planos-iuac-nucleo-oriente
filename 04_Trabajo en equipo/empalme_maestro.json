@@ -19,7 +19,8 @@
     "sectores_escena_json": "04_Trabajo en equipo/sectores_escena.json",
     "pipeline_maestro_json": "04_Trabajo en equipo/pipeline_maestro.json",
     "estado_modulos_json": "04_Trabajo en equipo/estado_modulos.json",
-    "catalogo_nombres_claros_json": "04_Trabajo en equipo/catalogo_nombres_claros.json"
+    "catalogo_nombres_claros_json": "04_Trabajo en equipo/catalogo_nombres_claros.json",
+    "catalogo_hero_4k_json": "04_Trabajo en equipo/catalogo_hero_4k.json"
   },
   "python_min": "3.10",
   "drive_folder_name": "Planos IUAC",
@@ -622,7 +623,7 @@
         "Realismo_Zona_Oeste_ARFF",
         "Realismo_Grama_3D_PolyHaven"
       ],
-      "world_default": "SVBC_Daylight_World (kloofendal_38d_partly_cloudy_puresky_4k.exr half16)",
+      "world_default": "SVBC_Daylight_World (kloofendal_48d_partly_cloudy_puresky_4k_half16_zip.exr; en 10_L4 original el archivo empaquetado era kloofendal_48d_partly_cloudy_puresky_4k.exr 32-bit, no 38d)",
       "twr_dual_collections": {
         "hardware_fijo": "M2_Sim_Hardware_Fijo",
         "estado_real": "M2_Sim_Estado_REAL",
@@ -630,8 +631,34 @@
       },
       "regla_no_reprocesar": "NO sobrescribir 09_MAESTRO_REALISMO.blend ni 11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend. NO ejecutar preparar_escena_video.py sobre 10_MAESTRO_REALISMO_L4.blend."
     },
+    "10_MAESTRO_REALISMO_L8_OPT": {
+      "codigo_catalogo": "10L8",
+      "nombre": "MAESTRO REALISMO L8 OPT — Saneado T4 + Weathering + Iluminación L8 + Swap Hero 4K",
+      "blend_entregable": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+      "render_pkg_t4": "escenas/trabajo/00_realismo/render_pkg_t4/10_MAESTRO_T4_UNPACKED.blend",
+      "textures_4k_hero_dir": "escenas/assets/textures_4k_hero/",
+      "size_bytes": 931638062,
+      "size_mib": 888.48,
+      "md5": "0a17b209393d6fe130f92fb40a102c7c",
+      "sha256": "22c984514e5f57bc0d64ab6d8416be62a6033424ecea20eca163fe2e5ee771cb",
+      "unpacked_size_bytes": 255082158,
+      "unpacked_size_mib": 243.27,
+      "unpacked_md5": "a05a0876e020513cd097e52c0e065ad0",
+      "unpacked_sha256": "45a8f487b476a83ca3281ee6938411451e543c58a6251729be57635fa7cc71f0",
+      "textures_4k_sets": "18 descargados + 3 nativos 4K + 1 compartido (22 totales, 243.2 MB)",
+      "world_default": "SVBC_Daylight_World (kloofendal_48d_partly_cloudy_puresky_4k_half16_zip.exr)",
+      "blender_saved_version": "3.6.23",
+      "render_profile_certificado": "Blender 4.5.9 LTS + AgX - Medium High Contrast + OPTIX (fallback CUDA) + OPENIMAGEDENOISE GPU + 128 spp + tex_limit=OFF",
+      "vialidad_gate": "8/8 PASS (2026-12-29)",
+      "qa_validacion_l8": "renders/trabajo/00_realismo_qa/validacion_l8_4k_t4/",
+      "actualizacion_c2_6zonas": "2026-12-29 — scripts/realismo/mejorar_aerea_c2_6zonas_l8.py (isla oeste a tierra, Planta Jet A-1 PDVSA + Subestación 3D en ZonaTech_Z1, portón cerrado 98.5%, 359.6 m cercas SVBC unificadas, HVAC azotea BlenderKit bk_chiller_3fan + bk_vertical_hvac en Realismo_HVAC_Azotea_Hero) + scripts/realismo/corregir_esquina_brocal_isla_central.py (alineada esquina NE de Isla_Central_Brocal/Relleno frente a BAER_Columna_02); Gate 2 8/8 PASS; Gate 1 29 passed, 1 skipped.",
+      "actualizacion_c2_lote2": "2026-12-29 — scripts/realismo/limpiar_y_mejorar_c2_lote2_l8.py (ocultos Ant_1_01, PA_GNB_Antena_Parabolica y Realismo_Totem_GNB_CONAS; reemplazados Estac_Edif_Aux_L_* y Estac_Caseta_Naranja_SO por Estac_Aux_Hero_* en 06_Ext_Vialidad_y_Entorno: acera de concreto gris con juntas, brocal perimetral biselado, edificio auxiliar en L con parapeto/pilastras/ventanas/puertas/HVAC, base con 4 bolardos amarillos y contenedor/generador diesel corrugado; 0 imagenes nuevas, +0.00 MB en interiores); Gate 2 8/8 PASS; Gate 3 22/24 PASS; Gate 1 29 passed, 1 skipped.",
+      "actualizacion_c2_lote3": "2026-12-29 — scripts/realismo/mejorar_anexo_svbc_c2_lote3_l8.py (Realismo_Edif_Anexo_SVBC: ocultos SVBC_Anexo_Generador_Este, SVBC_Anexo_Porton_Este y 5 bloques planos de techo; creados SVBC_Anexo_Hero_Porton_Este doble hoja industrial, SVBC_Anexo_Hero_Techo_Bloque standing-seam 24 nervios + parapeto + deck blanco SO y SVBC_Anexo_Hero_Chimenea_Ind en (-18.15, +0.85) con bridas, tripode, escalera con jaula, plataforma, supresor/capuchon y baliza roja; 0 imagenes nuevas, +0.00 MB en interiores); Gate 2 8/8 PASS; Gate 3 22/24 PASS; Gate 1 29 passed, 1 skipped.",
+      "actualizacion_c2_lote4": "2026-12-29 — scripts/realismo/limpiar_vialidad_y_vegetacion_c2_lote4_l8.py (eliminada esfera preview grass_medium_02_geometry_nodes de _Tpl_Marsh_grass_medium_02, ocultas SVBC_Anexo_Palma_Frente_1/2 + 14 puntos podados frente al muro Oeste de SVBC_Anexo, y creado sello continuo M3_Av_Sello_Asfalto_Mediana_RNW en Z=-0.0305 con 0 HOM/ORT expuestos; 0 imagenes nuevas, +0.00 MB en interiores); video_blend 887.76 MiB (MD5 552569578f2ee9af4c603c7e1b16b662, SHA-256 5a5a6919c950ca521797da2f32c384cffb61e0c01b0adb8517ad1d982e81702b); Gate 2 8/8 PASS; Gate 3 22/24 PASS; Gate 1 29 passed, 1 skipped."
+    },
     "VIDEO_PRODUCCION_POOL_T4": {
-      "nombre": "Producción de Videos 1 y 2 en Pool T4 Gratis (Blender 4.5.9 LTS + AgX + CUDA + OIDN GPU)",
+      "nombre": "Producción de Videos 1 y 2 en Pool T4 Gratis (Blender 4.5.9 LTS + AgX + OPTIX/CUDA + OIDN GPU)",
+      "blend_fuente_maestro": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
       "blend_derivado": "escenas/trabajo/00_video_produccion/10_MAESTRO_REALISMO_L4_VIDEO.blend",
       "cola_pool_drive": "renders/trabajo/_pool_t4/",
       "scripts": [
@@ -640,6 +667,14 @@
         "colab/pool_t4_worker.py",
         "colab/pool_t4_manager.py",
         "scripts/video/compilar_videos_finales.py"
+      ],
+      "parches_p0_implementados": [
+        "CLI --start/--end/--step unificado en pool_t4_worker.py y colab_video_render.py",
+        "--prune-excluded / --prune-single-zone",
+        "--no-placeholder y --existing-dir",
+        "--frustum-cull (union de frustums por chunk) y --frustum-margin",
+        "--tex4k-dir y --enable-b45-lookdev",
+        "Escalera sin perdida OPTIX -> CUDA -> CUDA+tile=256+frustum_cull y T4_HANDOFF_NEEDED.json (SWAP_NEW_T4 vs ESCALATE_HIGHER_RAM_GPU)"
       ],
       "rangos": {
         "VIDEO1_INSTITUCIONAL": {

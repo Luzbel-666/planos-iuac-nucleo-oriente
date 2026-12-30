@@ -1,0 +1,104 @@
+{
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "output_mb": 889.82,
+  "blender_version": "3.6.23",
+  "elapsed_s": 24.12,
+  "comment1_isla_tierra": {
+    "object": "M3_Isla_Distribuidor_Oeste_Base",
+    "material": "Mat_Isla_Distribuidor_Tierra_SVBC",
+    "top_tris": 3,
+    "grama3d_pts_pruned": 3308
+  },
+  "comment2_3_zonatech_y_porton": {
+    "hidden_placeholders": [
+      "M4_Edif_Tech_Planta_Nervada",
+      "M4_Edif_Tech_Anexo_Rojo",
+      "M4_Edif_Tech_Subestacion"
+    ],
+    "removed_prev": 6,
+    "z1_soil_faces": 542,
+    "z1_yard_faces": 686,
+    "hidden_veg": [
+      "M4_Veg_shrub_006"
+    ],
+    "gate_west_xy": [
+      12.2,
+      -90.5
+    ],
+    "gate_east_xy": [
+      23.2,
+      -85.8
+    ],
+    "gate_span_m": 11.96,
+    "gate_closed_frac": 0.985,
+    "gate_post_asphalt_hits": 0
+  },
+  "comment4_5_cercas_svbc": {
+    "collection": "Realismo_Cerca_Estacionamiento_SVBC",
+    "hidden_old": [
+      "Estac_Oeste_Cerca_Perimetral_Malla_Ciclon",
+      "Estac_Oeste_Cerca_Perimetral_Postes_Rieles",
+      "Estac_Oeste_Cerca_Este_Norte_Malla_Ciclon",
+      "Estac_Oeste_Cerca_Este_Norte_Postes_Rieles",
+      "Estac_Oeste_Cerca_Empalme_MiniPlaza_Malla",
+      "Estac_Oeste_Cerca_Empalme_MiniPlaza_Postes",
+      "Estac_Oeste_Cerca_GSE_Sur_Malla_Ciclon",
+      "Estac_Oeste_Cerca_GSE_Sur_Postes_Rieles",
+      "Estac_Oeste_Cerca_Guardia_SW_Malla_Ciclon",
+      "Estac_Oeste_Cerca_Guardia_SW_Postes_Rieles"
+    ],
+    "total_length_m": 359.6,
+    "total_posts": 129,
+    "posts_on_roads": 0
+  },
+  "comment6_hvac_azotea": {
+    "collection": "Realismo_HVAC_Azotea_Hero",
+    "hidden_old": [
+      "Nave_Central_HVAC_Sur_Base",
+      "Nave_Central_HVAC_Sur_Plenum",
+      "Nave_Central_HVAC_Sur_Caja_O",
+      "Nave_Central_HVAC_Sur_Ducto_E",
+      "Nave_Central_Gabinete_Negro_Sur"
+    ],
+    "placed": [
+      "HVAC_Hero_Chiller_3Fan",
+      "HVAC_Hero_Condensadora_Vert"
+    ],
+    "images_sanitized": {
+      "checked": 39,
+      "resized_to_1k": 0,
+      "converted_to_L": 7,
+      "packed": 7
+    }
+  },
+  "integrity": {
+    "locked_mats_intact": true,
+    "max_matrix_delta": 0.0,
+    "twr_dual_preserved": true,
+    "unpacked_images": 0,
+    "respaldo_visible_objs": 143,
+    "isla_central_cesped_max_z": {
+      "Isla_Central_Cesped_NC": 0.14,
+      "Isla_Central_Cesped_NE": 0.14,
+      "Isla_Central_Cesped_NO": 0.14,
+      "Isla_Central_Cesped_SC": 0.14,
+      "Isla_Central_Cesped_SE": 0.14,
+      "Isla_Central_Cesped_SO": 0.14
+    },
+    "baer_1022_map_ok": true,
+    "sec05_excluded_interiors": {
+      "VL_Interior_APP": true,
+      "VL_Interior_PB_Ala_Este": true,
+      "VL_Interior_PA": true,
+      "VL_Interior_Comedor": true
+    },
+    "hvac_excluded_interiors": {
+      "VL_Interior_APP": true,
+      "VL_Interior_PB_Ala_Este": true,
+      "VL_Interior_PA": true,
+      "VL_Interior_Comedor": true,
+      "VL_Interior_TWR": true
+    }
+  }
+}

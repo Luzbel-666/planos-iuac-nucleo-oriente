@@ -423,26 +423,41 @@ def _process_one_image(item: dict[str, Any]) -> dict[str, Any]:
                 result["changed"] = True
                 return result
 
-            # Regla B — PNGs Non-Color escalares 8-bit escala de grises (AO/Roughness inflados) -> L JPEG;
-            # protege estrictamente PNG 16-bit, normales, ORM/ARM, alpha/mask y displacement.
+            # Regla B — Conversión universal a 1-canal Grayscale L (1 B/px en Cycles) para mapas Non-Color
+            # acromáticos (sin piso de 250 KB), protegiendo normales, ORM multicanal y alpha enlazado.
             if magic == "PNG" and not resized and cs != "sRGB":
                 is_protected_png = (
-                    is_png16_v2
-                    or already_opt_v2
-                    or has_alpha
-                    or im_work.mode not in ("L", "RGB")
-                    or orig_size <= 250_000
-                    or bool(NC_PROTECT_PNG_RE.search(item["name"]))
+                    already_opt_v2
+                    or (has_alpha and alpha_linked)
+                    or im_work.mode not in ("L", "RGB", "RGBA")
+                    or bool(re.search(r"(nor(?:mal)?(?:_?gl|_?dx)?|nrm\d*|orm|arm)", item["name"], re.I))
                 )
-                if (not is_protected_png) and _is_grayscale_8bit(im_work):
-                    ext = ".jpg"
-                    target_fmt = "JPEG"
-                    out_path = out_dir / f"std_{idx:04d}_{stem}{ext}"
-                    im_save = im_work.convert("L") if im_work.mode != "L" else im_work
-                    im_save.save(out_path, format="JPEG", quality=90, optimize=True, progressive=False)
-                    new_bytes = out_path.read_bytes()
-                    new_size = len(new_bytes)
-                    if new_size < int(orig_size * 0.55):
+                if not is_protected_png:
+                    im_check = im_work.convert("RGB") if im_work.mode == "RGBA" and not has_alpha else im_work
+                    if im_check.mode == "RGB":
+                        r_c, g_c, b_c = im_check.split()
+                        rg_max = ImageChops.difference(r_c, g_c).getextrema()[1]
+                        rb_max = ImageChops.difference(r_c, b_c).getextrema()[1]
+                        is_achrom = (rg_max <= 2 and rb_max <= 2)
+                    else:
+                        is_achrom = im_check.mode == "L"
+                    if is_achrom and im_check.mode != "L":
+                        is_ao_rough = bool(re.search(r"(ao|ambient|occlusion|rough|smooth|gloss)", item["name"], re.I))
+                        is_mask_alpha = bool(re.search(r"(mask|alpha|opac|metal|disp|height|bump)", item["name"], re.I))
+                        im_l = im_check.convert("L")
+                        use_jpg_l = is_ao_rough and (not is_mask_alpha) and max(w, h) >= 512
+                        if use_jpg_l:
+                            ext = ".jpg"
+                            target_fmt = "JPEG"
+                            out_path = out_dir / f"std_{idx:04d}_{stem}{ext}"
+                            im_l.save(out_path, format="JPEG", quality=90, optimize=True, progressive=False)
+                        else:
+                            ext = ".png"
+                            target_fmt = "PNG"
+                            out_path = out_dir / f"std_{idx:04d}_{stem}{ext}"
+                            im_l.save(out_path, format="PNG", optimize=True, compress_level=6)
+                        new_bytes = out_path.read_bytes()
+                        new_size = len(new_bytes)
                         result["out_path"] = str(out_path)
                         result["out_name"] = f"{stem}{ext}"
                         result["new_fmt"] = target_fmt
@@ -451,7 +466,6 @@ def _process_one_image(item: dict[str, Any]) -> dict[str, Any]:
                         result["pixel_sha256"] = _decoded_px_sha(out_path)
                         result["changed"] = True
                         return result
-                    out_path.unlink(missing_ok=True)
                 return result
 
             # Idempotencia: no re-comprimir JPEGs sRGB válidos ya optimizados si no se redimensionan
@@ -1156,17 +1170,17 @@ def _optimize_exr_images_native(
                 imset.file_format = "OPEN_EXR"
                 imset.color_depth = "16"
                 imset.color_mode = "RGB" if a_min >= 0.999 else "RGBA"
-                imset.exr_codec = "PIZ"
+                imset.exr_codec = "ZIP"
                 out_exr = exr_dir / f"hdri_{idx:03d}_{stem}.exr"
                 im.save_render(str(out_exr), scene=tmp_scene)
                 new_size = out_exr.stat().st_size if out_exr.is_file() else orig_size
                 if new_size > 24 * 1048576:
-                    out_dwaa = exr_dir / f"hdri_{idx:03d}_{stem}_dwaa.exr"
-                    imset.exr_codec = "DWAA"
-                    im.save_render(str(out_dwaa), scene=tmp_scene)
-                    if out_dwaa.is_file() and out_dwaa.stat().st_size < new_size:
-                        out_exr = out_dwaa
-                        new_size = out_dwaa.stat().st_size
+                    out_piz = exr_dir / f"hdri_{idx:03d}_{stem}_piz.exr"
+                    imset.exr_codec = "PIZ"
+                    im.save_render(str(out_piz), scene=tmp_scene)
+                    if out_piz.is_file() and out_piz.stat().st_size < new_size:
+                        out_exr = out_piz
+                        new_size = out_piz.stat().st_size
 
                 if new_size < int(orig_size * 0.85):
                     rel = bpy.data.images.load(str(out_exr))
@@ -1215,10 +1229,13 @@ def _optimize_exr_images_native(
                 )
                 imset = tmp_scene.render.image_settings
                 imset.file_format = "PNG"
-                imset.color_depth = "16"
-                imset.color_mode = "RGB" if a_min >= 0.999 else "RGBA"
+                imset.color_depth = "8"
+                is_scalar_exr = (orig_cs != "sRGB") and not bool(
+                    re.search(r"(nor(?:mal)?(?:_?gl|_?dx)?|nrm\d*|orm|arm)", im.name, re.I)
+                )
+                imset.color_mode = "BW" if (is_scalar_exr and a_min >= 0.999) else ("RGB" if a_min >= 0.999 else "RGBA")
                 imset.compression = 90
-                out_png = exr_dir / f"nc16_{idx:03d}_{stem}.png"
+                out_png = exr_dir / f"nc8_{idx:03d}_{stem}.png"
 
                 src_w, src_h = int(im.size[0]), int(im.size[1])
                 im_scaled = None

@@ -1,0 +1,30 @@
+{
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "blender_version": "3.6.23",
+  "elapsed_s": 4.7,
+  "world_and_sun": {
+    "world_mis": true,
+    "bg_diff": 0.72,
+    "sun_angle_deg": 0.53,
+    "sun_mis": true
+  },
+  "portals": {
+    "fixed_existing": 6,
+    "created_new": 8
+  },
+  "interior_lights": {
+    "spread_updated": 46,
+    "mis_enabled": 115,
+    "thermal_updated": 47,
+    "visible_glossy_disabled": 30
+  },
+  "pa_micro_disorder": {
+    "pa_desks_jittered": 90,
+    "mats_varied": [
+      "PA_Madera_Pupitre_Miel",
+      "PA_Silla_Tela_AzulRey",
+      "PA_Tope_Pupitre_Blanco",
+      "PA_Tope_Pupitre_Gris"
+    ]
+  }
+}

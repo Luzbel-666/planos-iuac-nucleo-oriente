@@ -12,15 +12,19 @@ Cola compartida en Google Drive: `<project_root>/renders/trabajo/_pool_t4/`
   - STOP_POOL.flag  interruptor global de parada limpia
 
 Reglas técnicas:
-  - Blender 4.5.9 LTS + AgX - Medium High Contrast + Cycles GPU (CUDA) +
-    OPENIMAGEDENOISE (RGB_ALBEDO_NORMAL, ACCURATE, GPU). Nunca usa denoiser OptiX.
-  - Subproceso Blender aislado por trabajo (--prune-excluded en pilot_shot).
-  - Auto-reintento puntual en tex-limit 512 si un pilot_shot sufre OOM (rc=-9).
+  - Blender 4.5+ (4.5.9 LTS) + AgX - Medium High Contrast + Cycles GPU (OPTIX -> CUDA -> CUDA+tile=256+frustum_cull)
+    + OPENIMAGEDENOISE (RGB_ALBEDO_NORMAL, ACCURATE, GPU). Nunca usa denoiser OptiX.
+  - Subproceso Blender aislado por trabajo (--prune-excluded + --frustum-cull).
+  - PROHIBIDO degradar calidad (nunca bajar de 128 spp, tex_limit=OFF, AgX ni caer a CPU).
+  - Protocolo de fallback en dos rutas vía `T4_HANDOFF_NEEDED.json`:
+      Ruta A: `SWAP_NEW_T4` (cuota/sesión/GPU perdida).
+      Ruta B: `ESCALATE_HIGHER_RAM_GPU` (OOM físico persistente tras intento #3; etiqueta requires_high_ram=True).
   - Solo librería estándar de Python 3.10+.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -56,10 +60,125 @@ PILOT_EXPECTED_FILES: dict[str, str] = {
     "P6": "P6_v6_1_int_app_simulador.png",
     "P7": "P7_v2_5_int_escalera_sol.png",
     "QA07": "QA07_ext_airside_apron_limpio.png",
+    "C1": "C1_v2_5_fachada_vidrio_2k.png",
+    "C2": "C2_v7_2_aerea_golden_2k.png",
+    "C3": "C3_v3_4_aula_pa_2k.png",
+    "C4": "C4_v4_1_recepcion_pb_2k.png",
+    "C5": "C5_v2_5_fachada_4k_stress.png",
 }
+
+LOSSLESS_RETRY_LADDER: tuple[tuple[str, int | None, bool], ...] = (
+    ("OPTIX", None, True),
+    ("CUDA", None, True),
+    ("CUDA", 256, True),
+)
 
 DEFAULT_LOCK_TTL_S = 600
 HEARTBEAT_INTERVAL_S = 25
+
+
+class T4HandoffError(RuntimeError):
+    """Error que activa el Protocolo de Fallback en Dos Rutas sin degradar calidad."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        action: str,
+        reason: str,
+        ram_peak_mb: float | None = None,
+        top_heavy: list[Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.action = action
+        self.reason = reason
+        self.ram_peak_mb = ram_peak_mb
+        self.top_heavy = list(top_heavy or [])
+
+
+def _host_ram_gb() -> float:
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("MemTotal:"):
+                return round(int(line.split()[1]) / (1024.0 * 1024.0), 2)
+    except Exception:
+        pass
+    return 12.67
+
+
+def _is_gpu_healthy() -> bool:
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        return res.returncode == 0 and bool(res.stdout.strip())
+    except Exception:
+        return False
+
+
+def write_handoff_needed(
+    pool_root: Path,
+    *,
+    action: str,
+    reason: str,
+    worker_id: str,
+    completed_items: list[str],
+    pending_items: list[str],
+    last_error: str,
+    resume_command: str,
+    ram_peak_mb: float | None = None,
+    top_heavy_objects_textures: list[Any] | None = None,
+) -> Path:
+    handoff_p = pool_root / "T4_HANDOFF_NEEDED.json"
+    payload: dict[str, Any] = {
+        "status": "T4_HANDOFF_REQUIRED",
+        "action": action,
+        "reason": reason,
+        "worker_id": worker_id,
+        "completed_items": completed_items,
+        "pending_items": pending_items,
+        "last_error": last_error,
+        "timestamp_utc": utc_now_iso(),
+        "resume_command": resume_command,
+    }
+    if action == "ESCALATE_HIGHER_RAM_GPU":
+        payload["ram_peak_mb"] = ram_peak_mb
+        payload["top_heavy_objects_textures"] = list(top_heavy_objects_textures or [])
+        payload["recommended_gpu"] = "Colab L4 (53 GB RAM)"
+    safe_write_json(handoff_p, payload)
+    return handoff_p
+
+
+def clear_handoff_if_satisfied(pool_root: Path, host_ram_gb: float) -> bool:
+    handoff_p = pool_root / "T4_HANDOFF_NEEDED.json"
+    if not handoff_p.is_file():
+        return False
+    data = safe_read_json(handoff_p) or {}
+    if data.get("action") == "ESCALATE_HIGHER_RAM_GPU" and host_ram_gb < 20.0:
+        return False
+    handoff_p.unlink(missing_ok=True)
+    return True
+
+
+def _verify_png_quick(path: Path) -> bool:
+    if not path.is_file() or path.stat().st_size <= 10_240:
+        return False
+    try:
+        import importlib.util
+
+        rp = REPO_STAGE_DIR / "scripts" / "iuac_core" / "render_profile.py"
+        if rp.is_file():
+            spec = importlib.util.spec_from_file_location("_iuac_rp_chk", str(rp))
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return bool(mod.verify_rendered_png(path).get("ok", False))
+    except Exception:
+        pass
+    return True
 
 
 def utc_now() -> datetime:
@@ -169,16 +288,36 @@ def sync_code_from_drive(project_root: Path) -> None:
     kit_dir = project_root / "04_Trabajo en equipo" / "Optimizacion_y_Sectores_2026-12-26" / "Piloto_L4_Iter1_Inputs"
     mapping = [
         (
-            [kit_dir / "render_piloto_l4.py", project_root / "scripts" / "realismo" / "render_piloto_l4.py"],
+            [project_root / "scripts" / "realismo" / "render_piloto_l4.py", kit_dir / "render_piloto_l4.py"],
             REPO_STAGE_DIR / "scripts" / "realismo" / "render_piloto_l4.py",
         ),
         (
-            [kit_dir / "sectores.py", project_root / "scripts" / "iuac_core" / "sectores.py"],
+            [project_root / "scripts" / "iuac_core" / "sectores.py", kit_dir / "sectores.py"],
             REPO_STAGE_DIR / "scripts" / "iuac_core" / "sectores.py",
         ),
         (
-            [kit_dir / "sectores_escena.json", project_root / "04_Trabajo en equipo" / "sectores_escena.json"],
+            [project_root / "scripts" / "iuac_core" / "render_profile.py"],
+            REPO_STAGE_DIR / "scripts" / "iuac_core" / "render_profile.py",
+        ),
+        (
+            [project_root / "scripts" / "iuac_core" / "texture_swap_4k.py"],
+            REPO_STAGE_DIR / "scripts" / "iuac_core" / "texture_swap_4k.py",
+        ),
+        (
+            [project_root / "scripts" / "iuac_core" / "frustum_culling.py"],
+            REPO_STAGE_DIR / "scripts" / "iuac_core" / "frustum_culling.py",
+        ),
+        (
+            [project_root / "scripts" / "iuac_core" / "lookdev_b45_hook.py"],
+            REPO_STAGE_DIR / "scripts" / "iuac_core" / "lookdev_b45_hook.py",
+        ),
+        (
+            [project_root / "04_Trabajo en equipo" / "sectores_escena.json", kit_dir / "sectores_escena.json"],
             REPO_STAGE_DIR / "04_Trabajo en equipo" / "sectores_escena.json",
+        ),
+        (
+            [project_root / "04_Trabajo en equipo" / "catalogo_hero_4k.json"],
+            REPO_STAGE_DIR / "04_Trabajo en equipo" / "catalogo_hero_4k.json",
         ),
         (
             [project_root / "colab" / "colab_video_render.py"],
@@ -195,15 +334,123 @@ def sync_code_from_drive(project_root: Path) -> None:
         print(f"[POOL] Synced {dst.name} ({dst.stat().st_size} B) desde {src.parent.name}/", flush=True)
 
 
-def ensure_local_blend(project_root: Path, blend_rel: str) -> Path:
+def _sync_dir_incremental(
+    src_dir: Path,
+    dst_dir: Path,
+    allowed_rel_files: set[str] | None = None,
+) -> int:
+    if not src_dir.is_dir():
+        return 0
+    copied = 0
+    if allowed_rel_files is not None:
+        candidates = []
+        for rel_s in sorted(allowed_rel_files):
+            rel_norm = str(rel_s).replace("\\", "/").lstrip("/")
+            if rel_norm.startswith("tex_base/"):
+                rel_norm = rel_norm[len("tex_base/") :]
+            f = src_dir / rel_norm
+            if f.is_file():
+                candidates.append((Path(rel_norm), f))
+    else:
+        candidates = [(f.relative_to(src_dir), f) for f in src_dir.rglob("*") if f.is_file()]
+
+    for rel, f in candidates:
+        dst = dst_dir / rel
+        if dst.is_file() and dst.stat().st_size == f.stat().st_size:
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dst.with_suffix(dst.suffix + ".part")
+        shutil.copy2(f, tmp)
+        os.replace(tmp, dst)
+        copied += 1
+    return copied
+
+
+def _sha256_file_quick(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(4 * 1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ensure_local_tex4k(project_root: Path) -> Path | None:
+    src = project_root / "escenas" / "assets" / "textures_4k_hero"
+    if not src.is_dir():
+        return None
+    dst = POOL_CACHE_DIR / "textures_4k_hero"
+    n = _sync_dir_incremental(src, dst)
+    if n:
+        print(f"[POOL] textures_4k_hero sincronizado incrementalmente ({n} archivos).", flush=True)
+    return dst
+
+
+def ensure_local_blend(
+    project_root: Path,
+    blend_rel: str,
+    *,
+    view_layer: str | None = None,
+    selective_vl_sync: bool = False,
+) -> Path:
     src = project_root / Path(blend_rel)
     if not src.is_file():
         raise FileNotFoundError(f"No existe el blend en Drive: {src}")
     POOL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    dst = POOL_CACHE_DIR / src.name
+
+    is_shared_release = (
+        src.parent.name == "releases"
+        and (src.parent.parent / "tex_base_shared").is_dir()
+    )
+    manifest_data: dict[str, Any] = {}
+    if is_shared_release:
+        rel_stem = src.name.replace("_UNPACKED.blend", "")
+        man_cand = src.parent / f"{rel_stem}_manifest.json"
+        if man_cand.is_file():
+            manifest_data = safe_read_json(man_cand) or {}
+        shared_src = src.parent.parent / "tex_base_shared"
+        shared_dst = POOL_CACHE_DIR / "render_pkg_t4" / "tex_base_shared"
+        allowed: set[str] | None = None
+        if selective_vl_sync and view_layer:
+            vl_map = manifest_data.get("view_layer_files") or {}
+            if isinstance(vl_map, dict) and view_layer in vl_map:
+                allowed = {str(x) for x in vl_map[view_layer]}
+        n_tex = _sync_dir_incremental(shared_src, shared_dst, allowed_rel_files=allowed)
+        if n_tex:
+            scope = f"VL={view_layer} selectivo" if allowed is not None else "completo"
+            print(f"[POOL] tex_base_shared sincronizado ({n_tex} archivos, {scope}).", flush=True)
+        dst = POOL_CACHE_DIR / "render_pkg_t4" / "releases" / src.name
+    elif "render_pkg_t4" in src.parent.name or src.name == "10_MAESTRO_T4_UNPACKED.blend":
+        man_cand = src.parent / "manifest_render_pkg.json"
+        if man_cand.is_file():
+            manifest_data = safe_read_json(man_cand) or {}
+        # Preservar nombre de carpeta padre para evitar colisiones entre render_pkg_t4 / l9 / l10
+        pkg_dst = POOL_CACHE_DIR / src.parent.name
+        allowed = None
+        if selective_vl_sync and view_layer:
+            vl_map = manifest_data.get("view_layer_files") or {}
+            if isinstance(vl_map, dict) and view_layer in vl_map:
+                allowed = {str(x) for x in vl_map[view_layer]}
+        n_tex = _sync_dir_incremental(src.parent / "tex_base", pkg_dst / "tex_base", allowed_rel_files=allowed)
+        if n_tex:
+            print(f"[POOL] {src.parent.name}/tex_base sincronizado incrementalmente ({n_tex} archivos).", flush=True)
+        dst = pkg_dst / src.name
+    else:
+        dst = POOL_CACHE_DIR / src.name
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
     src_sz = src.stat().st_size
+    expected_sha = str(manifest_data.get("blend_sha256") or "").strip().lower()
+    sidecar = dst.with_suffix(dst.suffix + ".sha256")
+
     if dst.is_file() and dst.stat().st_size == src_sz:
-        return dst
+        if not expected_sha:
+            return dst
+        if sidecar.is_file() and sidecar.read_text(encoding="utf-8").strip().lower() == expected_sha:
+            return dst
+        if _sha256_file_quick(dst).lower() == expected_sha:
+            sidecar.write_text(expected_sha + "\n", encoding="utf-8")
+            return dst
+
     t0 = time.time()
     print(f"[POOL] Copiando {src.name} ({src_sz / 1048576:.1f} MiB) a SSD local...", flush=True)
     tmp = dst.with_suffix(dst.suffix + ".part")
@@ -211,7 +458,12 @@ def ensure_local_blend(project_root: Path, blend_rel: str) -> Path:
     if tmp.stat().st_size != src_sz:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"Copia incompleta de {src.name}")
+    actual_sha = _sha256_file_quick(tmp).lower()
+    if expected_sha and actual_sha != expected_sha:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"SHA-256 mismatch al copiar {src.name}: got={actual_sha[:12]} exp={expected_sha[:12]}")
     os.replace(tmp, dst)
+    sidecar.write_text(actual_sha + "\n", encoding="utf-8")
     print(f"[POOL] Cache local lista en {time.time() - t0:.1f}s -> {dst}", flush=True)
     return dst
 
@@ -314,8 +566,7 @@ def pilot_output_exists(project_root: Path, job: dict[str, Any]) -> tuple[bool, 
     out_dir = project_root / Path(job["out_rel_dir"])
     fname = str(job.get("expected_file") or PILOT_EXPECTED_FILES.get(shot) or f"{shot}.png")
     out_p = out_dir / fname
-    ok = out_p.is_file() and out_p.stat().st_size > 10_240
-    return ok, out_p
+    return _verify_png_quick(out_p), out_p
 
 
 def try_claim_job(claimed_dir: Path, job_id: str, worker_id: str, ttl_s: int) -> tuple[Path | None, dict[str, Any] | None]:
@@ -359,15 +610,30 @@ def run_pilot_shot(
     golden_hdri: Path,
 ) -> dict[str, Any]:
     shot = str(job["shot"]).upper()
-    spp = int(job.get("spp", 64))
-    res = str(job.get("res", "1920x1080"))
-    tex_limit = str(job.get("tex_limit", "1024"))
+    spp = int(job.get("spp", 128))
+    res = str(job.get("res", "2560x1440"))
+    tex_limit = str(job.get("tex_limit", "OFF")).upper()
+    if tex_limit in ("", "NONE"):
+        tex_limit = "OFF"
     iter_num = int(job.get("iter", 1))
     blend_rel = str(job["blend_rel"])
     out_drive = project_root / Path(job["out_rel_dir"])
     out_drive.mkdir(parents=True, exist_ok=True)
 
-    local_blend = ensure_local_blend(project_root, blend_rel)
+    if not _is_gpu_healthy():
+        raise T4HandoffError(
+            "GPU perdida antes de iniciar pilot_shot",
+            action="SWAP_NEW_T4",
+            reason="GPU_LOST",
+        )
+
+    local_blend = ensure_local_blend(
+        project_root,
+        blend_rel,
+        view_layer=str(job.get("view_layer") or "") or None,
+        selective_vl_sync=bool(job.get("selective_vl_sync", False)),
+    )
+    tex4k_dir = ensure_local_tex4k(project_root)
     render_script = REPO_STAGE_DIR / "scripts" / "realismo" / "render_piloto_l4.py"
     if not render_script.is_file():
         raise FileNotFoundError(f"Falta render_piloto_l4.py en {render_script}")
@@ -377,15 +643,19 @@ def run_pilot_shot(
     out_local.mkdir(parents=True, exist_ok=True)
     shot_rep = f"pilot_shot_{shot}.json"
 
-    attempts = [tex_limit]
-    if tex_limit not in ("512", "256"):
-        attempts.append("512")
-
     last_rc = -1
-    used_tex = tex_limit
+    used_backend = "OPTIX"
+    used_tile = 0
     t0 = time.time()
-    for att_idx, tex in enumerate(attempts):
-        used_tex = tex
+    for att_idx, (backend, tile_ov, use_fc) in enumerate(LOSSLESS_RETRY_LADDER):
+        if not _is_gpu_healthy():
+            raise T4HandoffError(
+                f"GPU perdida durante intento {att_idx + 1} en {shot}",
+                action="SWAP_NEW_T4",
+                reason="GPU_LOST",
+            )
+        used_backend = backend
+        used_tile = int(tile_ov or 0)
         cmd = [
             str(B45_BIN), "-b", "--factory-startup",
             str(local_blend),
@@ -397,24 +667,49 @@ def run_pilot_shot(
             "--shots", shot,
             "--spp", str(spp),
             "--res", res,
-            "--tex-limit", str(tex),
-            "--backend", "CUDA",
+            "--tex-limit", tex_limit,
+            "--backend", backend,
             "--prune-excluded",
+            "--enable-b45-lookdev",
             "--report-name", shot_rep,
             "--out-dir", str(out_local),
             "--golden-hdri", str(golden_hdri),
         ]
-        print(f"[POOL] Render pilot_shot {shot} (tex={tex}, spp={spp}, res={res}) intento {att_idx + 1}/{len(attempts)}", flush=True)
+        if use_fc:
+            cmd.append("--frustum-cull")
+        if tile_ov is not None:
+            cmd.extend(["--tile-size", str(tile_ov)])
+        if tex4k_dir is not None and tex4k_dir.is_dir():
+            cmd.extend(["--tex4k-dir", str(tex4k_dir)])
+        print(
+            f"[POOL] Render pilot_shot {shot} (backend={backend}, tile={tile_ov or 'auto'}, fc={use_fc}, "
+            f"tex={tex_limit}, spp={spp}, res={res}) intento {att_idx + 1}/{len(LOSSLESS_RETRY_LADDER)}",
+            flush=True,
+        )
         last_rc = subprocess.call(cmd)
         if last_rc == 0:
             break
-        if last_rc in (-9, 137) and att_idx + 1 < len(attempts):
-            print(f"[POOL] OOM en {shot} con tex={tex} -> reintentando con tex={attempts[att_idx + 1]}...", flush=True)
+        if not _is_gpu_healthy():
+            raise T4HandoffError(
+                f"GPU perdida tras rc={last_rc} en {shot}",
+                action="SWAP_NEW_T4",
+                reason="GPU_LOST",
+            )
+        if att_idx + 1 < len(LOSSLESS_RETRY_LADDER):
+            nxt = LOSSLESS_RETRY_LADDER[att_idx + 1]
+            print(f"[POOL] Reintento SIN PERDIDA {shot}: rc={last_rc} -> backend={nxt[0]} tile={nxt[1] or 'auto'} fc={nxt[2]}", flush=True)
             continue
-        break
 
     if last_rc != 0:
-        raise RuntimeError(f"pilot_shot {shot} falló con rc={last_rc} (tex={used_tex})")
+        if last_rc in (-9, 137):
+            raise T4HandoffError(
+                f"OOM fisico persistente en {shot} tras escalera sin perdida (rc={last_rc})",
+                action="ESCALATE_HIGHER_RAM_GPU",
+                reason="HARDWARE_RAM_EXCEEDED",
+                ram_peak_mb=None,
+                top_heavy=[],
+            )
+        raise RuntimeError(f"pilot_shot {shot} falló con rc={last_rc} (backend={used_backend}, tex={tex_limit})")
 
     copied: list[str] = []
     for f in sorted(out_local.iterdir()):
@@ -433,7 +728,10 @@ def run_pilot_shot(
     return {
         "kind": "pilot_shot",
         "shot": shot,
-        "tex_limit_used": used_tex,
+        "backend_used": used_backend,
+        "tile_size_override": used_tile,
+        "tex_limit_used": tex_limit,
+        "spp": spp,
         "elapsed_s": round(time.time() - t0, 2),
         "copied_files": copied,
         "shot_meta": shot_meta,
@@ -444,7 +742,19 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
     blend_rel = str(job["blend_rel"])
     out_drive = project_root / Path(job["out_rel_dir"])
     out_drive.mkdir(parents=True, exist_ok=True)
-    local_blend = ensure_local_blend(project_root, blend_rel)
+    if not _is_gpu_healthy():
+        raise T4HandoffError(
+            "GPU perdida antes de iniciar video_chunk",
+            action="SWAP_NEW_T4",
+            reason="GPU_LOST",
+        )
+    local_blend = ensure_local_blend(
+        project_root,
+        blend_rel,
+        view_layer=str(job.get("view_layer") or "") or None,
+        selective_vl_sync=bool(job.get("selective_vl_sync", False)),
+    )
+    tex4k_dir = ensure_local_tex4k(project_root)
     video_script = REPO_STAGE_DIR / "colab" / "colab_video_render.py"
     if not video_script.is_file():
         raise FileNotFoundError(f"Falta colab_video_render.py en {video_script}")
@@ -453,39 +763,76 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
     f_start = int(job["frame_start"])
     f_end = int(job["frame_end"])
     f_step = int(job.get("frame_step", 2))
-    samples = int(job.get("samples", 48))
-    tex_limit = str(job.get("tex_limit", "1024"))
+    samples = int(job.get("samples", 128))
+    tex_limit = str(job.get("tex_limit", "OFF")).upper()
+    if tex_limit in ("", "NONE"):
+        tex_limit = "OFF"
     res_x = int(job.get("res_x", 1920))
     res_y = int(job.get("res_y", 1080))
 
-    cmd = [
-        str(B45_BIN), "-b", "--factory-startup",
-        str(local_blend),
-        "--python-exit-code", "1",
-        "--python", str(video_script),
-        "--",
-        "--preset", preset,
-        "--output-dir", str(out_drive),
-        "--frame-start", str(f_start),
-        "--frame-end", str(f_end),
-        "--frame-step", str(f_step),
-        "--samples", str(samples),
-        "--res-x", str(res_x),
-        "--res-y", str(res_y),
-        "--texture-limit", tex_limit,
-        "--backend", "CUDA",
-    ]
+    last_rc = -1
     t0 = time.time()
-    print(f"[POOL] Render video_chunk {preset} [{f_start}..{f_end} step {f_step}]", flush=True)
-    rc = subprocess.call(cmd)
-    if rc != 0:
-        raise RuntimeError(f"video_chunk {job['job_id']} falló con rc={rc}")
+    used_backend = "OPTIX"
+    for att_idx, (backend, tile_ov, use_fc) in enumerate(LOSSLESS_RETRY_LADDER):
+        used_backend = backend
+        cmd = [
+            str(B45_BIN), "-b", "--factory-startup",
+            str(local_blend),
+            "--python-exit-code", "1",
+            "--python", str(video_script),
+            "--",
+            "--preset", preset,
+            "--output-dir", str(out_drive),
+            "--existing-dir", str(out_drive),
+            "--start", str(f_start),
+            "--end", str(f_end),
+            "--step", str(f_step),
+            "--samples", str(samples),
+            "--res-x", str(res_x),
+            "--res-y", str(res_y),
+            "--texture-limit", tex_limit,
+            "--backend", backend,
+            "--prune-excluded",
+            "--no-placeholder",
+            "--enable-b45-lookdev",
+        ]
+        if use_fc:
+            cmd.append("--frustum-cull")
+        if tile_ov is not None:
+            cmd.extend(["--tile-size", str(tile_ov)])
+        if tex4k_dir is not None and tex4k_dir.is_dir():
+            cmd.extend(["--tex4k-dir", str(tex4k_dir)])
+        print(
+            f"[POOL] Render video_chunk {preset} [{f_start}..{f_end} step {f_step}] "
+            f"(backend={backend}, tile={tile_ov or 'auto'}, tex={tex_limit}, spp={samples})",
+            flush=True,
+        )
+        last_rc = subprocess.call(cmd)
+        if last_rc == 0:
+            break
+        if not _is_gpu_healthy():
+            raise T4HandoffError(
+                f"GPU perdida en video_chunk {job['job_id']} (rc={last_rc})",
+                action="SWAP_NEW_T4",
+                reason="GPU_LOST",
+            )
+    if last_rc != 0:
+        if last_rc in (-9, 137):
+            raise T4HandoffError(
+                f"OOM fisico persistente en video_chunk {job['job_id']} (rc={last_rc})",
+                action="ESCALATE_HIGHER_RAM_GPU",
+                reason="HARDWARE_RAM_EXCEEDED",
+            )
+        raise RuntimeError(f"video_chunk {job['job_id']} falló con rc={last_rc} (backend={used_backend})")
     return {
         "kind": "video_chunk",
         "preset": preset,
         "frame_start": f_start,
         "frame_end": f_end,
         "frame_step": f_step,
+        "backend_used": used_backend,
+        "tex_limit_used": tex_limit,
+        "samples": samples,
         "elapsed_s": round(time.time() - t0, 2),
     }
 
@@ -515,6 +862,8 @@ def main() -> int:
 
     worker_id = make_default_worker_id() if str(args.worker_id).lower() in ("", "auto") else str(args.worker_id).strip()
     gpu_info = check_gpu(require_gpu=bool(args.require_gpu))
+    host_ram_gb = _host_ram_gb()
+    clear_handoff_if_satisfied(pool_root, host_ram_gb)
     ensure_blender45()
     golden_hdri = ensure_golden_hdri()
     sync_code_from_drive(project_root)
@@ -581,6 +930,9 @@ def main() -> int:
                 if (done_dir / f"{job_id}.result.json").is_file():
                     job_path.unlink(missing_ok=True)
                     continue
+                if job.get("requires_high_ram") and host_ram_gb < 20.0:
+                    print(f"[POOL] Saltando {job_id} (requires_high_ram=True, host_ram={host_ram_gb} GiB)", flush=True)
+                    continue
 
                 lock_path, lock_data = try_claim_job(claimed_dir, job_id, worker_id, int(job.get("ttl_s", DEFAULT_LOCK_TTL_S)))
                 if lock_path is None or lock_data is None:
@@ -619,6 +971,35 @@ def main() -> int:
                     done_count += 1
                     hb.update_state(state="idle", current_job=None, jobs_done=done_count)
                     print(f"[POOL] DONE {job_id} por {worker_id}", flush=True)
+                except T4HandoffError as hf:
+                    completed_list = sorted(p.stem for p in done_dir.glob("*.result.json"))
+                    pending_list = sorted(p.stem for p in pending_dir.glob("*.json"))
+                    if hf.action == "ESCALATE_HIGHER_RAM_GPU":
+                        job["requires_high_ram"] = True
+                        job["last_error"] = str(hf)
+                        job["last_worker"] = worker_id
+                        safe_write_json(job_path, job)
+                        alert_msg = "[ALERTA_ESCALAR_RAM] NO relevar a otra T4 igual — escalar esta toma a GPU con más RAM (Colab L4 53 GB)"
+                    else:
+                        job["last_error"] = str(hf)
+                        job["last_worker"] = worker_id
+                        safe_write_json(job_path, job)
+                        alert_msg = "[ALERTA_T4_RELEVO] Se requiere nueva T4 — calidad intacta en 128 spp / 4K / tex=OFF"
+                    write_handoff_needed(
+                        pool_root,
+                        action=hf.action,
+                        reason=hf.reason,
+                        worker_id=worker_id,
+                        completed_items=completed_list,
+                        pending_items=pending_list,
+                        last_error=str(hf),
+                        resume_command=f"python colab/pool_t4_worker.py --project-root '{project_root}' --require-gpu",
+                        ram_peak_mb=hf.ram_peak_mb,
+                        top_heavy_objects_textures=hf.top_heavy,
+                    )
+                    hb.update_state(state="exhausted_needs_new_t4", current_job=None, last_error=str(hf))
+                    print(alert_msg, flush=True)
+                    return 2
                 except Exception as exc:
                     retries = int(job.get("retries", 0))
                     max_retries = int(job.get("max_retries", 2))

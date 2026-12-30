@@ -304,98 +304,101 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             pass
 
     def zone_tex_limit(z: str) -> str:
-        req = str(args.tex_limit).upper()
-        if req != "AUTO":
-            return req
-        if z in ("planta_alta", "pb_02b", "app_m5"):
-            return "2048"
-        return "1024"
+        req = str(args.tex_limit or "OFF").strip().upper()
+        if req in ("AUTO", "NONE", "OFF", "0", ""):
+            return "OFF"
+        return req
 
     def setup_cycles_l4(scene, tex_lim: str):
+        if tuple(bpy.app.version) < (4, 5, 0):
+            raise RuntimeError(
+                f"Regla inviolable: render_storyboard_l4_t4.py requiere Blender >= 4.5.0 para AgX/OIDN GPU; "
+                f"detectado {bpy.app.version_string}."
+            )
+        scene.view_settings.view_transform = "AgX"
+        if scene.view_settings.view_transform != "AgX":
+            raise RuntimeError(
+                f"Regla inviolable: view_transform debe ser 'AgX', activo '{scene.view_settings.view_transform}' (prohibido fallback Filmic)."
+            )
         try:
-            scene.view_settings.view_transform = "AgX"
-            try:
-                scene.view_settings.look = "AgX - Medium High Contrast"
-            except Exception:
-                scene.view_settings.look = "None"
+            scene.view_settings.look = "AgX - Medium High Contrast"
         except Exception:
-            scene.view_settings.view_transform = "Filmic"
-            try:
-                scene.view_settings.look = "Medium High Contrast"
-            except Exception:
-                scene.view_settings.look = "None"
+            scene.view_settings.look = "None"
         scene.view_settings.exposure = 0.0
         scene.view_settings.gamma = 1.0
 
         req_backend = str(args.backend).upper()
         if req_backend == "CPU":
-            backend_used = "CPU"
-            gpus_used = []
-            scene.render.engine = "CYCLES"
-            scene.cycles.device = "CPU"
-            scene.cycles.threads_mode = "AUTO"
-        else:
-            prefs = bpy.context.preferences.addons["cycles"].preferences
-            backend_used = "CPU"
-            gpus_used = []
-            host_ram = _host_ram_gib()
-            if req_backend == "CUDA" or (req_backend == "AUTO" and host_ram < 20.0):
-                backends_to_try = ("CUDA",)
-            else:
-                backends_to_try = ("OPTIX", "CUDA")
-            for backend in backends_to_try:
-                try:
-                    prefs.compute_device_type = backend
-                    prefs.get_devices()
-                    gpus = [d for d in prefs.devices if d.type == backend]
-                    if gpus:
-                        for d in prefs.devices:
-                            d.use = (d.type == backend)
-                            if d.use:
-                                gpus_used.append(f"{d.name} ({d.type})")
-                        backend_used = backend
-                        break
-                except Exception as e:
-                    print(f"[SB_L4_BL] Backend {backend} no disp: {e}", flush=True)
-            if backend_used == "CPU":
-                raise RuntimeError("No hay backend GPU Cycles disponible — abortando (sin fallback CPU).")
+            raise RuntimeError("Fallback CPU prohibido en Planos IUAC — use GPU NVIDIA (OPTIX/CUDA).")
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        backend_used = ""
+        gpus_used = []
+        backends_to_try = ("CUDA",) if req_backend == "CUDA" else ("OPTIX", "CUDA")
+        for backend in backends_to_try:
+            try:
+                prefs.compute_device_type = backend
+                prefs.get_devices()
+                gpus = [d for d in prefs.devices if d.type == backend]
+                if gpus:
+                    for d in prefs.devices:
+                        d.use = (d.type == backend)
+                        if d.use:
+                            gpus_used.append(f"{d.name} ({d.type})")
+                    backend_used = backend
+                    break
+            except Exception as e:
+                print(f"[SB_L4_BL] Backend {backend} no disp: {e}", flush=True)
+        if not backend_used:
+            raise RuntimeError("No hay backend GPU Cycles disponible — abortando (sin fallback CPU).")
 
-            scene.render.engine = "CYCLES"
-            scene.cycles.device = "GPU"
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "GPU"
         scene.cycles.samples = spp
         scene.cycles.use_adaptive_sampling = True
-        scene.cycles.adaptive_threshold = 0.03 if spp <= 20 else 0.018
+        scene.cycles.adaptive_threshold = 0.010 if spp >= 96 else (0.03 if spp <= 20 else 0.018)
         if hasattr(scene.cycles, "adaptive_min_samples"):
-            scene.cycles.adaptive_min_samples = min(16, spp)
+            scene.cycles.adaptive_min_samples = min(32 if spp >= 96 else 16, spp)
         scene.cycles.use_animated_seed = True
         if hasattr(scene.cycles, "pixel_filter_type"):
             scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
         if hasattr(scene.cycles, "filter_width"):
             scene.cycles.filter_width = 1.00
+        if hasattr(scene.cycles, "sample_clamp_direct"):
+            scene.cycles.sample_clamp_direct = 0.0
+        if hasattr(scene.cycles, "sample_clamp_indirect"):
+            scene.cycles.sample_clamp_indirect = 10.0
+        if hasattr(scene.cycles, "caustics_reflective"):
+            scene.cycles.caustics_reflective = False
+        if hasattr(scene.cycles, "caustics_refractive"):
+            scene.cycles.caustics_refractive = False
+        if hasattr(scene.cycles, "blur_glossy"):
+            scene.cycles.blur_glossy = 0.5
 
-        # Siempre OPENIMAGEDENOISE (GPU en CUDA/OPTIX, CPU si backend=CPU)
+        # Siempre OPENIMAGEDENOISE GPU
         scene.cycles.use_denoising = True
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         if hasattr(scene.cycles, "denoising_prefilter"):
             scene.cycles.denoising_prefilter = "ACCURATE"
         if hasattr(scene.cycles, "denoising_use_gpu"):
-            scene.cycles.denoising_use_gpu = (backend_used != "CPU")
-        oidn_mode = "OIDN CPU" if backend_used == "CPU" else "OIDN GPU"
+            scene.cycles.denoising_use_gpu = True
+        oidn_mode = "OIDN GPU"
 
-        scene.cycles.max_bounces = 10
-        scene.cycles.diffuse_bounces = 5
-        scene.cycles.glossy_bounces = 5
-        scene.cycles.transmission_bounces = 8
-        scene.cycles.transparent_max_bounces = 12
+        is_int = zone_name in ("staircase_fpv", "planta_alta", "pb_02b", "app_m5", "twr_sim", "twr_real_golden")
+        scene.cycles.max_bounces = 12 if is_int else 10
+        scene.cycles.diffuse_bounces = 6 if is_int else 4
+        scene.cycles.glossy_bounces = 6 if is_int else 5
+        scene.cycles.transmission_bounces = 10 if is_int else 8
+        scene.cycles.transparent_max_bounces = 16
         if hasattr(scene.cycles, "volume_bounces"):
             scene.cycles.volume_bounces = 0
         if hasattr(scene.cycles, "use_light_tree"):
-            scene.cycles.use_light_tree = False
+            scene.cycles.use_light_tree = True
         if hasattr(scene.cycles, "texture_limit_render"):
             scene.cycles.texture_limit_render = tex_lim
+        eff_tile = int(getattr(args, "tile_size", 0)) if int(getattr(args, "tile_size", 0)) > 0 else (512 if res_x >= 3200 else 1024)
         scene.cycles.use_auto_tile = True
-        scene.cycles.tile_size = 1024
+        scene.cycles.tile_size = eff_tile
 
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 0
@@ -409,7 +412,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
 
         print(
             f"[SB_L4_BL] Blender={bpy.app.version_string} | CM={scene.view_settings.view_transform}/{scene.view_settings.look} "
-            f"| Backend={backend_used} {gpus_used} | {oidn_mode} | {res_x}x{res_y} | {spp} spp | tex={tex_lim} | zone={zone_name}",
+            f"| Backend={backend_used} {gpus_used} | {oidn_mode} | {res_x}x{res_y} | {spp} spp | "
+            f"tex={tex_lim} | tile={eff_tile} | zone={zone_name}",
             flush=True,
         )
         return backend_used
@@ -910,6 +914,10 @@ def _run_in_blender(args: argparse.Namespace) -> int:
 
     def _resolve_golden_hdri():
         cands = [golden_hdri_path]
+        if getattr(args, "tex4k_dir", ""):
+            t4h = Path(args.tex4k_dir) / "hdris"
+            cands.append(t4h / "qwantani_late_afternoon_puresky_4k_half16_zip.exr")
+            cands.append(t4h / "qwantani_late_afternoon_puresky_4k.exr")
         if len(here_parents) >= 3:
             ph_dir = here_parents[2] / "escenas" / "assets" / "polyhaven_realismo" / "hdris"
             cands.append(ph_dir / "qwantani_late_afternoon_puresky_4k.exr")
@@ -1438,6 +1446,56 @@ def _run_in_blender(args: argparse.Namespace) -> int:
     if args.prune_excluded:
         prune_excluded_in_memory(scene, target_vl)
 
+    def _load_sb_mod(mod_name: str, rel_subpath: str):
+        for root_cand in cand_roots:
+            mp = root_cand / rel_subpath
+            if mp.is_file():
+                try:
+                    spec_m = importlib.util.spec_from_file_location(mod_name, str(mp))
+                    if spec_m and spec_m.loader:
+                        m = importlib.util.module_from_spec(spec_m)
+                        sys.modules[mod_name] = m
+                        spec_m.loader.exec_module(m)
+                        return m
+                except Exception as exc:
+                    print(f"[SB_L4_BL] WARN no se pudo cargar {mp}: {exc}", flush=True)
+        return None
+
+    fc_mod = _load_sb_mod("iuac_core_fc_sb", "scripts/iuac_core/frustum_culling.py")
+    ts_mod = _load_sb_mod("iuac_core_ts_sb", "scripts/iuac_core/texture_swap_4k.py")
+    hk_mod = _load_sb_mod("iuac_core_hk_sb", "scripts/iuac_core/lookdev_b45_hook.py")
+
+    in_frustum_imgs_sb: set[str] | None = None
+    if getattr(args, "frustum_cull", False) and fc_mod is not None:
+        zone_cams = []
+        for sid_c in selected:
+            sp_c = catalog.get(sid_c)
+            if not sp_c:
+                continue
+            ce = bpy.data.objects.get(sp_c["cam_existing"]) if sp_c.get("cam_existing") else None
+            if ce is None or ce.type != "CAMERA":
+                ce = make_cam(scene, f"_SB_L4_CAM_{sid_c}", sp_c["loc"], sp_c["tgt"], sp_c["lens"], sp_c["fstop"])
+            if ce not in zone_cams:
+                zone_cams.append(ce)
+        if zone_cams:
+            fc_res = fc_mod.apply_safe_frustum_culling(bpy, scene, cameras=zone_cams, margin=float(getattr(args, "frustum_margin", 0.30)))
+            in_frustum_imgs_sb = set(fc_res.get("in_frustum_images", []))
+            print(f"[SB_L4_BL] FRUSTUM_CULL: in={fc_res['in_frustum_count']} keep={fc_res['reflection_shadow_keep_count']} pruned={fc_res['safe_pruned_count']}", flush=True)
+
+    if getattr(args, "tex4k_dir", "") and ts_mod is not None and Path(args.tex4k_dir).is_dir():
+        sw = ts_mod.apply_hero_4k_swap(
+            bpy,
+            tex4k_dir=Path(args.tex4k_dir),
+            max_extra_vram_mb=float(getattr(args, "max_4k_vram_mb", 2800.0)),
+            zone=zone_name,
+            in_frustum_images=in_frustum_imgs_sb,
+        )
+        print(f"[SB_L4_BL] SWAP_4K: swapped={sw['swapped_count']} +vram={sw['est_added_vram_mb']}MB", flush=True)
+
+    if getattr(args, "enable_b45_lookdev", False) and hk_mod is not None:
+        hk_res = hk_mod.apply_b45_lookdev_hook(bpy, scene, sky_mode=str(getattr(args, "sky_mode", "auto")))
+        print(f"[SB_L4_BL] B45_HOOK: {json.dumps(hk_res)}", flush=True)
+
     # Reemplazo in-memory de pantallas M5 con displays ATC realistas (NUNCA guarda el .blend)
     if zone_name == "app_m5" and getattr(args, "m5_screens_dir", ""):
         scr_dir = Path(args.m5_screens_dir)
@@ -1642,8 +1700,18 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--probe", action="store_true", default=env_probe)
     ap.add_argument("--spp", type=int, default=int(os.environ.get("SB_SPP", "0")))
     ap.add_argument("--res", default=os.environ.get("SB_RES", ""))
-    ap.add_argument("--tex-limit", default=os.environ.get("SB_TEX_LIMIT", "AUTO"))
-    ap.add_argument("--backend", default=os.environ.get("SB_BACKEND", "AUTO"), choices=["AUTO", "OPTIX", "CUDA", "CPU"])
+    ap.add_argument("--tex-limit", default=os.environ.get("SB_TEX_LIMIT", "OFF"))
+    ap.add_argument("--backend", default=os.environ.get("SB_BACKEND", "OPTIX"), choices=["AUTO", "OPTIX", "CUDA"])
+    ap.add_argument("--tile-size", type=int, default=0)
+    ap.add_argument("--frustum-cull", dest="frustum_cull", action="store_true", default=True)
+    ap.add_argument("--no-frustum-cull", dest="frustum_cull", action="store_false")
+    ap.add_argument("--frustum-margin", type=float, default=0.30)
+    ap.add_argument("--tex4k-dir", default=os.environ.get("SB_TEX4K_DIR", ""))
+    ap.add_argument("--max-4k-vram-mb", type=float, default=2800.0)
+    ap.add_argument("--enable-b45-lookdev", action="store_true")
+    ap.add_argument("--sky-mode", default="auto", choices=["auto", "hdri4k", "nishita"])
+    ap.add_argument("--handoff-path", default="")
+    ap.add_argument("--worker-id", default=os.environ.get("T4_WORKER_ID", "sb_l4_t4"))
     ap.add_argument("--skip-existing", action="store_true", default=env_skip)
     ap.add_argument("--isolated-per-shot", action="store_true", default=env_iso)
     ap.add_argument("--prune-excluded", action="store_true")
@@ -1688,7 +1756,22 @@ def _sync_dir_to_drive(local_dir: Path, drive_dir: Path) -> None:
     print(f"[SB_L4] Sync Drive -> {drive_dir} ({cnt} archivos actualizados)", flush=True)
 
 
-def _run_blender_subproc(blend_p: Path, zone: str, shots: list[str], args: argparse.Namespace, out_local: Path, golden_p: Path, report_name: str) -> int:
+def _run_blender_subproc(
+    blend_p: Path,
+    zone: str,
+    shots: list[str],
+    args: argparse.Namespace,
+    out_local: Path,
+    golden_p: Path,
+    report_name: str,
+    *,
+    backend_override: str | None = None,
+    tile_override: int | None = None,
+) -> int:
+    bk = str(backend_override or args.backend).upper()
+    if bk == "AUTO":
+        bk = "OPTIX"
+    eff_tile = int(tile_override) if tile_override is not None else int(getattr(args, "tile_size", 0))
     cmd = [
         str(B45_BIN), "-b", "--factory-startup",
         str(blend_p),
@@ -1701,18 +1784,47 @@ def _run_blender_subproc(blend_p: Path, zone: str, shots: list[str], args: argpa
         "--spp", str(args.spp),
         "--res", str(args.res),
         "--tex-limit", str(args.tex_limit),
-        "--backend", str(args.backend).upper(),
+        "--backend", bk,
+        "--tile-size", str(eff_tile),
+        "--frustum-margin", str(getattr(args, "frustum_margin", 0.30)),
+        "--max-4k-vram-mb", str(getattr(args, "max_4k_vram_mb", 2800.0)),
+        "--sky-mode", str(getattr(args, "sky_mode", "auto")),
         "--report-name", report_name,
         "--out-dir", str(out_local),
         "--golden-hdri", str(golden_p),
         "--prune-excluded",
     ]
+    if getattr(args, "frustum_cull", True):
+        cmd.append("--frustum-cull")
+    else:
+        cmd.append("--no-frustum-cull")
+    if getattr(args, "tex4k_dir", ""):
+        cmd.extend(["--tex4k-dir", str(args.tex4k_dir)])
+    if getattr(args, "enable_b45_lookdev", False):
+        cmd.append("--enable-b45-lookdev")
     if args.skip_existing:
         cmd.append("--skip-existing")
     if getattr(args, "m5_screens_dir", ""):
         cmd.extend(["--m5-screens-dir", str(args.m5_screens_dir)])
-    print(f"[SB_L4] >>> Subproceso zona={zone} shots={shots} res={args.res} spp={args.spp}", flush=True)
+    print(f"[SB_L4] >>> Subproceso zona={zone} shots={shots} res={args.res} spp={args.spp} bk={bk} tile={eff_tile or 'auto'}", flush=True)
     return subprocess.call(cmd)
+
+
+def _write_sb_handoff(handoff_p: Path, *, action: str, reason: str, worker_id: str, completed: list[str], pending: list[str], last_error: str) -> None:
+    payload = {
+        "status": "T4_HANDOFF_REQUIRED",
+        "action": action,
+        "reason": reason,
+        "worker_id": worker_id,
+        "completed_items": completed,
+        "pending_items": pending,
+        "last_error": last_error,
+        "recommended_gpu": "Colab L4 (53 GB RAM)" if action == "ESCALATE_HIGHER_RAM_GPU" else "Tesla T4",
+    }
+    handoff_p.parent.mkdir(parents=True, exist_ok=True)
+    handoff_p.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tag = "[ALERTA_ESCALAR_RAM]" if action == "ESCALATE_HIGHER_RAM_GPU" else "[ALERTA_T4_RELEVO]"
+    print(f"{tag} action={action} reason={reason} -> {handoff_p}", flush=True)
 
 
 def main() -> int:
@@ -1751,10 +1863,15 @@ def main() -> int:
         grouped.setdefault(z, []).append(sid)
 
     host_ram = _host_ram_gib()
-    if str(args.backend).upper() == "AUTO" and host_ram < 20.0:
-        args.backend = "CUDA"
+    if str(args.backend).upper() == "AUTO":
+        args.backend = "OPTIX"
+    handoff_p = (
+        Path(args.handoff_path)
+        if getattr(args, "handoff_path", "")
+        else (DRIVE_ROOT / "renders" / "trabajo" / "_pool_t4" / "T4_HANDOFF_NEEDED.json" if DRIVE_ROOT.is_dir() else out_local / "T4_HANDOFF_NEEDED.json")
+    )
     print(
-        f"[SB_L4] host_ram={host_ram:.1f} GiB | backend={args.backend} | out={out_local} | "
+        f"[SB_L4] host_ram={host_ram:.1f} GiB | backend={args.backend} | tex={args.tex_limit} | out={out_local} | "
         f"drive={out_drive} | zones={list(grouped.keys())} | total_shots={sum(len(v) for v in grouped.values())}",
         flush=True,
     )
@@ -1782,15 +1899,32 @@ def main() -> int:
         else:
             rc = _run_blender_subproc(blend_p, z, shots, args, out_local, golden_p, z_rep)
         if rc != 0:
-            # Fallback automatico OOM: reintentar 1 shot por subproceso aislado
-            print(f"[SB_L4] WARN zona {z} rc={rc} -> reintentando 1 shot por subproceso...", flush=True)
+            # Escalera sin perdida por shot aislado: OPTIX -> CUDA -> CUDA + tile=256 + frustum_cull
+            print(f"[SB_L4] WARN zona {z} rc={rc} -> reintentando 1 shot por subproceso (sin perdida)...", flush=True)
             for sid in shots:
                 p_out = out_local / f"{sid}.png"
                 if args.skip_existing and p_out.is_file() and p_out.stat().st_size > 50_000:
                     continue
                 s_rep = f"manifest_shot_{sid}.json"
-                rc_s = _run_blender_subproc(blend_p, z, [sid], args, out_local, golden_p, s_rep)
+                ladder = (("OPTIX", None), ("CUDA", None), ("CUDA", 256)) if str(args.backend).upper() == "OPTIX" else (("CUDA", None), ("CUDA", 256))
+                rc_s = 1
+                for l_bk, l_tile in ladder:
+                    rc_s = _run_blender_subproc(blend_p, z, [sid], args, out_local, golden_p, s_rep, backend_override=l_bk, tile_override=l_tile)
+                    if rc_s == 0:
+                        break
                 if rc_s != 0:
+                    gpu_chk = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True)
+                    action = "SWAP_NEW_T4" if gpu_chk.returncode != 0 else ("ESCALATE_HIGHER_RAM_GPU" if rc_s in (-9, 137) else "SWAP_NEW_T4")
+                    reason = "GPU_LOST" if gpu_chk.returncode != 0 else ("HARDWARE_RAM_EXCEEDED" if rc_s in (-9, 137) else "SESSION_DISCONNECTED")
+                    _write_sb_handoff(
+                        handoff_p,
+                        action=action,
+                        reason=reason,
+                        worker_id=str(getattr(args, "worker_id", "sb_l4_t4")),
+                        completed=sorted(by_id.keys()),
+                        pending=[sid],
+                        last_error=f"Blender fallo en shot {sid} (zona {z}) con rc={rc_s}",
+                    )
                     raise RuntimeError(f"Blender fallo en shot {sid} (zona {z}) con rc={rc_s}")
                 sp = out_local / s_rep
                 if sp.is_file():

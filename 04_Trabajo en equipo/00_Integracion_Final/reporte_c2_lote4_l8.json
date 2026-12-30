@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "blend_output": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "blend_size_mb": 888.48,
+  "preview_sphere_removed": true,
+  "grass_tpl_remaining_count": 7,
+  "grass_tpl_remaining": [
+    "grass_medium_02_e_geo",
+    "grass_medium_02_e",
+    "grass_medium_02_d_geo",
+    "grass_medium_02_d",
+    "grass_medium_02_c_geo",
+    "grass_medium_02_c",
+    "grass_medium_02_b_geo"
+  ],
+  "hidden_palms": [
+    "SVBC_Anexo_Palma_Frente_1",
+    "SVBC_Anexo_Palma_Frente_2"
+  ],
+  "pruned_anexo_oeste_veg": {
+    "Veg_AnexoOeste_Arbustos": {
+      "before": 53,
+      "removed": 3,
+      "after": 50
+    },
+    "Veg_AnexoOeste_GramaVerde": {
+      "before": 140,
+      "removed": 6,
+      "after": 134
+    },
+    "Veg_AnexoOeste_PastoSeco": {
+      "before": 91,
+      "removed": 5,
+      "after": 86
+    }
+  },
+  "seal_object": "M3_Av_Sello_Asfalto_Mediana_RNW",
+  "seal_collection": "M3_Macro_Terreno_y_Vialidad",
+  "seal_stations_count": 18,
+  "seal_bad_top_normals": 0,
+  "exposed_hom_or_ort_count": 0,
+  "raycast_grid_X85_95_Y32_36": [
+    "Y=32: ACC(-0.010) SEL(-0.030) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019)",
+    "Y=33: ACC(-0.010) SEL(-0.030) SEL(-0.030) SEL(-0.030) SEL(-0.030) HUB(-0.010) HUB(-0.010) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019)",
+    "Y=34: ACC(-0.010) SEL(-0.031) SEL(-0.030) SEL(-0.030) SEL(-0.031) HUB(-0.010) HUB(-0.010) ISL(0.140) HUB(-0.010) HUB(-0.010) HUB(-0.010)",
+    "Y=35: ACC(-0.010) RNW(-0.019) SEL(-0.030) SEL(-0.030) SEL(-0.030) SEL(-0.030) HUB(-0.010) ISL(0.140) ISL(0.140) ISL(0.140) ISL(0.140)",
+    "Y=36: ACC(-0.010) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) RNW(-0.019) SEL(-0.030) SEL(-0.030) HUB(-0.010) ISL(0.140) ISL(0.140)"
+  ],
+  "images_before": 2365,
+  "images_after": 2365,
+  "facades_intact": true,
+  "locked_materials_intact": true,
+  "anchor_max_delta": 0.0,
+  "unpacked_images": 0,
+  "isla_central_cesped_z": {
+    "Isla_Central_Cesped_NC": 0.14,
+    "Isla_Central_Cesped_NE": 0.14,
+    "Isla_Central_Cesped_NO": 0.14,
+    "Isla_Central_Cesped_SC": 0.14,
+    "Isla_Central_Cesped_SE": 0.14,
+    "Isla_Central_Cesped_SO": 0.14
+  }
+}

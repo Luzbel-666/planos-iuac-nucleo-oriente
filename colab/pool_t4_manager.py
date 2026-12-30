@@ -8,7 +8,8 @@ Solo librería estándar de Python 3.10+.
 Subcomandos:
   enqueue-pilot   Encola tomas individuales del piloto (P1..P5, P4B, QA07, etc.)
   enqueue-video   Encola bloques de frames para render de video reanudable
-  status          Muestra el estado en vivo de trabajos y workers
+  status          Muestra el estado en vivo de trabajos, workers y T4_HANDOFF_NEEDED.json
+  check-handoff   Inspecciona T4_HANDOFF_NEEDED.json diferenciando SWAP_NEW_T4 vs ESCALATE_HIGHER_RAM_GPU
   merge-pilot     Combina pilot_shot_*.json en pilot_l4_report.json
   requeue-failed  Re-encola trabajos en failed/ devolviéndolos a pending/
   stop            Crea STOP_POOL.flag para parada limpia de todos los workers
@@ -35,6 +36,11 @@ PILOT_EXPECTED_FILES: dict[str, str] = {
     "P6": "P6_v6_1_int_app_simulador.png",
     "P7": "P7_v2_5_int_escalera_sol.png",
     "QA07": "QA07_ext_airside_apron_limpio.png",
+    "C1": "C1_v2_5_fachada_vidrio_2k.png",
+    "C2": "C2_v7_2_aerea_golden_2k.png",
+    "C3": "C3_v3_4_aula_pa_2k.png",
+    "C4": "C4_v4_1_recepcion_pb_2k.png",
+    "C5": "C5_v2_5_fachada_4k_stress.png",
 }
 
 
@@ -95,10 +101,35 @@ def read_json(path: Path) -> dict[str, Any] | None:
         return None
 
 
+def _is_unpacked_l8_blend(blend_rel: str) -> bool:
+    low = (blend_rel or "").lower()
+    tokens = ("render_pkg_t4", "_unpacked.blend", "tex_base_shared", "l8_opt", "l9_", "l10_", "l11_")
+    return any(t in low for t in tokens)
+
+
+def _resolve_blend_rel(project_root: Path, blend_rel: str) -> str:
+    raw = str(blend_rel or "").strip()
+    if raw.lower() != "auto":
+        return raw.replace("\\", "/")
+    cur_p = project_root / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "CURRENT.json"
+    if cur_p.is_file():
+        data = read_json(cur_p) or {}
+        if data.get("blend_rel"):
+            return str(data["blend_rel"]).replace("\\", "/")
+    return "escenas/trabajo/00_realismo/render_pkg_t4/10_MAESTRO_T4_UNPACKED.blend"
+
+
 def cmd_enqueue_pilot(args: argparse.Namespace) -> int:
-    target_dir = Path(args.stage_dir) if args.stage_dir else pool_dirs(Path(args.project_root))["pending"]
+    proj_root = Path(args.project_root)
+    target_dir = Path(args.stage_dir) if args.stage_dir else pool_dirs(proj_root)["pending"]
     target_dir.mkdir(parents=True, exist_ok=True)
     shots = [s.strip().upper() for s in args.shots.split(",") if s.strip()]
+    eff_blend_rel = _resolve_blend_rel(proj_root, args.blend_rel)
+    is_l8 = _is_unpacked_l8_blend(eff_blend_rel)
+    eff_tex = str(args.tex_limit) if args.tex_limit else ("OFF" if is_l8 else "1024")
+    if eff_tex.upper() == "NONE":
+        eff_tex = "OFF"
+    eff_spp = int(args.spp) if args.spp > 0 else (128 if is_l8 else 64)
     created: list[str] = []
     for idx, shot in enumerate(shots, start=1):
         jid = f"pilot_iter{args.iter}_{idx:02d}_{shot}"
@@ -109,10 +140,10 @@ def cmd_enqueue_pilot(args: argparse.Namespace) -> int:
             "iter": int(args.iter),
             "shot": shot,
             "expected_file": PILOT_EXPECTED_FILES.get(shot, f"{shot}.png"),
-            "spp": int(args.spp),
+            "spp": eff_spp,
             "res": str(args.res),
-            "tex_limit": str(args.tex_limit),
-            "blend_rel": str(args.blend_rel).replace("\\", "/"),
+            "tex_limit": eff_tex,
+            "blend_rel": eff_blend_rel,
             "out_rel_dir": str(args.out_rel_dir).replace("\\", "/"),
             "max_retries": int(args.max_retries),
             "retries": 0,
@@ -122,15 +153,22 @@ def cmd_enqueue_pilot(args: argparse.Namespace) -> int:
         out_p = target_dir / f"{jid}.json"
         write_json(out_p, job)
         created.append(out_p.name)
-    print(f"[MANAGER] Encolados {len(created)} trabajos pilot_shot en {target_dir}:")
+    print(f"[MANAGER] Encolados {len(created)} trabajos pilot_shot en {target_dir} (spp={eff_spp}, tex={eff_tex}, blend={eff_blend_rel}):")
     for nm in created:
         print(f"  - {nm}")
     return 0
 
 
 def cmd_enqueue_video(args: argparse.Namespace) -> int:
-    target_dir = Path(args.stage_dir) if args.stage_dir else pool_dirs(Path(args.project_root))["pending"]
+    proj_root = Path(args.project_root)
+    target_dir = Path(args.stage_dir) if args.stage_dir else pool_dirs(proj_root)["pending"]
     target_dir.mkdir(parents=True, exist_ok=True)
+    eff_blend_rel = _resolve_blend_rel(proj_root, args.blend_rel)
+    is_l8 = _is_unpacked_l8_blend(eff_blend_rel)
+    eff_tex = str(args.tex_limit) if args.tex_limit else ("OFF" if is_l8 else "1024")
+    if eff_tex.upper() == "NONE":
+        eff_tex = "OFF"
+    eff_samples = int(args.samples) if args.samples > 0 else (128 if is_l8 else 48)
     created: list[str] = []
     chunk = max(1, int(args.chunk_frames))
     cur = int(args.frame_start)
@@ -147,11 +185,11 @@ def cmd_enqueue_video(args: argparse.Namespace) -> int:
             "frame_start": cur,
             "frame_end": f_hi,
             "frame_step": int(args.frame_step),
-            "samples": int(args.samples),
+            "samples": eff_samples,
             "res_x": int(args.res_x),
             "res_y": int(args.res_y),
-            "tex_limit": str(args.tex_limit),
-            "blend_rel": str(args.blend_rel).replace("\\", "/"),
+            "tex_limit": eff_tex,
+            "blend_rel": eff_blend_rel,
             "out_rel_dir": str(args.out_rel_dir).replace("\\", "/"),
             "max_retries": int(args.max_retries),
             "retries": 0,
@@ -163,8 +201,29 @@ def cmd_enqueue_video(args: argparse.Namespace) -> int:
         created.append(out_p.name)
         cur = f_hi + 1
         idx += 1
-    print(f"[MANAGER] Encolados {len(created)} bloques video_chunk en {target_dir}")
+    print(f"[MANAGER] Encolados {len(created)} bloques video_chunk en {target_dir} (samples={eff_samples}, tex={eff_tex}, blend={eff_blend_rel})")
     return 0
+
+
+def cmd_check_handoff(args: argparse.Namespace) -> int:
+    dirs = pool_dirs(Path(args.project_root))
+    hf_p = dirs["root"] / "T4_HANDOFF_NEEDED.json"
+    if not hf_p.is_file():
+        print("[MANAGER] Sin handoff pendiente (T4_HANDOFF_NEEDED.json no existe).")
+        return 0
+    data = read_json(hf_p) or {}
+    action = str(data.get("action", "UNKNOWN"))
+    if action == "SWAP_NEW_T4":
+        print(f"[ALERTA_T4_RELEVO] action=SWAP_NEW_T4 | reason={data.get('reason')} | worker={data.get('worker_id')}")
+    elif action == "ESCALATE_HIGHER_RAM_GPU":
+        print(
+            f"[ALERTA_ESCALAR_RAM] action=ESCALATE_HIGHER_RAM_GPU | reason={data.get('reason')} | "
+            f"ram_peak_mb={data.get('ram_peak_mb')} | recommended={data.get('recommended_gpu')}"
+        )
+    else:
+        print(f"[MANAGER] Handoff detectado: action={action} reason={data.get('reason')}")
+    print(json.dumps(data, indent=2, ensure_ascii=False))
+    return 2
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -179,6 +238,12 @@ def cmd_status(args: argparse.Namespace) -> int:
     fail = sorted(p.name for p in dirs["failed"].glob("*.json")) if dirs["failed"].is_dir() else []
     print(f"=== POOL T4 GRATIS: {dirs['root']} ===")
     print(f"STOP_POOL.flag : {'ACTIVO' if dirs['stop_flag'].is_file() else 'inactivo'}")
+    hf_p = dirs["root"] / "T4_HANDOFF_NEEDED.json"
+    if hf_p.is_file():
+        hd = read_json(hf_p) or {}
+        act = hd.get("action", "UNKNOWN")
+        tag = "[ALERTA_ESCALAR_RAM]" if act == "ESCALATE_HIGHER_RAM_GPU" else "[ALERTA_T4_RELEVO]"
+        print(f"{tag} T4_HANDOFF_NEEDED.json: action={act} reason={hd.get('reason')} pending={len(hd.get('pending_items', []))}")
     print(f"pending        : {len(pend)} {pend}")
     print(f"claimed        : {len(clmd)} {clmd}")
     print(f"done           : {len(done)} {done}")
@@ -265,12 +330,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     ep = sub.add_parser("enqueue-pilot", help="Encola tomas individuales de piloto")
     ep.add_argument("--iter", type=int, default=1)
-    ep.add_argument("--shots", default="P1,P2,P3,P4,P5,P4B,QA07")
-    ep.add_argument("--spp", type=int, default=64)
-    ep.add_argument("--res", default="1920x1080")
-    ep.add_argument("--tex-limit", default="1024")
-    ep.add_argument("--blend-rel", default="escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend")
-    ep.add_argument("--out-rel-dir", default="renders/trabajo/00_realismo_qa/piloto_l4_v3/iter_1")
+    ep.add_argument("--shots", default="C1,C2,C3,C4,C5")
+    ep.add_argument("--spp", type=int, default=0, help="0=auto (128 en L8/render_pkg_t4, 64 en L4).")
+    ep.add_argument("--res", default="2560x1440")
+    ep.add_argument("--tex-limit", default="", help="Vacio=auto (OFF en L8/render_pkg_t4, 1024 en L4).")
+    ep.add_argument("--blend-rel", default="auto", help="'auto' resuelve releases/CURRENT.json.")
+    ep.add_argument("--out-rel-dir", default="renders/trabajo/00_realismo_qa/validacion_l8_4k_t4")
     ep.add_argument("--priority", type=int, default=10)
     ep.add_argument("--max-retries", type=int, default=2)
     ep.add_argument("--stage-dir", default="")
@@ -282,11 +347,11 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--frame-end", type=int, required=True)
     ev.add_argument("--chunk-frames", type=int, default=120)
     ev.add_argument("--frame-step", type=int, default=2)
-    ev.add_argument("--samples", type=int, default=48)
+    ev.add_argument("--samples", type=int, default=0, help="0=auto (128 en L8/render_pkg_t4, 48 en L4).")
     ev.add_argument("--res-x", type=int, default=1920)
     ev.add_argument("--res-y", type=int, default=1080)
-    ev.add_argument("--tex-limit", default="1024")
-    ev.add_argument("--blend-rel", default="escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend")
+    ev.add_argument("--tex-limit", default="", help="Vacio=auto (OFF en L8/render_pkg_t4, 1024 en L4).")
+    ev.add_argument("--blend-rel", default="auto", help="'auto' resuelve releases/CURRENT.json.")
     ev.add_argument("--out-rel-dir", required=True)
     ev.add_argument("--priority", type=int, default=50)
     ev.add_argument("--max-retries", type=int, default=2)
@@ -296,6 +361,9 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("status", help="Estado en vivo de cola y workers")
     st.add_argument("--stale-seconds", type=int, default=180)
     st.set_defaults(func=cmd_status)
+
+    ch = sub.add_parser("check-handoff", help="Verifica T4_HANDOFF_NEEDED.json (SWAP_NEW_T4 vs ESCALATE_HIGHER_RAM_GPU)")
+    ch.set_defaults(func=cmd_check_handoff)
 
     mp = sub.add_parser("merge-pilot", help="Combina pilot_shot_*.json")
     mp.add_argument("--out-rel-dir", default="renders/trabajo/00_realismo_qa/piloto_l4_v3/iter_1")

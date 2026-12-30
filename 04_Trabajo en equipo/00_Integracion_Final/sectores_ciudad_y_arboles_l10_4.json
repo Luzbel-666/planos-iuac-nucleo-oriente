@@ -1,0 +1,321 @@
+{
+  "worker_id": "Worker_C",
+  "blender_version": "3.6.23",
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_4_CIUDAD_Y_ARBOLES.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_4_CIUDAD_Y_ARBOLES.blend",
+  "output_bytes": 987510538,
+  "output_mib": 941.76,
+  "elapsed_s": 9.73,
+  "integrity": {
+    "facade_intact": true,
+    "max_matrix_world_delta": 0.0,
+    "hide_render_changed_count": 0,
+    "missing_objects_count": 0,
+    "cameras_before": 125,
+    "cameras_after": 125,
+    "twr_dual_preserved": true,
+    "twr_dual_state": {
+      "REAL_hide_render": false,
+      "REAL_hide_viewport": false,
+      "SIM_hide_render": true,
+      "SIM_hide_viewport": true
+    },
+    "gn_refs_count": 43,
+    "gn_refs_intact": true,
+    "unpacked_images_count": 0
+  },
+  "organizacion": {
+    "created_collections": [],
+    "duplicates_before": {},
+    "moved_count": 0,
+    "unlinked_duplicates": [],
+    "preserved_subcollections": {
+      "01_Ext_Ala_Derecha_IUAC->Fachada_Este_34v_Modificada": true,
+      "PB_Ala_Este_02B_Integrada->PB_02B_Techos_LED": true,
+      "M2_TWR_Interior_Realista->M2_Sim_Hardware_Fijo": true,
+      "M2_TWR_Interior_Realista->M2_Sim_Estado_REAL": true,
+      "M2_TWR_Interior_Realista->M2_Sim_Estado_SIMULADOR": true,
+      "Realismo_Entorno_50km->Realismo_CONAS_GAES52_Sede": true
+    }
+  },
+  "camaras": {
+    "moved_this_run": {},
+    "totals_in_cam_subcols": {
+      "Cams_QA_Ext": 58,
+      "Cams_QA_Int": 34,
+      "Cams_Video": 0
+    }
+  },
+  "saneamiento_horizonte": {
+    "margin_m": 3.0,
+    "exclusion_meshes_count": 27,
+    "exclusion_meshes_sample": [
+      "ROAD:Asfalto_Borde_Oeste_Estac_Bismarckia",
+      "ROAD:B1_Orfa_SO_Rampa_Acceso",
+      "ROAD:B1_Orfa_SO_Rampa_Norte",
+      "ROAD:B3_SEG09C_CORR06_Loop_Terminal_Asfalto",
+      "ROAD:B3_SEG09C_CORR07_Rama_Este_EW_Asfalto",
+      "ROAD:B3_SEG09C_CORR08_Via_SW_SENIAT_Asfalto",
+      "ROAD:B3_SEG09C_CORR09_Galpones_Este_Asfalto",
+      "ROAD:INTB_Aero_Bulevar_Piso",
+      "ROAD:INTB_Av_Sur_Calzada",
+      "ROAD:Isleta_Central_Acceso_Terminal_Concreto",
+      "ROAD:M3_Av_Aeropuerto_Acceso_Estacionamiento",
+      "ROAD:M3_Av_Aeropuerto_Calzada_Norte",
+      "ROAD:M3_Av_Aeropuerto_Calzada_SE_Troncal",
+      "ROAD:M3_Av_Aeropuerto_Calzada_Sur",
+      "ROAD:M3_Av_Aeropuerto_Ramal_Distribuidor",
+      "ROAD:M3_Av_Aeropuerto_Ramal_Oeste_Retorno",
+      "ROAD:M3_Av_Aeropuerto_Ramal_SO",
+      "ROAD:M3_Av_Aeropuerto_Ramal_Terminal_NW",
+      "ROAD:Patio_Asfalto_Oeste_Subestacion",
+      "ROAD:Via_Acceso_Concreto_Porton_Hangares",
+      "ROAD:Via_Asfalto_Noroeste_Hangares",
+      "ROAD:Vialidad_Acceso_Terminal_Asfalto",
+      "ROAD:Vialidad_Acceso_Terminal_Rayado",
+      "SVBC_Calles_de_Rodaje",
+      "SVBC_Pistas_15_33_y_02_20"
+    ],
+    "objects": {
+      "Horizonte_Bosque_Perimetral": {
+        "found": true,
+        "pts_before": 977,
+        "pts_removed": 0,
+        "pts_after": 977,
+        "hits_removed_by_surface": {},
+        "hits_after_0m": 0,
+        "hits_after_margin": 0
+      },
+      "Horizonte_Palmas_Perimetral": {
+        "found": true,
+        "pts_before": 74,
+        "pts_removed": 0,
+        "pts_after": 74,
+        "hits_removed_by_surface": {},
+        "hits_after_0m": 0,
+        "hits_after_margin": 0
+      }
+    }
+  },
+  "view_layers_config": {
+    "created": [],
+    "total": 8,
+    "names": [
+      "ViewLayer",
+      "VL_Exterior_Aereo_50km",
+      "VL_Exterior_Cercano_Fachada",
+      "VL_Interior_PB_Ala_Este",
+      "VL_Interior_PA",
+      "VL_Interior_APP",
+      "VL_Interior_TWR",
+      "VL_Interior_Comedor"
+    ]
+  },
+  "diagnostico": {
+    "sectores_presentes": {
+      "SEC_01_Edificio_IUAC_Fachada_y_Estructura": true,
+      "SEC_02_Interiores_IUAC": true,
+      "SEC_03_Vialidad_Estacionamiento_y_Accesos": true,
+      "SEC_04_Macro_Zona_Deportiva_y_Comedor": true,
+      "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves": true,
+      "SEC_06_Vegetacion_y_Suelos_Cercanos": true,
+      "SEC_07_Entorno_50km_y_Horizonte": true,
+      "SEC_08_Iluminacion_Global_y_Camaras": true,
+      "SEC_09_Plantillas_Tecnicas_Ocultas": true
+    },
+    "todos_sectores_presentes": true,
+    "enlaces_duplicados": {},
+    "colecciones_sin_clasificar_raiz": [],
+    "por_sector": {
+      "SEC_01_Edificio_IUAC_Fachada_y_Estructura": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 12,
+        "objetos_unicos": 1220,
+        "mallas_visibles": 1076,
+        "luces_visibles": 19
+      },
+      "SEC_02_Interiores_IUAC": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 5,
+        "objetos_unicos": 4550,
+        "mallas_visibles": 3187,
+        "luces_visibles": 121
+      },
+      "SEC_03_Vialidad_Estacionamiento_y_Accesos": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 14,
+        "objetos_unicos": 501,
+        "mallas_visibles": 334,
+        "luces_visibles": 0
+      },
+      "SEC_04_Macro_Zona_Deportiva_y_Comedor": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 8,
+        "objetos_unicos": 3110,
+        "mallas_visibles": 1923,
+        "luces_visibles": 6
+      },
+      "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 16,
+        "objetos_unicos": 1319,
+        "mallas_visibles": 1221,
+        "luces_visibles": 0
+      },
+      "SEC_06_Vegetacion_y_Suelos_Cercanos": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 11,
+        "objetos_unicos": 497,
+        "mallas_visibles": 395,
+        "luces_visibles": 0
+      },
+      "SEC_07_Entorno_50km_y_Horizonte": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 5,
+        "objetos_unicos": 39,
+        "mallas_visibles": 21,
+        "luces_visibles": 0
+      },
+      "SEC_08_Iluminacion_Global_y_Camaras": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 11,
+        "objetos_unicos": 101,
+        "mallas_visibles": 3,
+        "luces_visibles": 4
+      },
+      "SEC_09_Plantillas_Tecnicas_Ocultas": {
+        "presente": true,
+        "hide_viewport": true,
+        "hide_render": true,
+        "colecciones_hijas": 10,
+        "objetos_unicos": 93,
+        "mallas_visibles": 47,
+        "luces_visibles": 0
+      }
+    },
+    "view_layers": {
+      "ViewLayer": {
+        "colecciones_excluidas": 0,
+        "objetos_activos": 11290,
+        "luces_visibles_activas": 150,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 16,
+        "respaldo_interior_effective_exclude": false,
+        "use_pass_mist": true
+      },
+      "VL_Exterior_Aereo_50km": {
+        "colecciones_excluidas": 41,
+        "objetos_activos": 6268,
+        "luces_visibles_activas": 29,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 16,
+        "respaldo_interior_effective_exclude": false,
+        "use_pass_mist": true
+      },
+      "VL_Exterior_Cercano_Fachada": {
+        "colecciones_excluidas": 50,
+        "objetos_activos": 6229,
+        "luces_visibles_activas": 29,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 16,
+        "respaldo_interior_effective_exclude": false,
+        "use_pass_mist": true
+      },
+      "VL_Interior_PB_Ala_Este": {
+        "colecciones_excluidas": 99,
+        "objetos_activos": 3613,
+        "luces_visibles_activas": 97,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_PA": {
+        "colecciones_excluidas": 104,
+        "objetos_activos": 2400,
+        "luces_visibles_activas": 81,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_APP": {
+        "colecciones_excluidas": 108,
+        "objetos_activos": 660,
+        "luces_visibles_activas": 17,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_TWR": {
+        "colecciones_excluidas": 36,
+        "objetos_activos": 6209,
+        "luces_visibles_activas": 33,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 16,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_Comedor": {
+        "colecciones_excluidas": 77,
+        "objetos_activos": 4225,
+        "luces_visibles_activas": 10,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      }
+    },
+    "sec05_excluido_en_interiores": {
+      "VL_Interior_APP": true,
+      "VL_Interior_PB_Ala_Este": true,
+      "VL_Interior_PA": true,
+      "VL_Interior_Comedor": true
+    },
+    "todos_interiores_sin_sec05": true,
+    "respaldo_interior_estado": {
+      "VL_Exterior_Aereo_50km": true,
+      "VL_Exterior_Cercano_Fachada": true,
+      "VL_Interior_APP": false,
+      "VL_Interior_PB_Ala_Este": false,
+      "VL_Interior_PA": false,
+      "VL_Interior_TWR": false,
+      "VL_Interior_Comedor": false
+    },
+    "todos_vl_iuac_root_activo": true,
+    "todos_vl_sol_activo": true
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "sync": {
+    "mode": "APPLIED",
+    "drive_root": "G:\\Mi unidad\\Planos IUAC",
+    "targets": [
+      "render_pkg_shared",
+      "library"
+    ],
+    "release_id": "",
+    "verify_hash": true,
+    "copied_count": 2398,
+    "copied_mb": 1468.57,
+    "skipped_unchanged": 0,
+    "sample_files": [
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0005eb9aad57c6e9_aula_hotel_color.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/003c688a5b4ac0e6_Fingerprints_05_3K.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/004d8d857dc5ec8e_PX_Plastic_Desktop_01_roughness.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/005bef1de6040ef7_LeadRedPlug_bake_orm.001.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/00802bf43a24e7bc_Painel.jpg_NC.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/009587ee4837d486_coffee_mug_normal.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/00ae86b372e5e3f4_Image_0.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/00d7779db410089a_shrub_03_nor_gl.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/00f409771b5d14a2_ESDsafe-2-gigapixel-scale-4_00x.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/00f62b2d9b8e00b2_glass_bake_n.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/00fb4128ec88cfbc_Operating_lever.004.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/01055235d09a7fa2_tire.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0123c886a72d1d7b_Neu.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/01240d03e1b43f08_shrub_04_alpha.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/018b97a1944ef6c6_Security_ring.005.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/01b7810351dd11d0_specs.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/01e4e3b71eb7d565_coffee_mug_normal.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/01ecb94093c60452_spray_colore.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0235a1b6eeb0dde0_CITATION_II_TEXTURE_5_T.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0241d33637260a93_TxtDial7_bake_orm.001.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0253e0bb6a1c0ebf_terbo1_bpl_Normal.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/02835bd9a7e1e10b_spruce_wood_rough_clean_roughness.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/029159d890d16329_backplate__bake_clr.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0291cedfa332f03f_SymCap_bake_orm.001.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/02991bed2a1ebcbf_LeadBlackTip_bake_orm.001.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/02a1189c975ddcdb_scuffed_cement_nor_gl_2k.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/02ac9b9c4e487a77_wood_r.png",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/02cc1b1b90bbcc0d_GWC_Burlington_Leather_Normal.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/02dbf2098ee123b3_indicator.jpg",
+      "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared/0304821f2861361e_street_lamp_01_metal-street_lamp_01_rough.001.jpg"
+    ]
+  }
+}

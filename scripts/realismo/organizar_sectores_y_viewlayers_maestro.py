@@ -71,7 +71,7 @@ def _parse_args() -> argparse.Namespace:
     )
     p.add_argument("--input", default="", help="Ruta informativa al .blend de entrada (normalmente pasado a blender -b).")
     p.add_argument("--output", required=True, help="Ruta de salida .blend (por defecto prohibido sobrescribir --input).")
-    p.add_argument("--report-json", required=True, help="Ruta al JSON de reporte y verificacion.")
+    p.add_argument("--report-json", default="", help="Ruta al JSON de reporte y verificacion (opcional: deriva de --output).")
     p.add_argument("--sectores-json", default="", help="Ruta opcional a sectores_escena.json.")
     p.add_argument("--margin-m", type=float, default=3.0, help="Margen lateral BVH en metros para filtrar arboles horizonte.")
     p.add_argument("--allow-overwrite", action="store_true", help="Permite sobrescribir el mismo archivo de entrada.")
@@ -421,7 +421,7 @@ def main() -> int:
     t0 = time.time()
     args = _parse_args()
     out_path = Path(args.output).resolve()
-    rep_path = Path(args.report_json).resolve()
+    rep_path = Path(args.report_json).resolve() if str(args.report_json).strip() else out_path.with_name(f"{out_path.stem}_sectores_report.json")
     in_path = Path(bpy.data.filepath).resolve() if bpy.data.filepath else None
 
     if in_path is not None and out_path == in_path and not args.allow_overwrite:
@@ -503,7 +503,15 @@ def main() -> int:
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rep_path.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(out_path), compress=True)
+    mesh_ops_path = REPO_ROOT / "scripts" / "iuac_core" / "mesh_ops.py"
+    spec_mo = importlib.util.spec_from_file_location("iuac_core_mesh_ops_sec", str(mesh_ops_path))
+    if spec_mo is not None and spec_mo.loader is not None:
+        mo_mod = importlib.util.module_from_spec(spec_mo)
+        spec_mo.loader.exec_module(mo_mod)
+        mo_mod.safe_save_blend(bpy, out_path, compress=True, allow_protected_name=bool(args.allow_overwrite))
+    else:
+        bpy.context.preferences.filepaths.save_version = 0
+        bpy.ops.wm.save_as_mainfile(filepath=str(out_path), compress=True)
     out_bytes = out_path.stat().st_size
 
     report = {

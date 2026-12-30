@@ -112,6 +112,50 @@
   "maestro_l4_expected_md5": "7d3c71caf60ebe6ecdadd2fd75999598",
   "maestro_l4_expected_sha256": "c3e76a1dc68ac7711e092252eca6e41527a239d86dc31c6b90fa797213818996",
   "maestro_l4_size_bytes": 1093670948,
+  "maestro_l8_activo": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+  "maestro_l8_expected_md5": "366d2dba8c3a2151d806a288b9a311a4",
+  "maestro_l8_expected_sha256": "b6964959946667373d740fc0585b41af33fa5993ee5d8ecb8fba2c3632b4ae15",
+  "maestro_l8_size_bytes": 939708050,
+  "maestro_l10_activo": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_3_DESUR_PLC.blend",
+  "maestro_l10_expected_md5": "6b2c9630542ff1ec47bc34802afe51be",
+  "maestro_l10_expected_sha256": "e2a50ae5d85fec97a8f5a0f92b5d4a1e4f5e7764f3c3296484ae58927bb6c344",
+  "maestro_l10_4_activo": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_4_CIUDAD_Y_ARBOLES.blend",
+  "maestro_l10_4_expected_md5": "c58e7540a788079b65c58684121c7e6b",
+  "maestro_l10_4_expected_sha256": "de68c99a8dc97f630bcab3e2644ddbe49b5e710456487dbcaff0cf6f91bd7e64",
+  "maestro_l10_5_activo": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend",
+  "maestro_l10_5_expected_md5": "2396d0ca48a29b2d625ca7db48bd6531",
+  "maestro_l10_5_expected_sha256": "6cc193617d0434a74f3620c87ebe6ca0100d1423cd9e43693d5de590c01e8674",
+  "maestro_l10_5_size_bytes": 988123653,
+  "render_pkg_t4_blend": "escenas/trabajo/00_realismo/render_pkg_t4/releases/10_MAESTRO_L10_5_GN_GALPONES_UNPACKED.blend",
+  "render_pkg_t4_current_json": "escenas/trabajo/00_realismo/render_pkg_t4/releases/CURRENT.json",
+  "flujo_modular_sectores": {
+    "schema_version": "2.0",
+    "aplica_desde": "L11+",
+    "maestro_congelado_base": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend",
+    "tex_base_shared_dir": "escenas/trabajo/00_realismo/render_pkg_t4/tex_base_shared",
+    "releases_dir": "escenas/trabajo/00_realismo/render_pkg_t4/releases",
+    "current_pointer": "escenas/trabajo/00_realismo/render_pkg_t4/releases/CURRENT.json",
+    "catalogo_assets_3d": "04_Trabajo en equipo/catalogo_assets_3d.json",
+    "library_root": "escenas/assets/library",
+    "runner_declarativo": "scripts/realismo/run_sector_pipeline.py",
+    "scripts_clave": {
+      "gate0_spec": "scripts/realismo/validar_spec_recinto.py",
+      "crear_sandbox": "scripts/realismo/crear_sandbox_recinto.py",
+      "gate3b_calidad": "scripts/realismo/auditar_calidad_recinto.py",
+      "gate3_5_precheck_local": "scripts/realismo/precheck_visual_local_eevee.py",
+      "integrar_modulo": "scripts/realismo/integrar_modulo_en_maestro.py",
+      "sanear_asset": "scripts/realismo/sanear_asset_libreria.py",
+      "sync_drive": "scripts/realismo/sincronizar_drive_incremental.py",
+      "colab_drive_bridge": "scripts/realismo/colab_drive_bridge.py"
+    },
+    "reglas_obligatorias": [
+      "UPLOAD_BEFORE_GPU (0 s GPU ociosa subiendo por SCP; prohibido .tar monolitico y chunks 25/50 MiB)",
+      "DRIVE_HASH_LOCK (md5 local == md5 nube antes de encender Colab)",
+      "Batch mono-zona persistente (--batch-same-zone en render_piloto_l4.py con use_persistent_data=True y frustum_culling)",
+      "Cero cajas placeholder (todos los vehiculos, HVAC, vegetacion y mobiliario desde catalogo_assets_3d.json)",
+      "Pre-check local 0 CU (Gate 3B + Gate 3.5 EEVEE con fallback automatico CYCLES_CPU_FAST) obligatorio antes de merge/Colab"
+    ]
+  },
   "etapas_l4_y_video": [
     {
       "id": "aplicar_lookdev_l4_v3",
@@ -137,14 +181,71 @@
       "script_en_main": true
     },
     {
-      "id": "construir_camaras_video_l4",
+      "id": "sanear_memoria_t4_l8",
       "orden": 9,
-      "descripcion": "Inyecta 28 planos V1/V2 recalibrados a PB_Ala_Este_02B_Integrada, toggle TWR y puertas animadas en derivado de video (sin tocar 10_L4).",
+      "descripcion": "Sanea fuga SEC_05, purga por alcanzabilidad real, convierte escalares a 1-canal L, HDRI half16 ZIP y SUBSURF<=1.",
+      "tipo": "python_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/sanear_memoria_t4_l8.py",
+      "owner": "Realismo/L8",
+      "input_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "output_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+      "script_en_main": true
+    },
+    {
+      "id": "aplicar_hiperrealismo_l8_weathering_y_contexto",
+      "orden": 10,
+      "descripcion": "Inyecta weathering procedural L8 (manto terracota, edificios vecinos con ventanas, micro-detalle terrenos, vidrios planos y bevels hero).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/aplicar_hiperrealismo_l8_weathering_y_contexto.py",
+      "owner": "Realismo/L8",
+      "output_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+      "script_en_main": true
+    },
+    {
+      "id": "mejorar_iluminacion_interiores_l8",
+      "orden": 11,
+      "descripcion": "Configura MIS, Light Portals, spread/IES, contraste térmico, visible_glossy=False en rellenos y micro-desorden de pupitres PA.",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/mejorar_iluminacion_interiores_l8.py",
+      "owner": "Realismo/L8",
+      "output_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+      "expected_md5_actual": "366d2dba8c3a2151d806a288b9a311a4",
+      "script_en_main": true
+    },
+    {
+      "id": "exportar_paquete_render_t4",
+      "orden": 12,
+      "descripcion": "Exporta paquete desempaquetado ligero T4 (238.08 MiB + tex_base/ + manifest_render_pkg.json, 0 rutas faltantes).",
+      "tipo": "blender_cli",
+      "blender_version": "3.6.23",
+      "script": "scripts/realismo/exportar_paquete_render_t4.py",
+      "owner": "Realismo/L8",
+      "input_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+      "output_default": "escenas/trabajo/00_realismo/render_pkg_t4/10_MAESTRO_T4_UNPACKED.blend",
+      "script_en_main": true
+    },
+    {
+      "id": "preparar_libreria_4k_hero",
+      "orden": 13,
+      "descripcion": "Descarga y codifica librería externa Hero 4K (Poly Haven / ambientCG CC0, HDRIs half16 ZIP) en escenas/assets/textures_4k_hero/.",
+      "tipo": "python_cli",
+      "script": "scripts/realismo/preparar_libreria_4k_hero.py",
+      "owner": "Realismo/L8",
+      "output_default": "escenas/assets/textures_4k_hero/manifest_4k_hero.json",
+      "script_en_main": true
+    },
+    {
+      "id": "construir_camaras_video_l4",
+      "orden": 14,
+      "descripcion": "Inyecta 28 planos V1/V2 recalibrados a PB_Ala_Este_02B_Integrada, toggle TWR y puertas animadas en derivado de video (desde L8_OPT, sin tocar 10_L4).",
       "tipo": "blender_cli",
       "blender_version": "3.6.23",
       "script": "scripts/video/construir_camaras_video.py",
       "owner": "Video/Worker M",
-      "input_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L4.blend",
+      "input_default": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
       "args_template": [
         "--mode",
         "build",
@@ -162,8 +263,8 @@
     },
     {
       "id": "render_pool_t4_y_compilacion",
-      "orden": 10,
-      "descripcion": "Render distribuido mono-zona en Pool T4 gratis (B4.5.9 + AgX + CUDA + OIDN GPU) y compilación FFmpeg (RIFE 2x por plano).",
+      "orden": 15,
+      "descripcion": "Render distribuido mono-zona en Pool T4 gratis (B4.5.9 + AgX + OPTIX con fallback CUDA + OIDN GPU + Swap 4K + frustum culling) y compilación FFmpeg (RIFE 2x por plano).",
       "tipo": "distributed_gpu_pool",
       "blender_version": "4.5.9",
       "script": "colab/pool_t4_worker.py",
@@ -172,7 +273,7 @@
       "compiler_script": "scripts/video/compilar_videos_finales.py",
       "owner": "Video/Pool T4",
       "output_default": "01_Entregables y Finales/Videos_Finales/",
-      "notas": "Chunks exactos sin cruce de zona: V1 chunk=24 step=2 (65 chunks), V2 chunk=40 step=2 (117 chunks).",
+      "notas": "Chunks exactos sin cruce de zona: V1 chunk=24 step=2 (65 chunks), V2 chunk=40 step=2 (117 chunks). Parches P0 y fallback dos rutas (T4_HANDOFF_NEEDED.json) activos.",
       "script_en_main": true
     }
   ]

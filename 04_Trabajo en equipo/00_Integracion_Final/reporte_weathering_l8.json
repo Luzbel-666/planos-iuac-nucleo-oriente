@@ -1,0 +1,39 @@
+{
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "blender_version": "3.6.23",
+  "elapsed_s": 4.28,
+  "roof_upgraded": true,
+  "context_buildings": [
+    "Mat_Ent50k_Pared_Casa",
+    "Mat_Ent50k_Techo_Concreto",
+    "Mat_Ent50k_Techo_Zinc",
+    "Mat_AnexoSVBC_Techo_Blanco",
+    "Mat_AnexoSVBC_Techo_Oscuro",
+    "Mat_INTB_Galpon_Techo_Corrugado_2K",
+    "Mat_AnexoSVBC_Muro_Crema",
+    "Mat_INTB_Galpon_Muro_Concreto_2K"
+  ],
+  "terrain_micro_detail": [
+    "Mat_M4_Terreno_IUAC_z19_PBR",
+    "Mat_Suelo_Terroso_PolyHaven_SVBC",
+    "M3_Grama_Silvestre"
+  ],
+  "glass_upgraded": [
+    "Vidrio_Reflectivo_Azul_Oscuro",
+    "Vidrio_Loggia_Oscuro_Reflectivo",
+    "Mat_INTB_Aerocentro_Vidrio",
+    "Vidrio_ATC_Cabina_TWR",
+    "PB_Vidrio_Ahumado_Reflejante",
+    "Mat_ARFF_Vidrio_Oscuro",
+    "M4_SENIAT_Vidrio_Marquesina"
+  ],
+  "bevels_added": [
+    "Ext_Acera_Concreto_Losas",
+    "Ext_Acera_Concreto_Losas_BAER_1022",
+    "BAER_Concreto_Lavado_Calido",
+    "PB_RecP_Estuco_Pedroso_Renovado"
+  ],
+  "locked_mats_intact": true,
+  "ext_cesped_intact": true,
+  "baer_1022_intact": true
+}

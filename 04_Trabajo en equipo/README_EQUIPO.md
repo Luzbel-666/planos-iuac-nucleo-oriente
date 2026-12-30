@@ -63,3 +63,15 @@ M4 (Aeropuerto SVBC mejorado: pistas, vegetación, entorno prioritario) ──�
 - **Regla de versiones de Blender:**
   - **Edición y guardado de `.blend` compartidos:** estrictamente **Blender 3.6.23 LTS**.
   - **Renderizado final / QA en Google Colab:** **Blender 4.5.9 LTS + `AgX - Medium High Contrast`** (en lectura, sin romper compatibilidad de guardado del maestro 3.6).
+
+---
+
+## 5. Flujo Modular v2 (`L11+`) — Sandbox-First, Pre-Check `0 CU` y Pool Incremental
+
+A partir de `L11+`, ningún recinto se itera directamente sobre el maestro de `~920 MB` ni se sube a Colab por `.tar`/SCP:
+
+1. **Gate 0 pre-build:** definir `04_Trabajo en equipo/spec_<recinto>.json` con fotos, `ortho_z19`, proporciones `1:1` de murales y `assets_3d` registrados en [`catalogo_assets_3d.json`](catalogo_assets_3d.json) (**cero cajas placeholder**). Validar con `scripts/realismo/validar_spec_recinto.py`.
+2. **Sandbox ligero (`25–65 MB`):** extraer entorno acotado con `scripts/realismo/run_sector_pipeline.py --phase init-sandbox`.
+3. **Iteración local `0 CU`:** ejecutar `--phase iterate-local` (corre **Gate 3B** `auditar_calidad_recinto.py --strict` y **Gate 3.5** `precheck_visual_local_eevee.py --diagnostic-overlay --strict`, con fallback automático `EEVEE → CYCLES_CPU_FAST`). Inspeccionar contact sheets antes de fusionar.
+4. **Promoción única al maestro:** ejecutar `--phase promote-to-master --sync-drive` (merge atómico deduplicado, sectores, export incremental hacia `render_pkg_t4/tex_base_shared/` con puntero `releases/CURRENT.json`, Gate 2 `8/8`, Gate 3 memoria y sync delta a Drive).
+5. **Colab T4 (`UPLOAD_BEFORE_GPU` + `DRIVE_HASH_LOCK`):** prohibidos los `.tar` monolíticos y chunks de `25/50 MiB` por SCP. Verificar paridad MD5 antes de encender GPU (`colab_drive_bridge.py --verify-drive-hash`) y renderizar tandas mono-zona con `render_piloto_l4.py --spec-shots ... --batch-same-zone` (`Blender 4.5.9 LTS + AgX + 128 spp + tex_limit=OFF + OPENIMAGEDENOISE GPU`).

@@ -15,6 +15,11 @@ from typing import Any
 
 DEFAULT_PROTECTED_BLENDS: tuple[str, ...] = (
     "09_MAESTRO_REALISMO.blend",
+    "10_MAESTRO_REALISMO_L4.blend",
+    "10_MAESTRO_REALISMO_L8_OPT.blend",
+    "10_MAESTRO_REALISMO_L9_ENTORNO_ESE.blend",
+    "10_MAESTRO_REALISMO_L10_DESUR_PLC.blend",
+    "11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend",
     "escena_maestra_svbc_iuac_completa.blend",
     "escena_aeropuerto_svbc.blend",
     "escena_fachada_360.blend",
@@ -82,6 +87,7 @@ def safe_save_blend(
     *,
     compress: bool = True,
     allow_protected_name: bool = False,
+    relative_remap: bool = True,
 ) -> Path:
     """Guarda un `.blend` de forma atómica (`.tmp` -> `replace`) protegiendo maestros inmutables."""
     dest = Path(out_path).expanduser().resolve()
@@ -96,13 +102,37 @@ def safe_save_blend(
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = dest.with_name(f"{dest.stem}.tmp{dest.suffix}")
+    filepaths = getattr(getattr(getattr(bpy_module, "context", None), "preferences", None), "filepaths", None)
+    had_save_ver = filepaths is not None and hasattr(filepaths, "save_version")
+    prev_save_ver = getattr(filepaths, "save_version", None) if had_save_ver else None
     try:
-        bpy_module.ops.wm.save_as_mainfile(filepath=str(tmp_path), compress=bool(compress))
+        if had_save_ver:
+            filepaths.save_version = 0
+        if relative_remap:
+            bpy_module.ops.wm.save_as_mainfile(filepath=str(tmp_path), compress=bool(compress))
+        else:
+            bpy_module.ops.wm.save_as_mainfile(
+                filepath=str(tmp_path), compress=bool(compress), relative_remap=False
+            )
         tmp_path.replace(dest)
     except Exception:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
         raise
+    finally:
+        if had_save_ver and prev_save_ver is not None:
+            try:
+                filepaths.save_version = prev_save_ver
+            except Exception:
+                pass
+        for leftover in (
+            dest.with_suffix(dest.suffix + "1"),
+            tmp_path.with_suffix(tmp_path.suffix + "1"),
+        ):
+            try:
+                leftover.unlink(missing_ok=True)
+            except OSError:
+                pass
     return dest
 
 

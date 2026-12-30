@@ -1,0 +1,42 @@
+{
+  "gate": "GATE_0_SPEC",
+  "recinto_id": "desur_plc_czgnb52",
+  "collection_name": "Realismo_DESUR_PLC_CZGNB52",
+  "sector_destino": "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+  "polygon_area_m2": 3111.62,
+  "checks": {
+    "governance_and_polygon": true,
+    "references_verified": true,
+    "textures_2d_aspect": true,
+    "z_layers_clearance": true,
+    "assets_3d_catalog": true,
+    "legacy_cleanup_safe": true
+  },
+  "textures_2d_checks": [
+    {
+      "archivo": "escenas/assets/textures/desur_plc/mural_muro_nw_desur_plc_czgnb52.png",
+      "width_px": 3840,
+      "height_px": 512,
+      "quad_m": [
+        20.7,
+        2.76
+      ],
+      "distortion": 1.0,
+      "ok": true
+    },
+    {
+      "archivo": "escenas/assets/textures/desur_plc/muro_patio_desur_plc_cz52.png",
+      "width_px": 1536,
+      "height_px": 512,
+      "quad_m": [
+        7.2,
+        2.4
+      ],
+      "distortion": 1.0,
+      "ok": true
+    }
+  ],
+  "warnings": [],
+  "errors": [],
+  "verdict": "PASS"
+}

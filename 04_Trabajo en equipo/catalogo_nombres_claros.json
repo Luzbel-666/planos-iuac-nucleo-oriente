@@ -172,6 +172,30 @@
       "ruta_tecnica_renders": "renders/trabajo/qa_plaza_obelisco_losas_y_grama_v9",
       "que_contiene": "Maestro activo de realismo L4 (1043.01 MiB, 1,093,670,948 B, MD5 7d3c71caf60ebe6ecdadd2fd75999598, SHA-256 c3e76a1dc68ac7711e092252eca6e41527a239d86dc31c6b90fa797213818996, 12,967 objetos, 8,135 mallas, 150 luces, 125 cámaras, 2,510 materiales, 2,397 imágenes empaquetadas, 0 sin empaquetar, 0 WebP, 5 SUBSURF>1, 9 macro-sectores SEC_01..SEC_09, 8 View Layers, Blender 3.6.23 LTS, Vialidad 8/8 PASS). Incluye Lookdev L4 v3, PB primer pasillo/auditorio/baño norte, bosque norte satelital, L5 cielo Poly Haven, L6 asfalto 4K, L7 árboles, cierre de fachada/jardineras/topes, marquesina BAER v3, zona oeste ARFF + cerca perimetral, losas obelisco 10.22° y grama mix oficial grass_medium_01 + grass_bermuda_01 (v9).",
       "cuando_editar_aqui": "Maestro L4 activo sincronizado entre local y Google Drive. No sobrescribir 09_MAESTRO_REALISMO.blend ni 11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend. Para render final/video usar Blender 4.5.9 LTS + AgX + OPENIMAGEDENOISE."
+    },
+    {
+      "numero": "10L8",
+      "codigo_interno": "REALISMO_MAESTRO_L8_OPT",
+      "nombre_claro": "10L8 · MAESTRO REALISMO L8 OPT — SVBC + IUAC (4K Hero + Saneado T4 + Vialidad 8/8)",
+      "nombre_chat_sugerido": "10L8 · MAESTRO REALISMO L8 OPT",
+      "tipo": "maestro_realismo_l8",
+      "archivo_limpio": "10L8_MAESTRO_REALISMO_L8_OPT_SVBC_y_IUAC.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_realismo_qa/validacion_l8_4k_t4",
+      "que_contiene": "Maestro optimizado L8 (896.18 MiB, 939,708,050 B, MD5 366d2dba8c3a2151d806a288b9a311a4, SHA-256 b6964959946667373d740fc0585b41af33fa5993ee5d8ecb8fba2c3632b4ae15, Vialidad 8/8 PASS, Blender 3.6.23 LTS). Saneado de fuga SEC_05, 67 imágenes muertas purgadas, 165 mapas escalares a 1-canal L, HDRIs EXR half16 ZIP, 0 SUBSURF>=2, weathering procedural L8, iluminación L8 (portales, IES/spread, contraste térmico y jitter de pupitres PA), pared crema original de Recepción PB restaurada y piso de granito gris original protegido.",
+      "cuando_editar_aqui": "Nuevo maestro optimizado para renderizado en Colab T4 (Blender 4.5.9 LTS + AgX + OPTIX + OPENIMAGEDENOISE GPU + 128 spp) y fuente del derivado de video 10_MAESTRO_REALISMO_L4_VIDEO.blend. No sobrescribir 09 ni 10_L4."
+    },
+    {
+      "numero": "10L8_PKG",
+      "codigo_interno": "RENDER_PKG_T4",
+      "nombre_claro": "10L8 PKG · Paquete Desempaquetado Ligero T4 (238.08 MiB + tex_base/)",
+      "nombre_chat_sugerido": "10L8 PKG · Paquete Render T4",
+      "tipo": "paquete_render_t4",
+      "archivo_limpio": "10_MAESTRO_T4_UNPACKED.blend",
+      "ruta_tecnica_blend": "escenas/trabajo/00_realismo/render_pkg_t4/10_MAESTRO_T4_UNPACKED.blend",
+      "ruta_tecnica_renders": "renders/trabajo/00_realismo_qa/validacion_l8_4k_t4",
+      "que_contiene": "Paquete desempaquetado exportado desde 10_MAESTRO_REALISMO_L8_OPT.blend (238.08 MiB, 249,644,264 B, MD5 c824c5aab31cff912f68c5fe69aed8b2, SHA-256 4dd37f1886ac10328cbb36568dff3538c715dc62b2464aafacf7a8a7f3dd2fed, 0 empaquetadas, 0 rutas faltantes) + tex_base/ (2,321 archivos) + manifest_render_pkg.json para Swap 4K en memoria en Colab T4 junto con escenas/assets/textures_4k_hero/.",
+      "cuando_editar_aqui": "Paquete derivado de solo lectura para render en Colab T4; regenerar con scripts/realismo/exportar_paquete_render_t4.py tras actualizar 10_MAESTRO_REALISMO_L8_OPT.blend."
     }
   ]
 }

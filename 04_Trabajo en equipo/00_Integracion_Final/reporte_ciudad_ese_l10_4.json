@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "phase": "L10.4_CIUDAD_ESE_ENT50K",
+  "blender_version": "3.6.23",
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_3_DESUR_PLC.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_4_CIUDAD_ESE.blend",
+  "output_mb": 934.15,
+  "relative_remap": true,
+  "archetypes_rebuilt": [
+    {
+      "name": "ESE_Bld_00_Casa_Zinc_1P",
+      "verts": 70,
+      "polys": 49
+    },
+    {
+      "name": "ESE_Bld_01_Casa_Teja_1P",
+      "verts": 30,
+      "polys": 21
+    },
+    {
+      "name": "ESE_Bld_02_Casa_Platabanda_1P",
+      "verts": 30,
+      "polys": 21
+    },
+    {
+      "name": "ESE_Bld_03_Casa_Platabanda_2P",
+      "verts": 38,
+      "polys": 27
+    },
+    {
+      "name": "ESE_Bld_04_Casa_Alargada_1P",
+      "verts": 78,
+      "polys": 55
+    },
+    {
+      "name": "ESE_Bld_05_Townhouse_2P",
+      "verts": 38,
+      "polys": 27
+    },
+    {
+      "name": "ESE_Bld_06_Bloque_Res_4P",
+      "verts": 102,
+      "polys": 72
+    },
+    {
+      "name": "ESE_Bld_07_Comercial_Cuadro",
+      "verts": 30,
+      "polys": 21
+    },
+    {
+      "name": "ESE_Bld_08_Galpon_Modulo",
+      "verts": 76,
+      "polys": 51
+    },
+    {
+      "name": "ESE_Bld_09_Barrio_Far",
+      "verts": 38,
+      "polys": 25
+    }
+  ],
+  "hero_extruidos": {
+    "hero_count": 240,
+    "quads_gable": 117,
+    "complex_cornice": 123,
+    "complex_monitors": 16,
+    "verts": 15172,
+    "polys": 11798,
+    "wall_max_lin": 0.3402,
+    "roof_max_lin": 0.2644
+  },
+  "tejido_pts": {
+    "tejido_count": 25830,
+    "wall_median_lin": [
+      0.2505,
+      0.2003,
+      0.1589
+    ],
+    "wall_max_lin": 0.341,
+    "roof_median_lin": [
+      0.1824,
+      0.1016,
+      0.0696
+    ],
+    "roof_max_lin": 0.29,
+    "rooftop_details": {
+      "before": 1146,
+      "after": 619,
+      "removed": 527
+    }
+  },
+  "ent50k": {
+    "mats_updated": [
+      "Mat_Ent50k_Pared_Casa",
+      "Mat_Ent50k_Pared_Urbana2P",
+      "Mat_Ent50k_Pared_Apto",
+      "Mat_Ent50k_Techo_Terracota",
+      "Mat_Ent50k_Techo_Concreto",
+      "Mat_Ent50k_Techo_Zinc"
+    ],
+    "rebuilt_ent50k_bld_2": true
+  },
+  "integrity": {
+    "facade_intact": true,
+    "locked_mats_intact": true,
+    "cesped_intact": true,
+    "baer_1022_intact": true,
+    "max_protected_matrix_delta": 0.0,
+    "m3_vehiculos_count": 14,
+    "respaldo_count": 143,
+    "twr_dual_preserved": true,
+    "new_images_count": 0,
+    "subsurf_ge2_count": 0,
+    "realize_instances_count": 0
+  },
+  "previews": [],
+  "elapsed_s": 20.13
+}

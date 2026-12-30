@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "phase": "L10.4_ARBOLES_ESE_REALES",
+  "blender_version": "3.6.23",
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_4_CIUDAD_ESE.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_4_CIUDAD_Y_ARBOLES.blend",
+  "output_mb": 942.79,
+  "tpl_collection": "_Tpl_Arboles_Urbanos_ESE_Reales",
+  "archetypes": [
+    {
+      "name": "ESE_Tree_00_Mango_Frondoso",
+      "verts": 90042,
+      "polys": 67724,
+      "dims_m": [
+        9.27,
+        9.37,
+        9.5
+      ]
+    },
+    {
+      "name": "ESE_Tree_01_Saman_CopaAncha",
+      "verts": 130646,
+      "polys": 88225,
+      "dims_m": [
+        14.5,
+        12.87,
+        10.8
+      ]
+    },
+    {
+      "name": "ESE_Tree_02_Broadleaf_Frondoso",
+      "verts": 21567,
+      "polys": 15995,
+      "dims_m": [
+        7.83,
+        8.31,
+        9.8
+      ]
+    },
+    {
+      "name": "ESE_Tree_03_Palma_Real_SVBC",
+      "verts": 7175,
+      "polys": 9941,
+      "dims_m": [
+        7.81,
+        7.46,
+        10.5
+      ]
+    }
+  ],
+  "gn_links_fixed": {
+    "BosqueUrbano_ESE_Satelital_Pts": 1,
+    "BosqueRioNeveri_Galeria_Pts": 1,
+    "BosqueTransicion_Neveri_M04_Pts": 1,
+    "BosqueCerros_DEM_Pts": 1,
+    "CiudadESE_Tejido_Pts": 1,
+    "CiudadESE_DetallesAzotea_Pts": 1
+  },
+  "point_clouds_updated": [
+    {
+      "obj": "BosqueUrbano_ESE_Satelital_Pts",
+      "count": 11500,
+      "redirected_collection_info": 1,
+      "idx_counts": {
+        "0": 4870,
+        "1": 3255,
+        "2": 1981,
+        "3": 1394
+      },
+      "scale_range": [
+        0.72,
+        1.18
+      ]
+    },
+    {
+      "obj": "BosqueRioNeveri_Galeria_Pts",
+      "count": 6500,
+      "redirected_collection_info": 1,
+      "idx_counts": {
+        "0": 2852,
+        "1": 2312,
+        "2": 1010,
+        "3": 326
+      },
+      "scale_range": [
+        0.85,
+        1.35
+      ]
+    },
+    {
+      "obj": "BosqueTransicion_Neveri_M04_Pts",
+      "count": 703,
+      "redirected_collection_info": 1,
+      "idx_counts": {
+        "0": 319,
+        "1": 248,
+        "2": 100,
+        "3": 36
+      },
+      "scale_range": [
+        0.85,
+        1.35
+      ]
+    }
+  ],
+  "cerros_smoothed": [
+    "BosqueCerros_00_FamA:325",
+    "BosqueCerros_01_FamA:365",
+    "BosqueCerros_02_FamA:405",
+    "BosqueCerros_03_FamA:325",
+    "BosqueCerros_04_FamB:200",
+    "BosqueCerros_05_FamB:240",
+    "BosqueCerros_06_FamB:280",
+    "BosqueCerros_07_FamB:200"
+  ],
+  "integrity": {
+    "facade_intact": true,
+    "locked_mats_intact": true,
+    "cesped_intact": true,
+    "baer_1022_intact": true,
+    "max_protected_matrix_delta": 0.0,
+    "m3_vehiculos_count": 14,
+    "respaldo_count": 143,
+    "twr_dual_preserved": true,
+    "new_images_count": 0,
+    "subsurf_ge2_count": 0,
+    "realize_instances_count": 0,
+    "broken_ese_gn_links": 0
+  },
+  "previews": [
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\ciudad_ese_l10_4_precheck_local\\preview_C2_full.png",
+      "res": [
+        1280,
+        720
+      ],
+      "elapsed_s": 122.85
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\ciudad_ese_l10_4_precheck_local\\preview_C2_band_zoom.png",
+      "res": [
+        1600,
+        520
+      ],
+      "elapsed_s": 68.8
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\ciudad_ese_l10_4_precheck_local\\preview_C2_closeup_barrio.png",
+      "res": [
+        1280,
+        720
+      ],
+      "elapsed_s": 61.07
+    }
+  ],
+  "elapsed_s": 271.9
+}

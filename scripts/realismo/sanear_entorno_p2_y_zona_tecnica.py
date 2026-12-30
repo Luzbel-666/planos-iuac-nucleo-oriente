@@ -775,18 +775,22 @@ def _build_tech_zones_and_gates(bpy: Any) -> dict[str, Any]:
         sx, sy = gw_pt[0] + gdx * t, gw_pt[1] + gdy * t
         _add_tube(bm_gw, (sx, sy, 3.95), (sx, sy, 4.18), 0.020, segs=6)
 
-    # Hoja corrediza vehicular semi-abierta (55% desde poste este hacia el centro)
-    la_x, la_y = ge_pt[0] - gdx * 0.55, ge_pt[1] - gdy * 0.55
+    # Hoja corrediza vehicular cerrada (98.5% desde poste este hasta receptor oeste)
+    la_x, la_y = ge_pt[0] - gdx * 0.985, ge_pt[1] - gdy * 0.985
+    mid_gx, mid_gy = 0.5 * (la_x + ge_pt[0]), 0.5 * (la_y + ge_pt[1])
     for zb in (0.18, 1.25, 2.35):
         _add_tube(bm_gw, (la_x, la_y, zb), (ge_pt[0], ge_pt[1], zb), 0.038, segs=8)
     _add_tube(bm_gw, (la_x, la_y, 0.18), (la_x, la_y, 2.35), 0.042, segs=8)
-    n_pk = max(12, int(round(g_len * 0.55 / 0.22)))
+    _add_tube(bm_gw, (mid_gx, mid_gy, 0.18), (mid_gx, mid_gy, 2.35), 0.040, segs=8)
+    n_pk = max(24, int(round(g_len * 0.985 / 0.22)))
     for k in range(1, n_pk):
         t = k / n_pk
         px = la_x + (ge_pt[0] - la_x) * t
         py = la_y + (ge_pt[1] - la_y) * t
         _add_tube(bm_gw, (px, py, 0.18), (px, py, 2.35), 0.015, segs=5)
-    # Franja/base amarilla de seguridad
+    # Receptor de cierre en poste oeste
+    _add_box_seg(bm_gw, gw_pt[0], gw_pt[1], la_x, la_y, 0.055, 0.18, 2.35)
+    # Franja/base amarilla de seguridad continua
     _add_box_seg(bm_gy, la_x, la_y, ge_pt[0], ge_pt[1], 0.075, 0.14, 0.34)
     _add_box_seg(bm_gy, gw_pt[0], gw_pt[1], gw_pt[0] + gdx * 0.08, gw_pt[1] + gdy * 0.08, 0.12, -0.04, 0.18)
     _add_box_seg(bm_gy, ge_pt[0] - gdx * 0.08, ge_pt[1] - gdy * 0.08, ge_pt[0], ge_pt[1], 0.12, -0.04, 0.18)

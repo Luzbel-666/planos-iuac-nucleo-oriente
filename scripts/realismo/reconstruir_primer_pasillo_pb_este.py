@@ -2022,7 +2022,7 @@ def main() -> int:
     _add_box(bm_z1, 12.10, 12.24, 5.34, 8.94, 0.00, 2.82, mat_idx=0)
     _add_box(bm_z1, 12.088, 12.102, 5.34, 8.94, 0.00, 0.10, mat_idx=1)
     # Relleno Oeste Sur entre Portal 0 (Y=5.34) y ventana CEMA (Y=5.65)
-    _add_box(bm_z1, 6.00, 6.14, 4.84, 5.65, 0.00, 2.82, mat_idx=0)
+    _add_box(bm_z1, 6.00, 6.14, 5.34, 5.65, 0.00, 2.82, mat_idx=0)
     _add_box(bm_z1, 6.14, 6.152, 5.34, 5.65, 0.00, 0.10, mat_idx=1)
     # Antepecho y dintel ventana CEMA Y[5.65, 8.45]
     _add_box(bm_z1, 6.00, 6.14, 5.65, 8.45, 0.00, 0.95, mat_idx=0)

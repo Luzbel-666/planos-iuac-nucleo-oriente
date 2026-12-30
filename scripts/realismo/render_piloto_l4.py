@@ -85,7 +85,105 @@ def ensure_blender45() -> None:
     print("[PILOTO_L4] " + ver.stdout.splitlines()[0], flush=True)
 
 
-def ensure_golden_hdri() -> Path:
+def _load_iuac_module(mod_name: str, rel_subpath: str):
+    cand_roots: list[Path] = []
+    here_parents = Path(__file__).resolve().parents
+    if len(here_parents) >= 3:
+        cand_roots.append(here_parents[2])
+    cand_roots.extend([Path("/content/iuac_repo"), DRIVE_ROOT, Path("/content")])
+    for root_cand in cand_roots:
+        mod_path = root_cand / rel_subpath
+        if mod_path.is_file():
+            try:
+                spec_mod = importlib.util.spec_from_file_location(mod_name, str(mod_path))
+                if spec_mod and spec_mod.loader:
+                    loaded = importlib.util.module_from_spec(spec_mod)
+                    sys.modules[mod_name] = loaded
+                    spec_mod.loader.exec_module(loaded)
+                    return loaded, root_cand
+            except Exception as exc:
+                print(f"[PILOTO_L4] WARN no se pudo cargar {mod_path}: {exc}", flush=True)
+    return None, None
+
+
+def _check_nvidia_healthy() -> tuple[bool, str]:
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total,memory.used", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        info = (res.stdout or "").strip()
+        if res.returncode == 0 and info:
+            return True, info
+        return False, (res.stderr or info or f"nvidia-smi rc={res.returncode}").strip()
+    except Exception as exc:
+        return False, str(exc)
+
+
+def _detect_default_handoff_path(out_dir: Path) -> Path:
+    if DRIVE_ROOT.is_dir():
+        return DRIVE_ROOT / "renders" / "trabajo" / "_pool_t4" / "T4_HANDOFF_NEEDED.json"
+    return out_dir / "T4_HANDOFF_NEEDED.json"
+
+
+def _emit_handoff(
+    handoff_path: Path,
+    *,
+    action: str,
+    reason: str,
+    worker_id: str,
+    completed_items: list[str],
+    pending_items: list[str],
+    last_error: str,
+    resume_command: str,
+    ram_peak_mb: float | None = None,
+    top_heavy_objects_textures: list[Any] | None = None,
+) -> None:
+    rp_mod, _ = _load_iuac_module("iuac_core_rp_l4", "scripts/iuac_core/render_profile.py")
+    if rp_mod is not None:
+        rp_mod.write_t4_handoff_file(
+            handoff_path,
+            action=action,
+            reason=reason,
+            worker_id=worker_id,
+            completed_items=completed_items,
+            pending_items=pending_items,
+            last_error=last_error,
+            resume_command=resume_command,
+            ram_peak_mb=ram_peak_mb,
+            top_heavy_objects_textures=top_heavy_objects_textures,
+        )
+    else:
+        payload = {
+            "status": "T4_HANDOFF_REQUIRED",
+            "action": action,
+            "reason": reason,
+            "worker_id": worker_id,
+            "completed_items": completed_items,
+            "pending_items": pending_items,
+            "last_error": last_error,
+            "resume_command": resume_command,
+            "ram_peak_mb": ram_peak_mb,
+            "top_heavy_objects_textures": top_heavy_objects_textures or [],
+        }
+        handoff_path.parent.mkdir(parents=True, exist_ok=True)
+        handoff_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tag = "[ALERTA_ESCALAR_RAM]" if action == "ESCALATE_HIGHER_RAM_GPU" else "[ALERTA_T4_RELEVO]"
+    print(f"{tag} action={action} reason={reason} -> {handoff_path}", flush=True)
+
+
+def ensure_golden_hdri(tex4k_dir: Path | None = None) -> Path:
+    if tex4k_dir is not None:
+        for fn in (
+            "qwantani_late_afternoon_puresky_4k_half16_zip.exr",
+            "qwantani_late_afternoon_puresky_4k.exr",
+        ):
+            cand = tex4k_dir / "hdris" / fn
+            if cand.is_file() and cand.stat().st_size > 1_000_000:
+                print(f"[PILOTO_L4] HDRI Golden 4K (Half16 Hero) listo: {cand} ({cand.stat().st_size / 1048576:.1f} MB)", flush=True)
+                return cand
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     if GOLDEN_HDRI_4K.is_file() and GOLDEN_HDRI_4K.stat().st_size > 1_000_000:
         print(f"[PILOTO_L4] HDRI Golden 4K listo: {GOLDEN_HDRI_4K.stat().st_size / 1048576:.1f} MB", flush=True)
@@ -110,9 +208,45 @@ def ensure_golden_hdri() -> Path:
 
 
 def sync_blend(blend_path: Path) -> Path:
+    def _ensure_shared_pool(local_blend: Path, drive_blend: Path) -> None:
+        if local_blend.parent.name != "releases":
+            return
+        drive_shared = drive_blend.parent.parent / "tex_base_shared"
+        local_shared = local_blend.parent.parent / "tex_base_shared"
+        if not drive_shared.is_dir():
+            return
+        local_shared.mkdir(parents=True, exist_ok=True)
+        copied = 0
+        for f in drive_shared.iterdir():
+            if not f.is_file():
+                continue
+            dst = local_shared / f.name
+            if dst.is_file() and dst.stat().st_size == f.stat().st_size:
+                continue
+            tmp = dst.with_suffix(dst.suffix + ".part")
+            shutil.copy2(f, tmp)
+            os.replace(tmp, dst)
+            copied += 1
+        if copied:
+            print(f"[PILOTO_L4] tex_base_shared sincronizado incrementalmente ({copied} archivos).", flush=True)
+
     if blend_path.is_file():
         print(f"[PILOTO_L4] Blend presente: {blend_path} ({blend_path.stat().st_size / 1048576:.1f} MB)", flush=True)
+        if blend_path.parent.name == "releases":
+            drive_cand = DRIVE_ROOT / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / blend_path.name
+            if drive_cand.is_file():
+                _ensure_shared_pool(blend_path, drive_cand)
         return blend_path
+    if blend_path.parent.name == "releases":
+        drive_cand = DRIVE_ROOT / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / blend_path.name
+        if drive_cand.is_file():
+            blend_path.parent.mkdir(parents=True, exist_ok=True)
+            _ensure_shared_pool(blend_path, drive_cand)
+            tmp = blend_path.with_suffix(blend_path.suffix + ".part")
+            shutil.copy2(drive_cand, tmp)
+            os.replace(tmp, blend_path)
+            print(f"[PILOTO_L4] Release copiada desde Drive -> {blend_path}", flush=True)
+            return blend_path
     if blend_path == LOCAL_BLEND_DEFAULT and DRIVE_BLEND_DEFAULT.is_file():
         t0 = time.time()
         print(f"[PILOTO_L4] Copiando {DRIVE_BLEND_DEFAULT.name} a SSD local...", flush=True)
@@ -150,42 +284,39 @@ def _host_ram_gib() -> float:
 # ---------------------------------------------------------------------------
 def _run_in_blender(args: argparse.Namespace) -> int:
     import bpy
+    import math
     from mathutils import Vector
+
+    if tuple(bpy.app.version) < (4, 5, 0):
+        raise RuntimeError(
+            f"Regla inviolable: render_piloto_l4.py requiere Blender >= 4.5.0 para AgX/BSDF v2/OIDN GPU; "
+            f"detectado {bpy.app.version_string}."
+        )
 
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     res_x, res_y = [int(v) for v in args.res.lower().split("x")]
-    spp = int(args.spp)
-    tex_limit = str(args.tex_limit).upper()
+    rp_mod, _ = _load_iuac_module("iuac_core_rp_l4_bl", "scripts/iuac_core/render_profile.py")
+    fc_mod, _ = _load_iuac_module("iuac_core_fc_l4_bl", "scripts/iuac_core/frustum_culling.py")
+    ts_mod, _ = _load_iuac_module("iuac_core_ts_l4_bl", "scripts/iuac_core/texture_swap_4k.py")
+    hk_mod, _ = _load_iuac_module("iuac_core_hk_l4_bl", "scripts/iuac_core/lookdev_b45_hook.py")
+
+    raw_tl = str(args.tex_limit or "OFF").strip().upper()
+    tex_limit = rp_mod.normalize_tex_limit(raw_tl) if rp_mod is not None else ("OFF" if raw_tl in ("", "NONE", "OFF", "0") else raw_tl)
+    preset_name = str(getattr(args, "preset", "HERO_4K_STILL") or "HERO_4K_STILL").upper()
+    pcfg = rp_mod.PRESETS_T4.get(preset_name) if rp_mod is not None else None
+    spp = int(args.spp) if int(args.spp) > 0 else int(pcfg["samples"] if pcfg else 128)
     selected = [s.strip().upper() for s in args.shots.split(",") if s.strip()]
     golden_hdri_path = Path(args.golden_hdri) if args.golden_hdri else GOLDEN_HDRI_4K
+    tex4k_dir = Path(args.tex4k_dir) if getattr(args, "tex4k_dir", "") else None
 
-    # Detectar soporte opcional de Worker C (scripts/iuac_core/sectores.py)
-    sectores_mod = None
+    # Detectar soporte de scripts/iuac_core/sectores.py
+    sectores_mod, sec_root = _load_iuac_module("iuac_core_sectores_l4", "scripts/iuac_core/sectores.py")
     sectores_json = None
-    cand_roots = [Path("/content/iuac_repo"), Path("/content")]
-    here_parents = Path(__file__).resolve().parents
-    if len(here_parents) >= 3:
-        cand_roots.append(here_parents[2])
-    for root_cand in cand_roots:
-        sec_cand = root_cand / "scripts" / "iuac_core" / "sectores.py"
-        if sec_cand.is_file():
-            try:
-                spec_mod = importlib.util.spec_from_file_location("iuac_core_sectores_l4", str(sec_cand))
-                if spec_mod and spec_mod.loader:
-                    _sec = importlib.util.module_from_spec(spec_mod)
-                    sys.modules["iuac_core_sectores_l4"] = _sec
-                    spec_mod.loader.exec_module(_sec)
-                    sectores_mod = _sec
-                    json_cand = root_cand / "04_Trabajo en equipo" / "sectores_escena.json"
-                    sectores_json = json_cand if json_cand.is_file() else None
-                    print(
-                        f"[PILOTO_L4_BL] Integracion Worker C sectores.py cargada desde {sec_cand} (json={sectores_json}).",
-                        flush=True,
-                    )
-                    break
-            except Exception as exc:
-                print(f"[PILOTO_L4_BL] WARN no se pudo cargar sectores.py ({sec_cand}): {exc}", flush=True)
+    if sectores_mod is not None and sec_root is not None:
+        json_cand = sec_root / "04_Trabajo en equipo" / "sectores_escena.json"
+        sectores_json = json_cand if json_cand.is_file() else None
+        print(f"[PILOTO_L4_BL] sectores.py cargado desde {sec_root} (json={sectores_json}).", flush=True)
 
     def mem_mb():
         rss = hwm = -1.0
@@ -206,91 +337,129 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         except Exception:
             pass
 
-    def setup_cycles_l4(scene):
-        scene.view_settings.view_transform = "AgX"
-        try:
-            scene.view_settings.look = "AgX - Medium High Contrast"
-        except Exception:
-            scene.view_settings.look = "None"
-        scene.view_settings.exposure = 0.0
-        scene.view_settings.gamma = 1.0
+    def setup_cycles_l4(scene, cur_res_x: int, cur_res_y: int, zone_type: str = "exterior", tile_override: int | None = None):
+        if tuple(bpy.app.version) < (4, 5, 0):
+            raise RuntimeError(f"Blender >= 4.5.0 requerido para AgX, detectado {bpy.app.version_string}.")
+        req_backend = str(getattr(args, "backend", "OPTIX")).upper()
+        if req_backend == "AUTO":
+            req_backend = "OPTIX"
+        eff_tile = int(tile_override) if tile_override else (int(args.tile_size) if int(getattr(args, "tile_size", 0)) > 0 else (512 if cur_res_x >= 3200 else 1024))
+        lt_mode = str(getattr(args, "light_tree", "auto") or "auto").lower()
 
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        backend_used = "CPU"
-        gpus_used = []
-        req_backend = str(getattr(args, "backend", "AUTO")).upper()
-        host_ram = _host_ram_gib()
-        if req_backend == "CUDA" or (req_backend == "AUTO" and host_ram < 20.0):
-            backends_to_try = ("CUDA",)
-        elif req_backend == "OPTIX":
-            backends_to_try = ("OPTIX", "CUDA")
+        if rp_mod is not None:
+            info = rp_mod.apply_render_profile(
+                bpy,
+                scene,
+                preset=preset_name,
+                zone_type=zone_type,
+                samples=spp,
+                res_x=cur_res_x,
+                res_y=cur_res_y,
+                texture_limit=tex_limit,
+                tile_size=eff_tile,
+                preferred_backend=req_backend,
+                require_b45_agx=True,
+                require_gpu=True,
+                allow_persistent_same_zone=False,
+            )
+            backend_used = info["backend"]
+            gpus_used = info["gpus"]
         else:
-            backends_to_try = ("OPTIX", "CUDA")
-        print(f"[PILOTO_L4_BL] Host RAM={host_ram:.1f} GiB | req_backend={req_backend} | try={backends_to_try}", flush=True)
-        for backend in backends_to_try:
+            scene.view_settings.view_transform = "AgX"
+            if scene.view_settings.view_transform != "AgX":
+                raise RuntimeError("AgX no disponible — abortando (prohibido fallback Filmic).")
             try:
-                prefs.compute_device_type = backend
-                prefs.get_devices()
-                gpus = [d for d in prefs.devices if d.type == backend]
-                if gpus:
-                    for d in prefs.devices:
-                        d.use = (d.type == backend)
-                        if d.use:
-                            gpus_used.append(f"{d.name} ({d.type})")
-                    backend_used = backend
-                    break
-            except Exception as e:
-                print(f"[PILOTO_L4_BL] Backend {backend} no disp: {e}", flush=True)
+                scene.view_settings.look = "AgX - Medium High Contrast"
+            except Exception:
+                scene.view_settings.look = "None"
+            scene.view_settings.exposure = 0.0
+            scene.view_settings.gamma = 1.0
 
-        scene.render.engine = "CYCLES"
-        scene.cycles.device = "GPU" if backend_used != "CPU" else "CPU"
-        scene.cycles.samples = spp
-        scene.cycles.use_adaptive_sampling = True
-        scene.cycles.adaptive_threshold = 0.015
-        if hasattr(scene.cycles, "adaptive_min_samples"):
-            scene.cycles.adaptive_min_samples = min(24, spp)
-        scene.cycles.use_animated_seed = True
-        if hasattr(scene.cycles, "pixel_filter_type"):
-            scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
-        if hasattr(scene.cycles, "filter_width"):
-            scene.cycles.filter_width = 1.00
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            backend_used = ""
+            gpus_used = []
+            backends_to_try = ("OPTIX", "CUDA") if req_backend == "OPTIX" else ("CUDA",)
+            for backend in backends_to_try:
+                try:
+                    prefs.compute_device_type = backend
+                    prefs.get_devices()
+                    gpus = [d for d in prefs.devices if d.type == backend]
+                    if gpus:
+                        for d in prefs.devices:
+                            d.use = (d.type == backend)
+                            if d.use:
+                                gpus_used.append(f"{d.name} ({d.type})")
+                        backend_used = backend
+                        break
+                except Exception as e:
+                    print(f"[PILOTO_L4_BL] Backend {backend} no disp: {e}", flush=True)
+            if not backend_used:
+                raise RuntimeError("No hay GPU NVIDIA OPTIX/CUDA disponible — abortando (sin fallback CPU).")
 
-        # Siempre OPENIMAGEDENOISE (nunca denoiser="OPTIX")
-        scene.cycles.use_denoising = True
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-        if hasattr(scene.cycles, "denoising_prefilter"):
-            scene.cycles.denoising_prefilter = "ACCURATE"
-        if hasattr(scene.cycles, "denoising_use_gpu"):
-            scene.cycles.denoising_use_gpu = True
+            scene.render.engine = "CYCLES"
+            scene.cycles.device = "GPU"
+            scene.cycles.samples = spp
+            scene.cycles.use_adaptive_sampling = True
+            scene.cycles.adaptive_threshold = 0.010
+            if hasattr(scene.cycles, "adaptive_min_samples"):
+                scene.cycles.adaptive_min_samples = min(32, spp)
+            scene.cycles.use_animated_seed = True
+            if hasattr(scene.cycles, "pixel_filter_type"):
+                scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
+            if hasattr(scene.cycles, "filter_width"):
+                scene.cycles.filter_width = 1.00
+            if hasattr(scene.cycles, "sample_clamp_direct"):
+                scene.cycles.sample_clamp_direct = 0.0
+            if hasattr(scene.cycles, "sample_clamp_indirect"):
+                scene.cycles.sample_clamp_indirect = 10.0
+            if hasattr(scene.cycles, "caustics_reflective"):
+                scene.cycles.caustics_reflective = False
+            if hasattr(scene.cycles, "caustics_refractive"):
+                scene.cycles.caustics_refractive = False
+            if hasattr(scene.cycles, "blur_glossy"):
+                scene.cycles.blur_glossy = 0.5
+            scene.cycles.use_denoising = True
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+            if hasattr(scene.cycles, "denoising_prefilter"):
+                scene.cycles.denoising_prefilter = "ACCURATE"
+            if hasattr(scene.cycles, "denoising_use_gpu"):
+                scene.cycles.denoising_use_gpu = True
+            is_int = zone_type in ("pb_02b", "staircase_pa", "app_m5")
+            scene.cycles.max_bounces = 12 if is_int else 10
+            scene.cycles.diffuse_bounces = 6 if is_int else 4
+            scene.cycles.glossy_bounces = 6 if is_int else 5
+            scene.cycles.transmission_bounces = 10 if is_int else 8
+            scene.cycles.transparent_max_bounces = 16
+            if hasattr(scene.cycles, "volume_bounces"):
+                scene.cycles.volume_bounces = 0
+            if hasattr(scene.cycles, "texture_limit_render"):
+                scene.cycles.texture_limit_render = tex_limit
+            scene.cycles.use_auto_tile = True
+            scene.cycles.tile_size = eff_tile
+            scene.render.use_simplify = True
+            scene.render.simplify_subdivision = 0
+            scene.render.simplify_subdivision_render = 0
+            scene.render.use_persistent_data = False
+            scene.render.resolution_x = cur_res_x
+            scene.render.resolution_y = cur_res_y
+            scene.render.resolution_percentage = 100
 
-        scene.cycles.max_bounces = 12
-        scene.cycles.diffuse_bounces = 6
-        scene.cycles.glossy_bounces = 6
-        scene.cycles.transmission_bounces = 10
-        scene.cycles.transparent_max_bounces = 12
-        if hasattr(scene.cycles, "volume_bounces"):
-            scene.cycles.volume_bounces = 0
+        if scene.view_settings.view_transform != "AgX":
+            raise RuntimeError(f"Transform inesperado: {scene.view_settings.view_transform} (requerido AgX).")
         if hasattr(scene.cycles, "use_light_tree"):
-            scene.cycles.use_light_tree = False
-        if hasattr(scene.cycles, "texture_limit_render"):
-            scene.cycles.texture_limit_render = tex_limit
-        scene.cycles.use_auto_tile = True
-        scene.cycles.tile_size = 1024
-
-        scene.render.use_simplify = True
-        scene.render.simplify_subdivision = 0
-        scene.render.simplify_subdivision_render = 0
-        scene.render.use_persistent_data = False
-        scene.render.resolution_x = res_x
-        scene.render.resolution_y = res_y
-        scene.render.resolution_percentage = 100
+            if lt_mode == "on":
+                scene.cycles.use_light_tree = True
+            elif lt_mode == "off":
+                scene.cycles.use_light_tree = False
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGB"
 
         print(
             f"[PILOTO_L4_BL] Blender={bpy.app.version_string} | CM={scene.view_settings.view_transform}/{scene.view_settings.look} "
-            f"| Backend={backend_used} {gpus_used} | OIDN GPU | {res_x}x{res_y} | {spp} spp | tex={tex_limit}",
+            f"| Backend={backend_used} {gpus_used} | OIDN GPU | {cur_res_x}x{cur_res_y} | {spp} spp | "
+            f"thr={scene.cycles.adaptive_threshold} | tex={tex_limit} | tile={eff_tile} | "
+            f"light_tree={getattr(scene.cycles, 'use_light_tree', None)}",
             flush=True,
         )
         return backend_used
@@ -584,6 +753,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
     def set_zone(scene, zone, snap_ex, snap_hr, keep_twr_real=False):
         vl_map = {
             "exterior_day": "VL_Exterior_Aereo_50km",
+            "exterior_facade": "VL_Exterior_Cercano_Fachada",
             "exterior_golden": "VL_Exterior_Aereo_50km",
             "pb_02b": "VL_Interior_PB_Ala_Este",
             "staircase_pa": "VL_Interior_PA",
@@ -652,6 +822,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         if not scene.use_nodes or scene.node_tree is None:
             return
         nt = scene.node_tree
+        base_mix = nt.nodes.get("Mix")
         # Remover nodos de bruma previos
         old_mix = nt.nodes.get("IUAC_L4_GoldenMistMix")
         if old_mix is not None:
@@ -665,12 +836,41 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             if n.name.startswith("IUAC_L4_GoldenMist"):
                 nt.nodes.remove(n)
 
+        # Guardar / restaurar bruma base azul-gris del compositor para evitar doble acumulacion de Mist
+        if base_mix is not None and base_mix.type == "MIX_RGB":
+            if active:
+                if not hasattr(set_golden_mist_compositor, "_saved_base_mist"):
+                    set_golden_mist_compositor._saved_base_mist = {}
+                saved_bm = set_golden_mist_compositor._saved_base_mist
+                fac_in = base_mix.inputs.get("Fac") or base_mix.inputs[0]
+                if "fac_val" not in saved_bm:
+                    saved_bm["fac_val"] = float(fac_in.default_value)
+                    saved_bm["fac_from"] = (
+                        (fac_in.links[0].from_node.name, fac_in.links[0].from_socket.name)
+                        if fac_in.is_linked
+                        else None
+                    )
+                for lk in list(fac_in.links):
+                    nt.links.remove(lk)
+                fac_in.default_value = 0.0
+            else:
+                saved_bm = getattr(set_golden_mist_compositor, "_saved_base_mist", None)
+                if saved_bm:
+                    fac_in = base_mix.inputs.get("Fac") or base_mix.inputs[0]
+                    fac_in.default_value = saved_bm.get("fac_val", 0.0)
+                    f_ref = saved_bm.get("fac_from")
+                    if f_ref is not None:
+                        fn_n = nt.nodes.get(f_ref[0])
+                        if fn_n is not None and f_ref[1] in fn_n.outputs:
+                            nt.links.new(fn_n.outputs[f_ref[1]], fac_in)
+                    saved_bm.clear()
+
         if not active:
             return
 
         target_vl.use_pass_mist = True
-        scene.world.mist_settings.start = 380.0
-        scene.world.mist_settings.depth = 4200.0
+        scene.world.mist_settings.start = 1600.0
+        scene.world.mist_settings.depth = 20000.0
         scene.world.mist_settings.falloff = "QUADRATIC"
 
         rl = next((n for n in nt.nodes if n.type == "R_LAYERS"), None)
@@ -688,18 +888,37 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         mr.inputs["From Min"].default_value = 0.0
         mr.inputs["From Max"].default_value = 1.0
         mr.inputs["To Min"].default_value = 0.0
-        mr.inputs["To Max"].default_value = 0.16
-        mr.location = (comp.location.x - 380, comp.location.y - 200)
+        mr.inputs["To Max"].default_value = 0.10
+        mr.location = (comp.location.x - 560, comp.location.y - 200)
         nt.links.new(rl.outputs["Mist"], mr.inputs["Value"])
 
+        # Mascara de cielo: Mist >= 0.995 (cielo/nubes) recibe 0.0 de tinte atmosferico
+        sky_mr = nt.nodes.new("CompositorNodeMapRange")
+        sky_mr.name = "IUAC_L4_GoldenMistSkyMask"
+        sky_mr.use_clamp = True
+        sky_mr.inputs["From Min"].default_value = 0.985
+        sky_mr.inputs["From Max"].default_value = 0.999
+        sky_mr.inputs["To Min"].default_value = 1.0
+        sky_mr.inputs["To Max"].default_value = 0.0
+        sky_mr.location = (comp.location.x - 560, comp.location.y - 420)
+        nt.links.new(rl.outputs["Mist"], sky_mr.inputs["Value"])
+
+        mul = nt.nodes.new("CompositorNodeMath")
+        mul.name = "IUAC_L4_GoldenMistMul"
+        mul.operation = "MULTIPLY"
+        mul.location = (comp.location.x - 360, comp.location.y - 260)
+        nt.links.new(mr.outputs["Value"], mul.inputs[0])
+        nt.links.new(sky_mr.outputs["Value"], mul.inputs[1])
+
+        mist_col = (0.74, 0.77, 0.76, 1.0)
         try:
             mx = nt.nodes.new("ShaderNodeMix")
             mx.data_type = "RGBA"
             mx.blend_type = "MIX"
             mx.name = "IUAC_L4_GoldenMistMix"
             mx.location = (comp.location.x - 180, comp.location.y)
-            mx.inputs[7].default_value = (0.95, 0.80, 0.62, 1.0)
-            nt.links.new(mr.outputs["Value"], mx.inputs[0])
+            mx.inputs[7].default_value = mist_col
+            nt.links.new(mul.outputs["Value"], mx.inputs[0])
             nt.links.new(src, mx.inputs[6])
             nt.links.new(mx.outputs[2], tgt_in)
         except Exception:
@@ -707,8 +926,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             mx.blend_type = "MIX"
             mx.name = "IUAC_L4_GoldenMistMix"
             mx.location = (comp.location.x - 180, comp.location.y)
-            mx.inputs[2].default_value = (0.95, 0.80, 0.62, 1.0)
-            nt.links.new(mr.outputs["Value"], mx.inputs[0])
+            mx.inputs[2].default_value = mist_col
+            nt.links.new(mul.outputs["Value"], mx.inputs[0])
             nt.links.new(src, mx.inputs[1])
             nt.links.new(mx.outputs[0], tgt_in)
 
@@ -814,37 +1033,61 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         return lo
 
     def verify_png(png_path: Path) -> dict[str, Any]:
+        if rp_mod is not None:
+            try:
+                v = rp_mod.verify_rendered_png(png_path)
+                return {
+                    "ok": v["ok"],
+                    "error_code": v["error_code"],
+                    "mean_luma": v["mean_luma_norm"],
+                    "mean_luma_255": v["mean_luma"],
+                    "mean_luma_norm": v["mean_luma_norm"],
+                    "max_luma": round(1.0, 4) if v["mean_luma"] > 5.0 else 0.0,
+                    "clip_white_pct": v["clip_white_pct"],
+                    "crush_black_pct": v["crush_black_pct"],
+                    "magenta_pct": v["magenta_pct"],
+                }
+            except ImportError:
+                pass
         img = bpy.data.images.load(str(png_path), check_existing=False)
         try:
             px = img.pixels[:]
             n = len(px) // 4
             if n <= 0:
-                return {"mean_luma": 0.0, "max_luma": 0.0, "magenta_pct": 0.0}
+                return {"ok": False, "error_code": "ERR_EMPTY", "mean_luma": 0.0, "mean_luma_norm": 0.0, "max_luma": 0.0, "clip_white_pct": 0.0, "crush_black_pct": 100.0, "magenta_pct": 0.0}
             step = max(1, n // 4000)
             s = mx = 0.0
-            mag = 0
-            cnt = 0
+            mag = cw = cb = cnt = 0
             for i in range(0, n, step):
                 b = i * 4
                 r, g, bl = px[b], px[b + 1], px[b + 2]
                 luma = 0.2126 * r + 0.7152 * g + 0.0722 * bl
+                pmx = max(r, g, bl)
                 s += luma
-                mx = max(mx, r, g, bl)
+                mx = max(mx, pmx)
+                if pmx >= 0.992:
+                    cw += 1
+                if pmx <= 0.02:
+                    cb += 1
                 if r > 0.85 and g < 0.15 and bl > 0.85:
                     mag += 1
                 cnt += 1
+            ml = round(s / max(1, cnt), 4)
+            mp = round(100.0 * mag / max(1, cnt), 3)
             return {
-                "mean_luma": round(s / max(1, cnt), 4),
+                "ok": (ml >= 0.02 and mp <= 0.1),
+                "error_code": "OK" if (ml >= 0.02 and mp <= 0.1) else "ERR_CHECK",
+                "mean_luma": ml,
+                "mean_luma_norm": ml,
                 "max_luma": round(mx, 4),
-                "magenta_pct": round(100.0 * mag / max(1, cnt), 3),
+                "clip_white_pct": round(100.0 * cw / max(1, cnt), 3),
+                "crush_black_pct": round(100.0 * cb / max(1, cnt), 3),
+                "magenta_pct": mp,
             }
         finally:
             bpy.data.images.remove(img)
 
-    import math
-
     scene = bpy.context.scene
-    backend = "DRY_RUN" if getattr(args, "dry_run_zone", False) else setup_cycles_l4(scene)
     root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
     assert root is not None, "Falta INT_FINAL_Edificio_IUAC_Root"
     R = root.matrix_world.copy()
@@ -855,8 +1098,34 @@ def _run_in_blender(args: argparse.Namespace) -> int:
     snap_ex, snap_hr = snapshot_layer_cols(scene)
     ws = world_env_snapshot(scene)
 
-    # Coordenadas exactas identicas a render_storyboard_t4.py para A/B 1:1
+    # Coordenadas exactas identicas a render_storyboard_t4.py para A/B 1:1 + Gate 4 C1..C5
     catalog = {
+        "C1": {
+            "sid": "v2_5_facade_l8", "file": "C1_v2_5_fachada_vidrio_2k.png", "zone": "exterior_facade",
+            "loc": bw(-1.5, -18.0, 2.8), "tgt": bw(-3.0, 28.0, 13.8), "lens": 26.0, "fstop": 5.0,
+            "exp": 0.25, "keep_twr_real": True, "golden": False, "tlights": [], "cam_existing": None,
+        },
+        "C2": {
+            "sid": "v7_2_aerea_golden_l8", "file": "C2_v7_2_aerea_golden_2k.png", "zone": "exterior_golden",
+            "loc": Vector((-95.0, 48.0, 44.0)), "tgt": Vector((75.0, -25.0, 6.0)), "lens": 26.0, "fstop": 7.1,
+            "exp": -0.18, "keep_twr_real": False, "golden": True, "golden_rot": 120.0, "tlights": [], "cam_existing": None,
+        },
+        "C3": {
+            "sid": "v3_4_aula_pa_l8", "file": "C3_v3_4_aula_pa_2k.png", "zone": "staircase_pa",
+            "loc": bw(-1.60, 7.00, 6.08), "tgt": bw(4.30, 7.00, 5.65), "lens": 21.0, "fstop": 4.0,
+            "exp": 0.25, "keep_twr_real": False, "golden": False, "tlights": [], "cam_existing": None,
+        },
+        "C4": {
+            "sid": "v4_1_recepcion_pb_l8", "file": "C4_v4_1_recepcion_pb_2k.png", "zone": "pb_02b",
+            "loc": bw(7.80, 1.15, 1.60), "tgt": bw(6.45, 7.60, 1.42), "lens": 20.0, "fstop": 3.8,
+            "exp": -0.15, "keep_twr_real": False, "golden": False, "tlights": [], "cam_existing": None,
+        },
+        "C5": {
+            "sid": "v2_5_fachada_4k_stress", "file": "C5_v2_5_fachada_4k_stress.png", "zone": "exterior_facade",
+            "loc": bw(-1.5, -18.0, 2.8), "tgt": bw(-3.0, 28.0, 13.8), "lens": 26.0, "fstop": 5.0,
+            "exp": 0.25, "keep_twr_real": True, "golden": False, "tlights": [], "cam_existing": None,
+            "res_override": (3840, 2160), "tile_override": 512,
+        },
         "P1": {
             "sid": "v4_2", "file": "P1_v4_2_ext_airside_torre_azotea.png", "zone": "exterior_day",
             "loc": bw(3.0, 56.0, 2.4), "tgt": bw(-3.0, 30.0, 14.2), "lens": 26.0, "fstop": 5.0,
@@ -1052,22 +1321,89 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         },
     }
 
+    if getattr(args, "spec", ""):
+        spec_p = Path(args.spec)
+        if spec_p.is_file():
+            sdata_spec = json.loads(spec_p.read_text(encoding="utf-8"))
+            spec_cams = sdata_spec.get("camaras_qa") or sdata_spec.get("camaras_qa_recomendadas") or []
+            for sc in spec_cams:
+                cid = str(sc.get("id") or "").strip()
+                if not cid:
+                    continue
+                loc_e = sc.get("loc_enu") or [0.0, 0.0, 10.0]
+                tgt_e = sc.get("tgt_enu") or [0.0, 0.0, 0.0]
+                res_ov = tuple(int(v) for v in sc["resolucion_px"]) if sc.get("resolucion_px") else None
+                entry_spec: dict[str, Any] = {
+                    "sid": cid.lower(),
+                    "file": str(sc.get("file") or f"{cid}.png"),
+                    "zone": str(sc.get("zone") or ("exterior_golden" if sc.get("golden") else "exterior_day")),
+                    "loc": Vector((float(loc_e[0]), float(loc_e[1]), float(loc_e[2]))),
+                    "tgt": Vector((float(tgt_e[0]), float(tgt_e[1]), float(tgt_e[2]))),
+                    "lens": float(sc.get("lens_mm", 35.0)),
+                    "fstop": float(sc.get("fstop", 5.6)),
+                    "exp": float(sc.get("exp", -0.18 if sc.get("golden") else 0.0)),
+                    "keep_twr_real": bool(sc.get("keep_twr_real", False)),
+                    "golden": bool(sc.get("golden", False)),
+                    "golden_rot": float(sc.get("golden_rot", 120.0)),
+                    "tlights": [],
+                    "cam_existing": None,
+                }
+                if res_ov and len(res_ov) == 2:
+                    entry_spec["res_override"] = res_ov
+                catalog[cid.upper()] = entry_spec
+                catalog[cid] = entry_spec
+
+    if getattr(args, "spec_shots", ""):
+        selected = [s.strip() for s in str(args.spec_shots).split(",") if s.strip()]
+
+    batch_same_zone = bool(getattr(args, "batch_same_zone", False)) and len(selected) > 1
+    batch_prepared = False
+    batch_fc_report: dict[str, Any] | None = None
+    batch_swap_report: dict[str, Any] | None = None
+    batch_hook_report: dict[str, Any] | None = None
+    batch_target_vl = None
+    batch_missing_active = 0
+
+    def _count_missing_active_images() -> int:
+        miss = 0
+        for im in bpy.data.images:
+            if im.name in ("Render Result", "Viewer Node") or im.type == "RENDER_RESULT":
+                continue
+            if im.packed_file is None and im.source == "FILE":
+                ap = Path(bpy.path.abspath(im.filepath))
+                if not ap.is_file() or ap.stat().st_size == 0:
+                    miss += 1
+        return miss
+
     t_wall0 = time.time()
     results = []
-    for code in selected:
-        if code not in catalog:
+    backend = "DRY_RUN"
+    for shot_idx, code in enumerate(selected):
+        spec = catalog.get(code) or catalog.get(code.upper())
+        if spec is None:
             print(f"[PILOTO_L4_BL] WARN shot desconocido: {code}", flush=True)
             continue
-        spec = catalog[code]
-        target_vl = set_zone(scene, spec["zone"], snap_ex, snap_hr, keep_twr_real=bool(spec.get("keep_twr_real")))
-        _, act_objs, act_lights = _collect_vl_active_cols_and_counts(target_vl)
-        print(
-            f"[PILOTO_L4_BL] ZONE={code} ({target_vl.name}) keep_twr_real={bool(spec.get('keep_twr_real'))} "
-            f"| active_objs={len(act_objs)} active_lights={len(act_lights)}",
-            flush=True,
-        )
-        if getattr(args, "prune_excluded", False) and len(selected) == 1:
-            prune_excluded_in_memory(scene, target_vl)
+        cur_rx, cur_ry = spec.get("res_override", (res_x, res_y))
+        cur_tile = spec.get("tile_override", None)
+        if not getattr(args, "dry_run_zone", False):
+            backend = setup_cycles_l4(scene, cur_rx, cur_ry, zone_type=spec["zone"], tile_override=cur_tile)
+            if batch_same_zone:
+                scene.render.use_persistent_data = True
+
+        if batch_same_zone and batch_prepared:
+            target_vl = batch_target_vl
+        else:
+            target_vl = set_zone(scene, spec["zone"], snap_ex, snap_hr, keep_twr_real=bool(spec.get("keep_twr_real")))
+            _, act_objs, act_lights = _collect_vl_active_cols_and_counts(target_vl)
+            print(
+                f"[PILOTO_L4_BL] ZONE={code} ({target_vl.name}) keep_twr_real={bool(spec.get('keep_twr_real'))} "
+                f"| active_objs={len(act_objs)} active_lights={len(act_lights)} | batch={batch_same_zone}",
+                flush=True,
+            )
+            if getattr(args, "prune_excluded", False) and (len(selected) == 1 or batch_same_zone):
+                prune_excluded_in_memory(scene, target_vl)
+            if batch_same_zone:
+                batch_target_vl = target_vl
         if getattr(args, "dry_run_zone", False):
             ex_state = {}
 
@@ -1079,6 +1415,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     "M2_Sim_Estado_REAL", "M2_Sim_Estado_SIMULADOR", "PB_Ala_Este_02B_Integrada",
                     "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves", "SEC_06_Vegetacion_y_Suelos_Cercanos",
                     "SEC_07_Entorno_50km_y_Horizonte", "SEC_09_Plantillas_Tecnicas_Ocultas",
+                    "07_Respaldo_Interior_Temporal",
                 ):
                     ex_state[lc.name] = eff
                 for ch in lc.children:
@@ -1097,9 +1434,9 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 flush=True,
             )
             continue
+
         apply_golden_world(scene, ws, bool(spec.get("golden")), target_vl, rot_z_deg=float(spec.get("golden_rot", 120.0)))
         p4_saved = apply_p4_sunbeams(scene, ws, bool(spec.get("p4_sunbeams")), R.to_3x3())
-        trim_ram()
 
         tmp_lights = [
             add_temp_light(scene, f"_tmp_l4_{code}_{i}", tl["loc"], energy=tl["e"], color=tl["c"])
@@ -1114,6 +1451,119 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         if cam_used is None:
             cam_used = make_cam(scene, f"_L4_CAM_{code}", spec["loc"], spec["tgt"], spec["lens"], spec["fstop"])
         scene.camera = cam_used
+        target_vl.update()
+
+        # Orden exacto L8/L11: prune_excluded -> frustum_cull (union en batch) -> swap_4k -> lookdev_b45_hook
+        fc_report: dict[str, Any] | None = batch_fc_report
+        in_frustum_imgs: set[str] | None = None
+        if batch_same_zone and not batch_prepared:
+            batch_cams = []
+            for b_code in selected:
+                b_spec = catalog.get(b_code) or catalog.get(b_code.upper())
+                if b_spec is None:
+                    continue
+                if b_spec.get("cam_existing"):
+                    cand_b = bpy.data.objects.get(b_spec["cam_existing"])
+                    if cand_b and cand_b.type == "CAMERA":
+                        batch_cams.append(cand_b)
+                        continue
+                batch_cams.append(make_cam(scene, f"_L4_BATCH_CAM_{b_code}", b_spec["loc"], b_spec["tgt"], b_spec["lens"], b_spec["fstop"]))
+            target_vl.update()
+            if getattr(args, "frustum_cull", True) and fc_mod is not None and batch_cams:
+                batch_fc_report = fc_mod.apply_safe_frustum_culling(
+                    bpy,
+                    scene,
+                    cameras=batch_cams,
+                    margin=float(getattr(args, "frustum_margin", 0.30)),
+                )
+                fc_report = batch_fc_report
+                in_frustum_imgs = set(batch_fc_report.get("in_frustum_images", []))
+                print(
+                    f"[PILOTO_L4_BL] BATCH_FRUSTUM_CULL ({len(batch_cams)} cams): in={batch_fc_report['in_frustum_count']} "
+                    f"keep={batch_fc_report['reflection_shadow_keep_count']} pruned={batch_fc_report['safe_pruned_count']} "
+                    f"est_saved={batch_fc_report['est_ram_saved_mb']}MB",
+                    flush=True,
+                )
+            if tex4k_dir is not None and tex4k_dir.is_dir() and ts_mod is not None:
+                batch_swap_report = ts_mod.apply_hero_4k_swap(
+                    bpy,
+                    tex4k_dir=tex4k_dir,
+                    max_extra_vram_mb=float(getattr(args, "max_4k_vram_mb", 2800.0)),
+                    zone=spec["zone"],
+                    in_frustum_images=in_frustum_imgs,
+                )
+            if getattr(args, "enable_b45_lookdev", False) and hk_mod is not None:
+                batch_hook_report = hk_mod.apply_b45_lookdev_hook(
+                    bpy,
+                    scene,
+                    sky_mode=str(getattr(args, "sky_mode", "auto")),
+                )
+            batch_missing_active = _count_missing_active_images()
+            batch_prepared = True
+            swap_report = batch_swap_report
+            hook_report = batch_hook_report
+        elif batch_same_zone and batch_prepared:
+            swap_report = batch_swap_report
+            hook_report = batch_hook_report
+        else:
+            if getattr(args, "frustum_cull", True) and len(selected) == 1 and fc_mod is not None:
+                fc_report = fc_mod.apply_safe_frustum_culling(
+                    bpy,
+                    scene,
+                    cameras=[cam_used],
+                    margin=float(getattr(args, "frustum_margin", 0.30)),
+                )
+                in_frustum_imgs = set(fc_report.get("in_frustum_images", []))
+                print(
+                    f"[PILOTO_L4_BL] FRUSTUM_CULL: in={fc_report['in_frustum_count']} "
+                    f"keep={fc_report['reflection_shadow_keep_count']} pruned={fc_report['safe_pruned_count']} "
+                    f"est_saved={fc_report['est_ram_saved_mb']}MB",
+                    flush=True,
+                )
+
+            swap_report = None
+            if tex4k_dir is not None and tex4k_dir.is_dir() and ts_mod is not None:
+                swap_report = ts_mod.apply_hero_4k_swap(
+                    bpy,
+                    tex4k_dir=tex4k_dir,
+                    max_extra_vram_mb=float(getattr(args, "max_4k_vram_mb", 2800.0)),
+                    zone=spec["zone"],
+                    in_frustum_images=in_frustum_imgs,
+                )
+                print(
+                    f"[PILOTO_L4_BL] SWAP_4K: swapped={swap_report['swapped_count']} "
+                    f"skip_frustum={swap_report['skipped_out_of_frustum_count']} "
+                    f"skip_budget={swap_report['skipped_budget_count']} "
+                    f"+vram={swap_report['est_added_vram_mb']}MB rss={swap_report['rss_mb_after']}MB",
+                    flush=True,
+                )
+
+            hook_report = None
+            if getattr(args, "enable_b45_lookdev", False) and hk_mod is not None:
+                hook_report = hk_mod.apply_b45_lookdev_hook(
+                    bpy,
+                    scene,
+                    sky_mode=str(getattr(args, "sky_mode", "auto")),
+                )
+                print(f"[PILOTO_L4_BL] B45_HOOK: {json.dumps(hook_report)}", flush=True)
+            batch_missing_active = _count_missing_active_images()
+
+        # Guardian de memoria entre tomas en batch mono-zona
+        if batch_same_zone and shot_idx > 0:
+            _rss_g, hwm_g = mem_mb()
+            if hwm_g > 8800.0:
+                print(f"[PILOTO_L4_BL] RAM_GUARDIAN: VmHWM={hwm_g} MB > 8800 MB -> gc + malloc_trim", flush=True)
+                trim_ram()
+
+        # Garantizar World MIS y re-validar AgX antes de renderizar
+        if scene.world is not None and hasattr(scene.world, "cycles"):
+            if hasattr(scene.world.cycles, "sampling_method"):
+                scene.world.cycles.sampling_method = "MANUAL"
+            if hasattr(scene.world.cycles, "sample_map_resolution"):
+                scene.world.cycles.sample_map_resolution = 2048
+        if scene.view_settings.view_transform != "AgX":
+            raise RuntimeError(f"AgX perdido antes de renderizar: {scene.view_settings.view_transform}")
+        trim_ram()
 
         old_exp = scene.view_settings.exposure
         scene.view_settings.exposure = float(spec["exp"])
@@ -1124,8 +1574,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             bpy.ops.render.render(write_still=True)
             dt = round(time.time() - t0, 2)
             qa = verify_png(out_p)
-            if qa["max_luma"] < 0.02 and backend == "OPTIX":
-                print(f"[PILOTO_L4_BL] WARN {code} negro en OPTIX -> reintentando CUDA...", flush=True)
+            if qa.get("mean_luma_norm", qa.get("mean_luma", 0.0)) < 0.02 and backend == "OPTIX":
+                print(f"[PILOTO_L4_BL] WARN {code} negro en OPTIX -> reintentando CUDA (sin perdida)...", flush=True)
                 prefs = bpy.context.preferences.addons["cycles"].preferences
                 prefs.compute_device_type = "CUDA"
                 prefs.get_devices()
@@ -1140,16 +1590,24 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             rss, hwm = mem_mb()
             vram = _get_vram_used_mb()
             sz_kb = round(out_p.stat().st_size / 1024.0, 1) if out_p.is_file() else 0.0
-            status = "OK"
-            if qa["max_luma"] < 0.02:
-                status = "BLACK_FRAME_ALERT"
-            elif qa["magenta_pct"] > 0.1:
-                status = "MAGENTA_TEXTURE_ALERT"
+            status = "OK" if qa.get("ok", True) else str(qa.get("error_code", "ERR_CHECK"))
             row = {
                 "code": code,
                 "sid": spec["sid"],
                 "file": spec["file"],
                 "zone": spec["zone"],
+                "res": f"{cur_rx}x{cur_ry}",
+                "samples": int(scene.cycles.samples),
+                "adaptive_threshold": round(float(scene.cycles.adaptive_threshold), 4),
+                "adaptive_min_samples": int(getattr(scene.cycles, "adaptive_min_samples", 0)),
+                "tile_size": int(scene.cycles.tile_size),
+                "light_tree": bool(getattr(scene.cycles, "use_light_tree", False)),
+                "tex_limit": str(getattr(scene.cycles, "texture_limit_render", tex_limit)),
+                "missing_active_count": int(batch_missing_active),
+                "batch_same_zone": bool(batch_same_zone),
+                "view_transform": str(scene.view_settings.view_transform),
+                "look": str(scene.view_settings.look),
+                "denoiser": str(scene.cycles.denoiser),
                 "seconds": dt,
                 "size_kb": sz_kb,
                 "ram_rss_mb": rss,
@@ -1157,13 +1615,16 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 "vram_used_mb": vram,
                 "backend": backend,
                 "status": status,
+                "frustum_cull": fc_report,
+                "swap_4k": swap_report,
+                "b45_hook": hook_report,
                 **qa,
             }
             results.append(row)
             print(
                 f"[PILOTO_L4_DONE] {code} ({spec['sid']}) -> {dt:.1f}s | {sz_kb:.0f} KB | "
-                f"luma={qa['mean_luma']}/{qa['max_luma']} mag={qa['magenta_pct']}% | "
-                f"RAM={rss}/{hwm}MB VRAM={vram}MB | {status}",
+                f"luma={qa['mean_luma_norm']} clip={qa.get('clip_white_pct')}% crush={qa.get('crush_black_pct')}% mag={qa['magenta_pct']}% | "
+                f"RAM={rss}/{hwm}MB VRAM={vram}MB | bk={backend} tile={scene.cycles.tile_size} lt={row['light_tree']} | {status}",
                 flush=True,
             )
         finally:
@@ -1177,6 +1638,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
     wall_min = round((time.time() - t_wall0) / 60.0, 2)
     report = {
         "iter": int(args.iter),
+        "preset": preset_name,
         "blend": str(args.blend),
         "blender_version": bpy.app.version_string,
         "view_transform": scene.view_settings.view_transform,
@@ -1201,22 +1663,148 @@ def _run_in_blender(args: argparse.Namespace) -> int:
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
-    ap = argparse.ArgumentParser(description="Runner piloto L4/T4 (Blender 4.5.9 + AgX + OIDN).")
+    ap = argparse.ArgumentParser(description="Runner piloto L4/T4 (Blender 4.5.9 + AgX + OIDN GPU + Swap 4K).")
     ap.add_argument("--blend", default=os.environ.get("L4_BLEND", str(LOCAL_BLEND_DEFAULT)))
     ap.add_argument("--iter", type=int, default=int(os.environ.get("L4_ITER", "1")))
-    ap.add_argument("--shots", default=os.environ.get("L4_SHOTS", "P1,P2,P3,P4,P5"))
-    ap.add_argument("--spp", type=int, default=int(os.environ.get("L4_SPP", "96")))
+    ap.add_argument("--shots", default=os.environ.get("L4_SHOTS", "C1,C2,C3,C4,C5"))
+    ap.add_argument("--spec", default="", help="Ruta a spec_<recinto>.json para cargar camaras_qa.")
+    ap.add_argument("--spec-shots", default="", help="Lista separada por comas de IDs de camaras_qa del spec.")
+    ap.add_argument("--batch-same-zone", action="store_true", help="Renderiza tomas de la misma zona en 1 proceso Blender con use_persistent_data=True.")
+    ap.add_argument("--preset", default=os.environ.get("L4_PRESET", "HERO_4K_STILL"), choices=["HERO_4K_STILL", "VIDEO_T4_HQ", "QA_FAST_2K"])
+    ap.add_argument("--spp", type=int, default=int(os.environ.get("L4_SPP", "128")))
     ap.add_argument("--res", default=os.environ.get("L4_RES", "2560x1440"))
-    ap.add_argument("--tex-limit", default=os.environ.get("L4_TEX_LIMIT", "NONE"))
-    ap.add_argument("--backend", default=os.environ.get("L4_BACKEND", "AUTO"), choices=["AUTO", "OPTIX", "CUDA"])
+    ap.add_argument("--tex-limit", default=os.environ.get("L4_TEX_LIMIT", "OFF"))
+    ap.add_argument("--backend", default=os.environ.get("L4_BACKEND", "OPTIX"), choices=["AUTO", "OPTIX", "CUDA"])
+    ap.add_argument("--tile-size", type=int, default=0, help="0 = auto (512 en >=3200px, 1024 en <=2560px).")
+    ap.add_argument("--light-tree", default="auto", choices=["auto", "on", "off"])
+    ap.add_argument("--tex4k-dir", default=os.environ.get("L4_TEX4K_DIR", ""))
+    ap.add_argument("--max-4k-vram-mb", type=float, default=2800.0)
+    ap.add_argument("--enable-b45-lookdev", action="store_true")
+    ap.add_argument("--sky-mode", default="auto", choices=["auto", "hdri4k", "nishita"])
+    ap.add_argument("--frustum-cull", dest="frustum_cull", action="store_true", default=True)
+    ap.add_argument("--no-frustum-cull", dest="frustum_cull", action="store_false")
+    ap.add_argument("--frustum-margin", type=float, default=0.30)
     ap.add_argument("--isolated-per-shot", action="store_true")
     ap.add_argument("--prune-excluded", action="store_true")
     ap.add_argument("--dry-run-zone", action="store_true")
     ap.add_argument("--report-name", default="pilot_l4_report.json")
     ap.add_argument("--out-dir", default="")
     ap.add_argument("--golden-hdri", default="")
+    ap.add_argument("--handoff-path", default="")
+    ap.add_argument("--worker-id", default=os.environ.get("T4_WORKER_ID", "piloto_l4_worker"))
     ap.add_argument("--in-blender", action="store_true")
     return ap.parse_args(argv)
+
+
+def _run_shot_with_lossless_ladder(
+    code: str,
+    blend_p: Path,
+    args: argparse.Namespace,
+    out_local: Path,
+    golden_p: Path,
+    shot_rep: str,
+    do_prune: bool,
+) -> tuple[int, dict[str, Any]]:
+    rp_mod, _ = _load_iuac_module("iuac_core_rp_l4_outer", "scripts/iuac_core/render_profile.py")
+    if str(args.backend).upper() == "CUDA":
+        ladder = (("CUDA", int(args.tile_size) or None, bool(args.frustum_cull)), ("CUDA", 256, True))
+    elif rp_mod is not None:
+        ladder = rp_mod.LOSSLESS_T4_RETRY_LADDER
+    else:
+        ladder = (("OPTIX", None, True), ("CUDA", None, True), ("CUDA", 256, True))
+
+    last_rc = 1
+    last_err = ""
+    for attempt_idx, (bk, tile_ov, fc_on) in enumerate(ladder, start=1):
+        eff_tile = int(tile_ov) if tile_ov is not None else int(args.tile_size or 0)
+        eff_fc = bool(args.frustum_cull) if attempt_idx == 1 else bool(fc_on)
+        cmd = [
+            str(B45_BIN), "-b", "--factory-startup",
+            str(blend_p),
+            "--python-exit-code", "1",
+            "--python", str(Path(__file__).resolve()),
+            "--", "--in-blender",
+            "--blend", str(blend_p),
+            "--iter", str(args.iter),
+            "--preset", str(args.preset),
+            "--shots", code,
+            "--spp", str(args.spp),
+            "--res", str(args.res),
+            "--tex-limit", str(args.tex_limit),
+            "--backend", bk,
+            "--tile-size", str(eff_tile),
+            "--light-tree", str(args.light_tree),
+            "--max-4k-vram-mb", str(args.max_4k_vram_mb),
+            "--sky-mode", str(args.sky_mode),
+            "--frustum-margin", str(args.frustum_margin),
+            "--report-name", shot_rep,
+            "--out-dir", str(out_local),
+            "--golden-hdri", str(golden_p),
+        ]
+        if args.tex4k_dir:
+            cmd.extend(["--tex4k-dir", str(args.tex4k_dir)])
+        if args.enable_b45_lookdev:
+            cmd.append("--enable-b45-lookdev")
+        if eff_fc:
+            cmd.append("--frustum-cull")
+        else:
+            cmd.append("--no-frustum-cull")
+        if do_prune:
+            cmd.append("--prune-excluded")
+        if args.dry_run_zone:
+            cmd.append("--dry-run-zone")
+        if getattr(args, "spec", ""):
+            cmd.extend(["--spec", str(args.spec)])
+        if getattr(args, "spec_shots", ""):
+            cmd.extend(["--spec-shots", str(args.spec_shots)])
+        if getattr(args, "batch_same_zone", False):
+            cmd.append("--batch-same-zone")
+        print(
+            f"[PILOTO_L4] === Toma {code} intento {attempt_idx}/{len(ladder)} "
+            f"(backend={bk}, tile={eff_tile or 'auto'}, fc={eff_fc}, spp={args.spp}, tex={args.tex_limit}) ===",
+            flush=True,
+        )
+        import re as _re
+        re_gpu_peak = _re.compile(r"Peak:([0-9]+(?:\.[0-9]+)?)M")
+        re_mem_peak = _re.compile(r"\(Peak ([0-9]+(?:\.[0-9]+)?)M\)")
+        cycles_vram_peak_mb = 0.0
+        cycles_mem_peak_mb = 0.0
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            for m in re_gpu_peak.finditer(line):
+                cycles_vram_peak_mb = max(cycles_vram_peak_mb, float(m.group(1)))
+            for m in re_mem_peak.finditer(line):
+                cycles_mem_peak_mb = max(cycles_mem_peak_mb, float(m.group(1)))
+        last_rc = proc.wait()
+        if last_rc == 0:
+            rep_p = out_local / shot_rep
+            if rep_p.is_file():
+                try:
+                    sdata = json.loads(rep_p.read_text(encoding="utf-8"))
+                    for sh in sdata.get("shots", []):
+                        if cycles_vram_peak_mb > 0.0:
+                            sh["vram_used_mb"] = round(cycles_vram_peak_mb, 1)
+                        if cycles_mem_peak_mb > 0.0:
+                            sh["cycles_mem_peak_mb"] = round(cycles_mem_peak_mb, 1)
+                    rep_p.write_text(json.dumps(sdata, indent=2, ensure_ascii=False), encoding="utf-8")
+                except Exception as exc:
+                    print(f"[PILOTO_L4] WARN no se pudo inyectar peak VRAM/Mem Cycles: {exc}", flush=True)
+            return 0, {
+                "backend_attempt": bk,
+                "attempt": attempt_idx,
+                "tile_override": eff_tile,
+                "frustum_cull": eff_fc,
+                "cycles_vram_peak_mb": round(cycles_vram_peak_mb, 1),
+                "cycles_mem_peak_mb": round(cycles_mem_peak_mb, 1),
+            }
+        last_err = f"rc={last_rc} backend={bk} tile={eff_tile or 'auto'}"
+        gpu_ok, gpu_info = _check_nvidia_healthy()
+        if not gpu_ok:
+            return last_rc, {"gpu_healthy": False, "error": f"{last_err} | {gpu_info}"}
+        print(f"[PILOTO_L4] WARN {code} fallo sin perdida ({last_err}); siguiente escalon...", flush=True)
+    return last_rc, {"gpu_healthy": True, "exhausted": True, "error": last_err}
 
 
 def main() -> int:
@@ -1224,59 +1812,84 @@ def main() -> int:
     if args.in_blender:
         return _run_in_blender(args)
 
-    check_gpu()
-    ensure_blender45()
-    golden_p = ensure_golden_hdri()
-    blend_p = sync_blend(Path(args.blend))
+    rp_mod, _ = _load_iuac_module("iuac_core_rp_l4_main", "scripts/iuac_core/render_profile.py")
+    raw_tl = str(args.tex_limit or "OFF").strip().upper()
+    args.tex_limit = rp_mod.normalize_tex_limit(raw_tl) if rp_mod is not None else ("OFF" if raw_tl in ("", "NONE", "OFF", "0") else raw_tl)
 
     out_local = Path(args.out_dir) if args.out_dir else Path(f"/content/piloto_l4_v3/iter_{args.iter}")
     out_local.mkdir(parents=True, exist_ok=True)
+    handoff_p = Path(args.handoff_path) if args.handoff_path else _detect_default_handoff_path(out_local)
+    shot_list = [s.strip().upper() for s in str(args.shots).split(",") if s.strip()]
+
+    gpu_ok, gpu_info = _check_nvidia_healthy()
+    if not gpu_ok:
+        _emit_handoff(
+            handoff_p,
+            action="SWAP_NEW_T4",
+            reason="GPU_LOST",
+            worker_id=str(args.worker_id),
+            completed_items=[],
+            pending_items=shot_list,
+            last_error=gpu_info,
+            resume_command=" ".join(sys.argv),
+        )
+        return 2
+
+    check_gpu()
+    ensure_blender45()
+    tex4k_p = Path(args.tex4k_dir) if args.tex4k_dir else None
+    golden_p = ensure_golden_hdri(tex4k_p)
+    blend_p = sync_blend(Path(args.blend))
+
     out_drive = DRIVE_ROOT / "renders" / "trabajo" / "00_realismo_qa" / "piloto_l4_v3" / f"iter_{args.iter}"
 
     host_ram = _host_ram_gib()
-    isolated = bool(args.isolated_per_shot) or (host_ram < 20.0)
-    do_prune = bool(args.prune_excluded) or (isolated and host_ram < 20.0)
-    eff_backend = str(args.backend).upper()
-    if eff_backend == "AUTO" and host_ram < 20.0:
-        eff_backend = "CUDA"
+    batch_mode = bool(getattr(args, "batch_same_zone", False))
+    isolated = (not batch_mode) and (bool(args.isolated_per_shot) or (host_ram < 20.0) or (len(shot_list) > 1 and bool(args.prune_excluded)))
+    do_prune = bool(args.prune_excluded) or (batch_mode) or (isolated and host_ram < 20.0)
     print(
         f"[PILOTO_L4] host_ram={host_ram:.1f} GiB | isolated_per_shot={isolated} | "
-        f"prune_excluded={do_prune} | backend={eff_backend}",
+        f"prune_excluded={do_prune} | backend_start={args.backend} | tex={args.tex_limit} | spp={args.spp}",
         flush=True,
     )
 
     t0 = time.time()
-    shot_list = [s.strip().upper() for s in str(args.shots).split(",") if s.strip()]
-    merged_path = out_local / "pilot_l4_report.json"
+    merged_path = out_local / args.report_name
+    completed_codes: list[str] = []
 
-    if isolated and len(shot_list) > 1:
+    if isolated and len(shot_list) >= 1:
         merged_shots = []
         last_meta: dict[str, Any] = {}
-        for code in shot_list:
+        for idx, code in enumerate(shot_list):
             shot_rep = f"pilot_shot_{code}.json"
-            cmd = [
-                str(B45_BIN), "-b", "--factory-startup",
-                str(blend_p),
-                "--python-exit-code", "1",
-                "--python", str(Path(__file__).resolve()),
-                "--", "--in-blender",
-                "--blend", str(blend_p),
-                "--iter", str(args.iter),
-                "--shots", code,
-                "--spp", str(args.spp),
-                "--res", str(args.res),
-                "--tex-limit", str(args.tex_limit),
-                "--backend", eff_backend,
-                "--report-name", shot_rep,
-                "--out-dir", str(out_local),
-                "--golden-hdri", str(golden_p),
-            ]
-            if do_prune:
-                cmd.append("--prune-excluded")
-            print(f"[PILOTO_L4] === Subproceso aislado para {code} ===", flush=True)
-            rc = subprocess.call(cmd)
+            rc, meta = _run_shot_with_lossless_ladder(code, blend_p, args, out_local, golden_p, shot_rep, do_prune)
             if rc != 0:
-                raise RuntimeError(f"Blender piloto fallo en toma {code} con rc={rc}")
+                cls = (
+                    rp_mod.classify_t4_failure(
+                        return_code=rc,
+                        error_text=meta.get("error", ""),
+                        gpu_healthy=bool(meta.get("gpu_healthy", True)),
+                        exhausted_lossless_retries=bool(meta.get("exhausted", False)),
+                    )
+                    if rp_mod is not None
+                    else {
+                        "action": "ESCALATE_HIGHER_RAM_GPU" if (rc in (-9, 137) and meta.get("exhausted")) else "SWAP_NEW_T4",
+                        "reason": "HARDWARE_RAM_EXCEEDED" if (rc in (-9, 137) and meta.get("exhausted")) else "GPU_LOST",
+                    }
+                )
+                act = cls["action"] if cls["action"] in ("SWAP_NEW_T4", "ESCALATE_HIGHER_RAM_GPU") else "SWAP_NEW_T4"
+                _emit_handoff(
+                    handoff_p,
+                    action=act,
+                    reason=cls["reason"],
+                    worker_id=str(args.worker_id),
+                    completed_items=completed_codes,
+                    pending_items=shot_list[idx:],
+                    last_error=f"Toma {code}: {meta.get('error', f'rc={rc}')}",
+                    resume_command=f"python {Path(__file__).resolve()} --shots {','.join(shot_list[idx:])} --spp {args.spp} --res {args.res} --tex-limit {args.tex_limit}",
+                )
+                return rc
+            completed_codes.append(code)
             sp = out_local / shot_rep
             if sp.is_file():
                 sdata = json.loads(sp.read_text(encoding="utf-8"))
@@ -1294,26 +1907,9 @@ def main() -> int:
             }
             merged_path.write_text(json.dumps(merged_report, indent=2, ensure_ascii=False), encoding="utf-8")
     else:
-        cmd = [
-            str(B45_BIN), "-b", "--factory-startup",
-            str(blend_p),
-            "--python-exit-code", "1",
-            "--python", str(Path(__file__).resolve()),
-            "--", "--in-blender",
-            "--blend", str(blend_p),
-            "--iter", str(args.iter),
-            "--shots", str(args.shots),
-            "--spp", str(args.spp),
-            "--res", str(args.res),
-            "--tex-limit", str(args.tex_limit),
-            "--backend", eff_backend,
-            "--report-name", str(args.report_name),
-            "--out-dir", str(out_local),
-            "--golden-hdri", str(golden_p),
-        ]
-        rc = subprocess.call(cmd)
+        rc, meta = _run_shot_with_lossless_ladder(str(args.shots), blend_p, args, out_local, golden_p, str(args.report_name), do_prune)
         if rc != 0:
-            raise RuntimeError(f"Blender piloto L4 fallo con rc={rc}")
+            raise RuntimeError(f"Blender piloto L4 fallo con rc={rc}: {meta}")
     print(f"[PILOTO_L4] Completado en {(time.time() - t0) / 60.0:.2f} min.", flush=True)
 
     if DRIVE_ROOT.is_dir():

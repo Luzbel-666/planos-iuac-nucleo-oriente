@@ -1,0 +1,39 @@
+{
+  "cleanup_legacy": {
+    "mode": "APPLIED",
+    "local_releases_verified": true,
+    "local_issues": [],
+    "drive_releases_verified": true,
+    "drive_issues": [],
+    "blend1_files": [
+      {
+        "path": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\09_MAESTRO_REALISMO.blend1",
+        "mb": 0.0
+      },
+      {
+        "path": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_DESUR_PLC.blend1",
+        "mb": 0.0
+      },
+      {
+        "path": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L4.blend1",
+        "mb": 0.0
+      },
+      {
+        "path": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L9_ENTORNO_ESE.blend1",
+        "mb": 0.0
+      }
+    ],
+    "local_dup_dirs": [
+      "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4_l9",
+      "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4_l10",
+      "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4\\tex_base"
+    ],
+    "drive_dup_dirs": [
+      "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4_l9",
+      "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4_l10",
+      "G:\\Mi unidad\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4\\tex_base"
+    ],
+    "reclaimed_local_mb": 6380.25,
+    "reclaimed_drive_mb": 2518.16
+  }
+}

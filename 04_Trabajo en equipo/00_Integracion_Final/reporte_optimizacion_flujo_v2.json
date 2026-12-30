@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "proyecto": "Planos IUAC - Nucleo Oriente (SVBC)",
+  "iniciativa": "Flujo Modular v2 (L11+)",
+  "fecha_cierre": "2026-12-29",
+  "cu_colab_consumidos": 0,
+  "maestro_base_congelado": {
+    "blend_rel": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_DESUR_PLC.blend",
+    "md5": "20874f6a4dfc0b9b22fe60cf9dbabff1",
+    "size_mib": 920.44
+  },
+  "gates": {
+    "GATE_0_SPEC": {
+      "status": "PASS",
+      "script": "scripts/realismo/validar_spec_recinto.py",
+      "report": "04_Trabajo en equipo/00_Integracion_Final/gate0_spec_desur_plc.json",
+      "checks": "6/6 PASS (errors=0, warnings=0)"
+    },
+    "GATE_A_CI_Y_TESTS": {
+      "status": "PASS",
+      "py_compile_warnings": 0,
+      "pytest_expected": "37 passed, 1 skipped (test_asset_library_catalog_schema_and_contracts PASS)",
+      "build_master_pipeline_dry_run": "PASS",
+      "run_sector_pipeline_dry_run": "PASS (5 pasos)"
+    },
+    "GATE_B_SANDBOX_Y_PRECHECK_LOCAL": {
+      "status": "PASS",
+      "sandbox_blend": "escenas/trabajo/01_sandboxes/sandbox_desur_plc.blend",
+      "sandbox_mb": 47.21,
+      "sandbox_elapsed_s": 58.02,
+      "sandbox_objs": 1803,
+      "sandbox_removed_objs": 12681,
+      "sandbox_imgs": 357,
+      "sandbox_missing_files": 0,
+      "gate3b_status": "PASS (6/6 guardias, 21 s, exposed=0.56%, intrusions=0, uv_bad=0, ph_bad=0, invisible_ic=0/97)",
+      "gate3_5_status": "PASS (blocking=0, engine=CYCLES_CPU_FAST por fallback automatico tras crash Intel OpenGL ig75icd64.dll rc=11 en 4.2 s, elapsed=163.24 s con 4 vistas + diag + assets 3D + Gate 3B)",
+      "bug_corregido_en_piloto": "sector_spec.py::point_in_poly_2d corregido bug de signo en aristas descendentes (max(1e-12, yj-yi) -> abs(denom) > 1e-12)"
+    },
+    "GATE_C_EXPORT_INCREMENTAL_Y_GATES_2_3": {
+      "status": "PASS_WITH_INHERITED_NOMINALS",
+      "tex_base_shared_unique_files": 2363,
+      "releases": {
+        "10_MAESTRO_L10_DESUR_pass1": {"blend_mb": 266.77, "reused": 0, "new": 2359, "new_mb": 669.65, "elapsed_s": 100.94},
+        "10_MAESTRO_L9_ESE": {"blend_mb": 246.10, "reused": 2357, "new": 0, "new_mb": 0.0},
+        "10_MAESTRO_L8_OPT": {"blend_mb": 241.73, "reused": 2354, "new": 4, "new_mb": 6.63},
+        "10_MAESTRO_L10_DESUR_pass2": {"blend_mb": 266.71, "reused": 2359, "new": 0, "new_mb": 0.0, "elapsed_s": 78.4}
+      },
+      "verify_pkg": "checked=2366 packed=0 missing=0",
+      "current_pointer": "10_MAESTRO_L10_DESUR",
+      "gate2_vialidad": "8/8 PASS (28.32 s)",
+      "gate3_memoria": "24/26 nominal (packed=0, missing=0, exr32=0, non_hdri_exr=0, small_props_ge_2048=0, achrom=0, subsurf>=2=0, 1 EXR_c3_b16 sky HDRI, 266.71 MB; unicos 2 checks nominales heredados: PB=1886.65 MB / PA=1160.66 MB)",
+      "remaining_blend1_files": 0
+    },
+    "GATE_D_DRIVE_BRIDGE_Y_BATCH_MONO_ZONA": {
+      "status": "PASS_OFFLINE_RCLONE_AUTH_PENDING",
+      "sync_drive_delta": "APPLIED copied=2398 (1468.57 MB) unchanged=0 -> G:\\Mi unidad\\Planos IUAC",
+      "pool_worker_cache_collision_fixed": true,
+      "selective_vl_sync_supported": true,
+      "batch_same_zone_supported": true,
+      "upload_before_gpu_and_drive_hash_lock_tested": true,
+      "rclone_version": "v1.76.1",
+      "rclone_remote": "gdrive_iuac:",
+      "rclone_oauth_pending_user_reconnect": true,
+      "accion_usuario_pendiente": "Ejecutar `rclone config reconnect gdrive_iuac:` en terminal interactiva antes de la proxima corrida headless en Colab."
+    },
+    "GATE_E_SSOT_Y_LIMPIEZA": {
+      "status": "PASS",
+      "reclaimed_local_mb": 6380.25,
+      "reclaimed_drive_mb": 2518.16,
+      "blend1_removed_count": 4,
+      "blend1_removed_mb": 3862.08,
+      "dup_dirs_removed_local_and_drive": [
+        "render_pkg_t4_l9",
+        "render_pkg_t4_l10",
+        "render_pkg_t4/tex_base"
+      ],
+      "asset_library_migrated_and_verified": 13,
+      "models_legacy_inventory": {"files": 127, "mb": 726.02, "top_folders": 20, "uuid_folders": 3},
+      "ssot_actualizados": [
+        "04_Trabajo en equipo/pipeline_maestro.json",
+        "04_Trabajo en equipo/estado_modulos.json",
+        "04_Trabajo en equipo/README_EQUIPO.md",
+        "04_Trabajo en equipo/catalogo_assets_3d.json",
+        "04_Trabajo en equipo/spec_desur_plc_czgnb52.json"
+      ]
+    }
+  },
+  "comparativa_antes_vs_despues": [
+    {"metrica": "Escena de iteracion por recinto", "antes": "920.44 MiB (14,484 objs, 2,366 imgs)", "despues": "47.21 MB sandbox (1,803 objs, 357 imgs, -94.9% peso)"},
+    {"metrica": "Texturas entre L8/L9/L10", "antes": "7,074 archivos triplicados (~2,000 MB local + ~2,000 MB Drive)", "despues": "2,363 archivos unicos en tex_base_shared/ (new=0 en 2da pasada L10)"},
+    {"metrica": "Respaldos .blend1 en 00_realismo", "antes": "4 archivos (3,862.08 MB)", "despues": "0 archivos (save_version=0 en safe_save_blend)"},
+    {"metrica": "Espacio recuperado", "antes": "0 MB", "despues": "6,380.25 MB local + 2,518.16 MB Drive"},
+    {"metrica": "Pre-check visual local (0 CU)", "antes": "Inexistente / crash EEVEE + Cycles CPU 15.8 min sobre maestro", "despues": "Gate 3B 6/6 (21 s) + Gate 3.5 fallback auto CYCLES_CPU_FAST (163.24 s, 0 CU)"},
+    {"metrica": "Assets curados Asset Ready v1", "antes": "0 catalogados (127 sueltos en 20 carpetas)", "despues": "13/13 nucleo saneados y verificados visualmente (catalogo_assets_3d.json)"},
+    {"metrica": "Subida y cache Colab T4", "antes": ".tar monolitico + SCP 50 MiB + colision de cache pool_t4_worker", "despues": "rclone DRIVE_HASH_LOCK + releases/<id> sin colision + sync selectivo VL + --batch-same-zone"}
+  ]
+}

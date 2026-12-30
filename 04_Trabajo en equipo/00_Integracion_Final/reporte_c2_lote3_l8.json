@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "blend_output": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "blend_size_mb": 889.81,
+  "hidden_objects": [
+    "SVBC_Anexo_Generador_Este",
+    "SVBC_Anexo_Porton_Este",
+    "SVBC_Anexo_Bloque_Remate_Top",
+    "SVBC_Anexo_Bloque_Techo_Metal",
+    "SVBC_Anexo_Bloque_Alero_Norte",
+    "SVBC_Anexo_Bloque_Caseta_Blanca",
+    "SVBC_Anexo_Bloque_Caseta_Borde"
+  ],
+  "removed_previous_hero": 0,
+  "created_hero_objects": [
+    "SVBC_Anexo_Hero_Porton_Este",
+    "SVBC_Anexo_Hero_Techo_Bloque",
+    "SVBC_Anexo_Hero_Chimenea_Ind"
+  ],
+  "collection": "Realismo_Edif_Anexo_SVBC",
+  "chimenea_local_xy": [
+    -18.15,
+    0.85
+  ],
+  "bad_top_normals": {
+    "SVBC_Anexo_Hero_Porton_Este": 0,
+    "SVBC_Anexo_Hero_Techo_Bloque": 0,
+    "SVBC_Anexo_Hero_Chimenea_Ind": 0
+  },
+  "images_before": 2365,
+  "images_after": 2365,
+  "facades_intact": true,
+  "locked_materials_intact": true,
+  "anchor_max_delta": 0.0,
+  "unpacked_images": 0,
+  "packed_images_reused": {
+    "wall": "concrete_wall_008_diffuse_2k.jpg",
+    "corrugated": "corrugated_iron_diff_2k.jpg",
+    "metal": "metal_plate_diff_2k.jpg"
+  },
+  "isla_central_cesped_z": {
+    "Isla_Central_Cesped_NC": 0.14,
+    "Isla_Central_Cesped_NE": 0.14,
+    "Isla_Central_Cesped_NO": 0.14,
+    "Isla_Central_Cesped_SC": 0.14,
+    "Isla_Central_Cesped_SE": 0.14,
+    "Isla_Central_Cesped_SO": 0.14
+  }
+}

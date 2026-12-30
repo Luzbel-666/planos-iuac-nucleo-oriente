@@ -6,7 +6,9 @@
   "regla_oro": "NO renombrar colecciones ni objetos internos existentes; agrupar colecciones intactas bajo 9 macro-colecciones raiz SEC_01..SEC_09.",
   "objetos_protegidos_siempre": [
     "INT_FINAL_Edificio_IUAC_Root",
-    "Sol_SVBC_Barcelona",
+    "Sol_SVBC_Barcelona"
+  ],
+  "objetos_protegidos_exteriores": [
     "SVBC_Pistas_15_33_y_02_20"
   ],
   "colecciones_protegidas_siempre": [
@@ -42,7 +44,8 @@
         "07_Respaldo_Interior_Temporal",
         "M1_Empalmes_y_Huecos",
         "Realismo_Luz_Marquesina_BAER",
-        "Realismo_Light_Portals"
+        "Realismo_Light_Portals",
+        "Realismo_HVAC_Azotea_Hero"
       ],
       "subcolecciones_preservadas": {
         "Fachada_Este_34v_Modificada": "01_Ext_Ala_Derecha_IUAC"
@@ -110,7 +113,9 @@
         "Realismo_Cerca_Perimetral_Hangares",
         "Realismo_Empalme_Cerca_MiniPlaza",
         "Realismo_Garita_y_Paso_Airside_NE",
-        "Realismo_Postes_Aeropuerto"
+        "Realismo_Postes_Aeropuerto",
+        "Realismo_Vialidad_ESE",
+        "Realismo_Estacionamiento_NE_Terminal"
       ],
       "subsectores": {}
     },
@@ -150,7 +155,9 @@
         "Realismo_Hangares_Extra_y_CONAS",
         "Realismo_Edif_Anexo_SVBC",
         "Realismo_Borde_Oeste_Anexo_SVBC",
-        "Realismo_Compuesto_Orfa_SO"
+        "Realismo_Compuesto_Orfa_SO",
+        "Realismo_Zona_Oeste_ARFF",
+        "Realismo_DESUR_PLC_CZGNB52"
       ],
       "subsectores": {}
     },
@@ -164,7 +171,8 @@
         "Realismo_Canal_Pantanoso_SVBC",
         "Realismo_Mezcla_Verde_Parche_Oeste",
         "Realismo_Suelo_Terroso_Oeste",
-        "Realismo_Terreno_Modulos_Tecnicos_Este"
+        "Realismo_Terreno_Modulos_Tecnicos_Este",
+        "Realismo_Vegetacion_Urbana_ESE"
       ],
       "subsectores": {}
     },
@@ -172,7 +180,10 @@
       "descripcion": "Entorno urbano/forestal real 50 km (incl. CONAS-GAES 52) y horizonte satelital/DEM.",
       "colecciones": [
         "Realismo_Entorno_50km",
-        "Realismo_Horizonte_SVBC"
+        "Realismo_Horizonte_SVBC",
+        "Realismo_Ciudad_ESE_Instanciada",
+        "Realismo_Bosque_Cerros_ESE",
+        "Realismo_Hidrografia_ESE"
       ],
       "subcolecciones_preservadas": {
         "Realismo_CONAS_GAES52_Sede": "Realismo_Entorno_50km"
@@ -203,7 +214,14 @@
       "colecciones": [
         "_Tpl_Entorno_50km",
         "_Tpl_Horizonte_Assets",
-        "_Tpl_Marsh_Foliage"
+        "_Tpl_Marsh_Foliage",
+        "_Tpl_Bosque_Oeste_Inst",
+        "_Tpl_Bosque_Norte_Inst",
+        "_Tpl_BAER_Islas_Grass_Patches",
+        "_Tpl_Ciudad_ESE_Inst",
+        "_Tpl_Bosque_Cerros_Inst",
+        "_Tpl_DetallesAzotea_ESE_Inst",
+        "_Tpl_Arboles_Urbanos_ESE_Reales"
       ],
       "subsectores": {}
     }
@@ -240,6 +258,23 @@
     "VL_Interior_PB_Ala_Este": {
       "descripcion": "Interior Planta Baja Ala Este 02B con fachada y estacionamiento visibles por ventanales.",
       "exclude": [
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+        "07_Respaldo_Interior_Temporal",
+        "Realismo_Luz_Marquesina_BAER",
+        "B1_Vialidad_Reconstruida_WGS84",
+        "Realismo_Vialidad_Acceso_Terminal",
+        "06_Ext_Vialidad_y_Entorno",
+        "Realismo_Vias_Acceso_Hangares_Oeste",
+        "Realismo_Cerca_Perimetral_Hangares",
+        "Realismo_Vialidad_Bloque3_SEG09C",
+        "Realismo_Garita_y_Paso_Airside_NE",
+        "Realismo_Empalme_Cerca_MiniPlaza",
+        "Realismo_Cerca_Estacionamiento_SVBC",
+        "Realismo_Postes_Aeropuerto",
+        "Realismo_Vialidad_ESE",
+        "Realismo_Estacionamiento_NE_Terminal",
         "SEC_02B_PA_Planta_Alta",
         "SEC_02C_Piso2_Simulador_APP",
         "SEC_02D_Piso3_Torre_TWR",
@@ -249,13 +284,19 @@
         "SEC_07_Entorno_50km_y_Horizonte",
         "SEC_09_Plantillas_Tecnicas_Ocultas",
         "Realismo_Cloud_Gobo",
-        "Realismo_Volumetria_Hero"
+        "Realismo_Volumetria_Hero",
+        "Realismo_HVAC_Azotea_Hero"
       ],
       "use_pass_mist": true
     },
     "VL_Interior_PA": {
       "descripcion": "Interior Planta Alta (Aula Delta/Eco/Coordinacion/Jefatura) y recorrido comun.",
       "exclude": [
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+        "07_Respaldo_Interior_Temporal",
+        "Realismo_Luz_Marquesina_BAER",
         "SEC_02A_PB_Ala_Este",
         "SEC_02C_Piso2_Simulador_APP",
         "SEC_02D_Piso3_Torre_TWR",
@@ -265,13 +306,24 @@
         "SEC_06_Vegetacion_y_Suelos_Cercanos",
         "SEC_07_Entorno_50km_y_Horizonte",
         "SEC_09_Plantillas_Tecnicas_Ocultas",
-        "Realismo_Cloud_Gobo"
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero",
+        "Realismo_HVAC_Azotea_Hero"
       ],
       "use_pass_mist": true
     },
     "VL_Interior_APP": {
       "descripcion": "Simulador APP / TRACON Piso 2 (sala cerrada sin ventana).",
       "exclude": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside",
+        "07_Respaldo_Interior_Temporal",
+        "M1_Empalmes_y_Huecos",
+        "Realismo_Luz_Marquesina_BAER",
+        "Realismo_Light_Portals",
         "SEC_02A_PB_Ala_Este",
         "SEC_02B_PA_Planta_Alta",
         "SEC_02D_Piso3_Torre_TWR",
@@ -282,20 +334,24 @@
         "SEC_06_Vegetacion_y_Suelos_Cercanos",
         "SEC_07_Entorno_50km_y_Horizonte",
         "SEC_09_Plantillas_Tecnicas_Ocultas",
-        "Realismo_Cloud_Gobo"
+        "Realismo_Cloud_Gobo",
+        "Realismo_Volumetria_Hero",
+        "Realismo_HVAC_Azotea_Hero"
       ],
       "use_pass_mist": true
     },
     "VL_Interior_TWR": {
       "descripcion": "Cabina TWR Piso 3 con vista 360 real de pistas, plataformas, zona deportiva exterior y cerros 50 km.",
       "exclude": [
+        "07_Respaldo_Interior_Temporal",
         "SEC_02A_PB_Ala_Este",
         "SEC_02B_PA_Planta_Alta",
         "SEC_02C_Piso2_Simulador_APP",
         "SEC_02E_Recorrido_Comun",
         "SEC_04B_Comedor_Interior",
         "SEC_09_Plantillas_Tecnicas_Ocultas",
-        "Realismo_Volumetria_Hero"
+        "Realismo_Volumetria_Hero",
+        "Realismo_HVAC_Azotea_Hero"
       ],
       "use_pass_mist": true
     },
@@ -316,7 +372,8 @@
         "SEC_07_Entorno_50km_y_Horizonte",
         "SEC_09_Plantillas_Tecnicas_Ocultas",
         "Realismo_Cloud_Gobo",
-        "Realismo_Volumetria_Hero"
+        "Realismo_Volumetria_Hero",
+        "Realismo_HVAC_Azotea_Hero"
       ],
       "use_pass_mist": true
     }

@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "phase": "L10.5_GALPONES_INTERMEDIOS",
+  "blender_version": "3.6.23",
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\01_sandboxes\\tmp_l10_5_gn_fixed.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend",
+  "output_mb": 942.58,
+  "removed_prev_l105_objs": 0,
+  "materials": {
+    "updated": [
+      "Mat_INTB_Aerocentro_Blanco",
+      "Mat_INTB_Aerocentro_Cladding_Azul",
+      "Mat_INTB_Aerocentro_Techo_2K",
+      "Mat_INTB_Galpon_Muro_Concreto_2K",
+      "Mat_INTB_Galpon_Techo_Corrugado_2K"
+    ],
+    "created": [
+      "Mat_L105_Metal_Flashing_Oscuro",
+      "Mat_L105_Techo_Elastomerico_Gris",
+      "Mat_L105_Tragaluz_Policarbonato",
+      "Mat_L105_SENIATE_Fachada_Arena",
+      "Mat_L105_SENIATE_Trim_Grafito",
+      "Mat_L105_HVAC_Carcasa_Industrial",
+      "Mat_L105_Rejilla_Oscura"
+    ]
+  },
+  "aerocentro": {
+    "naves": 20,
+    "gutters": 17,
+    "copings": 16,
+    "canopies": 20,
+    "anexos": 3
+  },
+  "seniate": {
+    "wings": 4,
+    "copings": 16,
+    "louvers": 14,
+    "hvacs": 9
+  },
+  "m3_and_drapcom": {
+    "m3_roofs_rebuilt": 6,
+    "roof_props_resnapped": 38,
+    "m3_canopies": 18,
+    "m3_pilasters": 88,
+    "drapcom_buildings": 4
+  },
+  "hero_extruidos_fix": {
+    "hero_count": 240,
+    "quads_gable": 117,
+    "complex_cornice": 123,
+    "complex_monitors": 16,
+    "verts": 15152,
+    "polys": 11782,
+    "wall_max_lin": 0.3402,
+    "roof_max_lin": 0.2644
+  },
+  "integrity": {
+    "facade_intact": true,
+    "locked_mats_intact": true,
+    "protected_mats_count": 74,
+    "max_protected_matrix_delta": 0.0,
+    "m3_vehiculos_count": 14,
+    "respaldo_count": 143,
+    "twr_dual_preserved": true,
+    "new_images_count": 0,
+    "subsurf_ge2_count": 0,
+    "realize_instances_count": 0,
+    "broken_gn_links": 0
+  },
+  "previews": [
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\gn_y_galpones_l10_5_precheck_local\\preview_C2_full_l10_5.png",
+      "res": [
+        1280,
+        720
+      ],
+      "elapsed_s": 127.43
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\gn_y_galpones_l10_5_precheck_local\\preview_aerocentro_closeup.png",
+      "res": [
+        1280,
+        720
+      ],
+      "elapsed_s": 81.21
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\gn_y_galpones_l10_5_precheck_local\\preview_seniate_closeup.png",
+      "res": [
+        1280,
+        720
+      ],
+      "elapsed_s": 97.17
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\gn_y_galpones_l10_5_precheck_local\\preview_galpones_este_closeup.png",
+      "res": [
+        1280,
+        720
+      ],
+      "elapsed_s": 66.11
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\gn_y_galpones_l10_5_precheck_local\\preview_gn_parche_oeste.png",
+      "res": [
+        960,
+        540
+      ],
+      "elapsed_s": 65.94
+    },
+    {
+      "file": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\renders\\trabajo\\00_realismo_qa\\gn_y_galpones_l10_5_precheck_local\\preview_gn_estacne_autos.png",
+      "res": [
+        960,
+        540
+      ],
+      "elapsed_s": 61.64
+    }
+  ],
+  "elapsed_s": 529.24
+}

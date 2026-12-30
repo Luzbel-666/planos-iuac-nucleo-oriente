@@ -815,14 +815,17 @@ def main() -> int:
 
     # Candidate sampling grids (stratified hexagonal jitter)
     cand_near = _jittered_hex_grid(-1600.0, 1200.0, -1600.0, 1600.0, spacing=17.0, jitter=6.0, rng=rng)
+    cand_near = cand_near[cand_near[:, 0] <= 160.0]
     rn = np.hypot(cand_near[:, 0], cand_near[:, 1])
     cand_near = cand_near[(rn >= 190.0) & (rn <= 1500.0)]
 
     cand_mid = _jittered_hex_grid(-3600.0, 2300.0, -3600.0, 2700.0, spacing=30.0, jitter=10.5, rng=rng)
+    cand_mid = cand_mid[cand_mid[:, 0] <= 160.0]
     rm = np.hypot(cand_mid[:, 0], cand_mid[:, 1])
     cand_mid = cand_mid[(rm > 1450.0) & (rm <= 3500.0)]
 
     cand_outer = _jittered_hex_grid(-6500.0, 2500.0, -6500.0, 4800.0, spacing=46.0, jitter=16.0, rng=rng)
+    cand_outer = cand_outer[cand_outer[:, 0] <= 160.0]
     ro = np.hypot(cand_outer[:, 0], cand_outer[:, 1])
     cand_outer = cand_outer[(ro > 3450.0) & (ro <= 6500.0)]
 

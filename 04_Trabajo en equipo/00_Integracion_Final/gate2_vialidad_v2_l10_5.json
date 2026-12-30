@@ -1,0 +1,558 @@
+{
+  "blend_path": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4\\releases\\10_MAESTRO_L10_5_GN_GALPONES_UNPACKED.blend",
+  "blender_version": "3.6.23",
+  "origin_wgs84_enu": {
+    "lat": 10.107926,
+    "lon": -64.685611
+  },
+  "elapsed_s": 30.41,
+  "gates_passed": 8,
+  "overall_status": "PASS",
+  "gates": {
+    "gate1": {
+      "gate": "GATE_1_OSM_ERROR",
+      "status": "PASS",
+      "bloque3_status": "PASS",
+      "criteria": "mean < 1.0 m, p95 < 1.5 m, max < 2.0 m",
+      "segments": [
+        {
+          "id": "SEG-01",
+          "nombre": "Av. Aeropuerto Sur / Oeste Terminal",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 107,
+          "mean_m": 0.011,
+          "p95_m": 0.0,
+          "max_m": 1.0
+        },
+        {
+          "id": "SEG-02",
+          "nombre": "Distribuidor Oeste / Retorno",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 17,
+          "mean_m": 0.0,
+          "p95_m": 0.0,
+          "max_m": 0.0
+        },
+        {
+          "id": "SEG-03",
+          "nombre": "Acceso Frontal IUAC / BAER",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 16,
+          "mean_m": 0.422,
+          "p95_m": 1.0,
+          "max_m": 1.0
+        },
+        {
+          "id": "SEG-04",
+          "nombre": "Ramal Terminal NW (dual)",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 88,
+          "mean_m": 0.041,
+          "p95_m": 0.0,
+          "max_m": 1.375
+        },
+        {
+          "id": "SEG-05",
+          "nombre": "Av. Aeropuerto Central (4 carriles)",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 162,
+          "mean_m": 0.115,
+          "p95_m": 0.25,
+          "max_m": 1.625
+        },
+        {
+          "id": "SEG-06",
+          "nombre": "Av. Paparoni Norte",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 227,
+          "mean_m": 0.501,
+          "p95_m": 0.625,
+          "max_m": 0.625
+        },
+        {
+          "id": "SEG-06B",
+          "nombre": "SE Troncal NE",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 182,
+          "mean_m": 0.012,
+          "p95_m": 0.0,
+          "max_m": 1.75
+        },
+        {
+          "id": "SEG-09A",
+          "nombre": "Ramal SO",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 81,
+          "mean_m": 0.0,
+          "p95_m": 0.0,
+          "max_m": 0.0
+        },
+        {
+          "id": "SEG-09B",
+          "nombre": "Bulevar Este Aerocentro",
+          "bloque3": false,
+          "status": "PASS",
+          "samples": 31,
+          "mean_m": 0.0,
+          "p95_m": 0.0,
+          "max_m": 0.0
+        },
+        {
+          "id": "SEG-09C_CORR06",
+          "nombre": "Bloque 3: Loop Terminal SVBC",
+          "bloque3": true,
+          "status": "PASS",
+          "samples": 244,
+          "mean_m": 0.056,
+          "p95_m": 0.25,
+          "max_m": 1.375
+        },
+        {
+          "id": "SEG-09C_CORR07",
+          "nombre": "Bloque 3: Rama Este / E-W",
+          "bloque3": true,
+          "status": "PASS",
+          "samples": 57,
+          "mean_m": 0.0,
+          "p95_m": 0.0,
+          "max_m": 0.0
+        },
+        {
+          "id": "SEG-09C_CORR08",
+          "nombre": "Bloque 3: Vía SW SENIAT",
+          "bloque3": true,
+          "status": "PASS",
+          "samples": 232,
+          "mean_m": 0.006,
+          "p95_m": 0.0,
+          "max_m": 0.375
+        },
+        {
+          "id": "SEG-09C_CORR09",
+          "nombre": "Bloque 3: Galpones Este",
+          "bloque3": true,
+          "status": "PASS",
+          "samples": 415,
+          "mean_m": 0.059,
+          "p95_m": 0.125,
+          "max_m": 1.125
+        }
+      ]
+    },
+    "gate2": {
+      "gate": "GATE_2_NORMALES_NEG_Z",
+      "status": "PASS",
+      "bloque3_status": "PASS",
+      "checked_meshes": 177,
+      "total_neg_z_m2": 0.0,
+      "bloque3_neg_z_m2": 0.0,
+      "offenders": []
+    },
+    "gate3": {
+      "gate": "GATE_3_ZFIGHTING",
+      "status": "PASS",
+      "bloque3_status": "PASS",
+      "criteria": "0 pares con |dZ| < 8 mm en solape > 1.0 m² (excl. par inmutable z18/z19)",
+      "pairs_count": 0,
+      "bloque3_pairs_count": 0,
+      "bloque3_pairs": [],
+      "pairs": []
+    },
+    "gate4": {
+      "gate": "GATE_4_BRECHAS_INTERSECCIONES",
+      "status": "PASS",
+      "criteria": "0 brechas > 0.20 m en INT-01..INT-08",
+      "intersections": [
+        {
+          "id": "INT-01",
+          "nombre": "Distribuidor Oeste",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-02",
+          "nombre": "Acceso Frontal IUAC <-> Ramal NW",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-03",
+          "nombre": "Hub Ramal NW <-> Av. Aeropuerto / Orfa SO",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-04",
+          "nombre": "Plaza JAA (Calzada Sur <-> SE Troncal)",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-05",
+          "nombre": "Acceso Zona Deportiva <-> Estacionamiento",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-06",
+          "nombre": "Hangares Norte (Portón <-> Via NW)",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-07",
+          "nombre": "Ramal SO <-> Bulevar Aerocentro",
+          "status": "PASS",
+          "gap_m": 0.0
+        },
+        {
+          "id": "INT-08",
+          "nombre": "Calzada Norte <-> INTB_Av_Sur_Calzada",
+          "status": "PASS",
+          "gap_m": 0.0
+        }
+      ]
+    },
+    "gate5": {
+      "gate": "GATE_5_COLISIONES_BVH",
+      "status": "PASS",
+      "bloque3_status": "PASS",
+      "total_collisions": 0,
+      "bloque3_collisions": 0,
+      "building_collisions": [],
+      "airside_collisions": [],
+      "prop_on_road_collisions": [],
+      "prop_on_road_total": 0
+    },
+    "gate6": {
+      "gate": "GATE_6_FLOTA_V01_V14",
+      "status": "PASS",
+      "passed": 14,
+      "total": 14,
+      "criteria": "14/14 con frente -Y, latR > 0, |dAz| < 15°, |dZ_rueda| < 0.03 m",
+      "vehicles": [
+        {
+          "id": "V01",
+          "name": "M3_Vehiculo_Via_01_SUV_Plata",
+          "osm_way": 412117873,
+          "xy": [
+            205.68,
+            80.98
+          ],
+          "latR_m": 1.65,
+          "d_osm_m": 1.65,
+          "dAz_deg": 0.0,
+          "wheel_z": -0.01,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Sur",
+          "dz_wheel_m": 0.0,
+          "status": "PASS"
+        },
+        {
+          "id": "V02",
+          "name": "M3_Vehiculo_Via_02_Auto_RojoVino",
+          "osm_way": 412115266,
+          "xy": [
+            322.98,
+            220.83
+          ],
+          "latR_m": 1.65,
+          "d_osm_m": 1.65,
+          "dAz_deg": 0.0,
+          "wheel_z": -0.0041,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Sur",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V03",
+          "name": "M3_Vehiculo_Via_03_SUV_Blanco",
+          "osm_way": 124804654,
+          "xy": [
+            334.48,
+            283.36
+          ],
+          "latR_m": 1.65,
+          "d_osm_m": 1.65,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.01,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Norte",
+          "dz_wheel_m": 0.0,
+          "status": "PASS"
+        },
+        {
+          "id": "V04",
+          "name": "M3_Vehiculo_Via_04_SUV_GrisOscuro",
+          "osm_way": 674809080,
+          "xy": [
+            347.56,
+            397.81
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.01,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Norte",
+          "dz_wheel_m": 0.0,
+          "status": "PASS"
+        },
+        {
+          "id": "V05",
+          "name": "M3_Vehiculo_Via_05_Auto_Plata",
+          "osm_way": 129833498,
+          "xy": [
+            324.17,
+            591.88
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.0041,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Norte",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V06",
+          "name": "M3_Vehiculo_Via_06_SUV_Blanco",
+          "osm_way": 129833498,
+          "xy": [
+            301.03,
+            763.84
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.01,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Norte",
+          "dz_wheel_m": 0.0,
+          "status": "PASS"
+        },
+        {
+          "id": "V07",
+          "name": "M3_Vehiculo_Via_07_Auto_RojoVino",
+          "osm_way": 129833474,
+          "xy": [
+            308.04,
+            792.66
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.0041,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Sur",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V08",
+          "name": "M3_Vehiculo_Via_08_Auto_Blanco",
+          "osm_way": 129833474,
+          "xy": [
+            328.22,
+            633.01
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.0043,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_Sur",
+          "dz_wheel_m": 0.0057,
+          "status": "PASS"
+        },
+        {
+          "id": "V09",
+          "name": "M3_Vehiculo_Via_09_Auto_RojoVino",
+          "osm_way": 965211705,
+          "xy": [
+            418.05,
+            438.03
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.0041,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_SE_Troncal",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V10",
+          "name": "M3_Vehiculo_Via_10_Auto_Negro",
+          "osm_way": 965211705,
+          "xy": [
+            565.25,
+            570.99
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": 0.0,
+          "wheel_z": -0.0041,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_SE_Troncal",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V11",
+          "name": "M3_Vehiculo_Via_11_SUV_AzulMarino",
+          "osm_way": 965211706,
+          "xy": [
+            424.4,
+            427.17
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": -0.0,
+          "wheel_z": -0.01,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_SE_Troncal",
+          "dz_wheel_m": 0.0,
+          "status": "PASS"
+        },
+        {
+          "id": "V12",
+          "name": "M3_Vehiculo_Via_12_Auto_RojoVino",
+          "osm_way": 965211706,
+          "xy": [
+            522.59,
+            514.66
+          ],
+          "latR_m": 1.75,
+          "d_osm_m": 1.75,
+          "dAz_deg": 0.0,
+          "wheel_z": -0.0041,
+          "z_ref": -0.01,
+          "z_src": "M3_Av_Aeropuerto_Calzada_SE_Troncal",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V13",
+          "name": "M3_Vehiculo_Via_13_Auto_Plata",
+          "osm_way": 412117884,
+          "xy": [
+            370.62,
+            -71.69
+          ],
+          "latR_m": 1.85,
+          "d_osm_m": 1.85,
+          "dAz_deg": 0.0,
+          "wheel_z": -0.0131,
+          "z_ref": -0.019,
+          "z_src": "M3_Av_Aeropuerto_Ramal_SO",
+          "dz_wheel_m": 0.0059,
+          "status": "PASS"
+        },
+        {
+          "id": "V14",
+          "name": "M3_Vehiculo_Via_14_SUV_Blanco",
+          "osm_way": 412117884,
+          "xy": [
+            335.48,
+            67.31
+          ],
+          "latR_m": 1.85,
+          "d_osm_m": 1.85,
+          "dAz_deg": 0.0,
+          "wheel_z": -0.019,
+          "z_ref": -0.019,
+          "z_src": "M3_Av_Aeropuerto_Ramal_SO",
+          "dz_wheel_m": 0.0,
+          "status": "PASS"
+        }
+      ]
+    },
+    "gate7": {
+      "gate": "GATE_7_BARRERAS_SEG03_FP04",
+      "status": "PASS",
+      "passed": 3,
+      "total": 3,
+      "barriers": [
+        {
+          "name": "Barrera_Brazo_Blanco",
+          "center_xy": [
+            3.33,
+            24.61
+          ],
+          "visible": true,
+          "status": "PASS"
+        },
+        {
+          "name": "Barrera_Guardia_Brazo_Blanco",
+          "center_xy": [
+            2.78,
+            6.94
+          ],
+          "visible": true,
+          "status": "PASS"
+        },
+        {
+          "name": "Barrera_Salida_Sur_Brazo_Blanco",
+          "center_xy": [
+            82.92,
+            19.71
+          ],
+          "visible": true,
+          "status": "PASS"
+        }
+      ]
+    },
+    "gate8": {
+      "gate": "GATE_8_INMUTABLES",
+      "status": "PASS",
+      "items": [
+        {
+          "name": "SVBC_Pistas_15_33_y_02_20",
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_z": 0.0,
+          "delta_loc_m": 0.0,
+          "delta_rz_rad": 0.0,
+          "status": "PASS"
+        },
+        {
+          "name": "INT_FINAL_Edificio_IUAC_Root",
+          "loc": [
+            -47.14,
+            16.39,
+            0.105
+          ],
+          "rot_z": 1.7491,
+          "delta_loc_m": 0.0,
+          "delta_rz_rad": 2e-05,
+          "status": "PASS"
+        },
+        {
+          "name": "M4_Terreno_Ortofoto_IUAC_z18",
+          "present_visible": true,
+          "status": "PASS"
+        },
+        {
+          "name": "M4_Terreno_Ortofoto_IUAC_z19",
+          "present_visible": true,
+          "status": "PASS"
+        }
+      ]
+    }
+  }
+}

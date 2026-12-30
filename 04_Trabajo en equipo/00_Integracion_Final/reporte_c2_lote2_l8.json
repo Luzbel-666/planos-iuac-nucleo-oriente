@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "blend_output": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "blend_size_mb": 888.81,
+  "hidden_user_objects": [
+    "Ant_1_01",
+    "PA_GNB_Antena_Parabolica",
+    "Realismo_Totem_GNB_CONAS"
+  ],
+  "hidden_placeholder_objects": [
+    "Estac_Edif_Aux_L_Base",
+    "Estac_Edif_Aux_L_Norte",
+    "Estac_Edif_Aux_L_Sur",
+    "Estac_Edif_Aux_L_Enlace",
+    "Estac_Edif_Aux_Vent_N_Marco",
+    "Estac_Edif_Aux_Vent_N_Vidrio",
+    "Estac_Edif_Aux_Vent_E_Marco",
+    "Estac_Edif_Aux_Vent_E_Vidrio",
+    "Estac_Caseta_Naranja_SO"
+  ],
+  "removed_previous_hero": 0,
+  "created_hero_objects": [
+    "Estac_Aux_Hero_Acera_Concreto",
+    "Estac_Aux_Hero_Brocal_Perimetro",
+    "Estac_Aux_Hero_Edif_Cuerpo",
+    "Estac_Aux_Hero_Ventanas_y_Puertas",
+    "Estac_Aux_Hero_Azotea_Equipos",
+    "Estac_Aux_Hero_Pad_Generador",
+    "Estac_Aux_Hero_Contenedor_Gen"
+  ],
+  "collection": "06_Ext_Vialidad_y_Entorno",
+  "bad_top_normals": {
+    "Estac_Aux_Hero_Acera_Concreto": 0,
+    "Estac_Aux_Hero_Brocal_Perimetro": 0,
+    "Estac_Aux_Hero_Edif_Cuerpo": 0,
+    "Estac_Aux_Hero_Ventanas_y_Puertas": 0,
+    "Estac_Aux_Hero_Azotea_Equipos": 0,
+    "Estac_Aux_Hero_Pad_Generador": 0,
+    "Estac_Aux_Hero_Contenedor_Gen": 0
+  },
+  "images_before": 2365,
+  "images_after": 2365,
+  "facade_except_antena_intact": true,
+  "locked_materials_intact": true,
+  "anchor_max_delta": 0.0,
+  "unpacked_images": 0,
+  "packed_images_reused": {
+    "pavement": "concrete_pavement_03_diff_2k.jpg",
+    "wall": "concrete_wall_008_diffuse_2k.jpg",
+    "metal": "box_profile_metal_sheet_diffuse_2k.jpg"
+  },
+  "isla_central_cesped_z": {
+    "Isla_Central_Cesped_NC": 0.14,
+    "Isla_Central_Cesped_NE": 0.14,
+    "Isla_Central_Cesped_NO": 0.14,
+    "Isla_Central_Cesped_SC": 0.14,
+    "Isla_Central_Cesped_SE": 0.14,
+    "Isla_Central_Cesped_SO": 0.14
+  }
+}

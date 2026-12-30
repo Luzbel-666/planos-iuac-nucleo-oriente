@@ -1,0 +1,574 @@
+{
+  "schema_version": "1.0",
+  "phase": "L10.5_REPARACION_GN_GLOBAL",
+  "blender_version": "3.6.23",
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_4_CIUDAD_Y_ARBOLES.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\01_sandboxes\\tmp_l10_5_gn_fixed.blend",
+  "output_mb": 941.09,
+  "repaired_node_groups": 21,
+  "repaired_node_group_names": [
+    "GN_DepVeg_ArbustosBajos",
+    "GN_DepVeg_BrotesVerdes",
+    "GN_DepVeg_PastoSeco",
+    "GN_Earth_GramaVerde_3D",
+    "GN_Earth_PastoSeco_3D",
+    "GN_Earth_SabanaNW_Dry",
+    "GN_Earth_SabanaNW_Tall",
+    "GN_Earth_Trans_Grass",
+    "GN_Earth_Trans_Weeds",
+    "GN_ParcheOeste_Arbustos",
+    "GN_ParcheOeste_GramaAlta",
+    "GN_ParcheOeste_GramaVerde",
+    "GN_ParcheOeste_PastoSeco",
+    "GN_Veg_AnexoOeste_Arbustos",
+    "GN_Veg_AnexoOeste_GramaVerde",
+    "GN_Veg_AnexoOeste_PastoSeco",
+    "NG_ESE_Aerocentro_Camiones_Pts",
+    "NG_ESE_Aerocentro_Contenedores_Pts",
+    "NG_ESE_EstacNE_Autos_Pts",
+    "NG_ESE_EstacNE_Farolas_Pts",
+    "NG_ESE_Flota_Troncal9_Pts"
+  ],
+  "repaired_links": 31,
+  "active_repaired_objects": [
+    "DepVeg_ArbustosBajos_Pts",
+    "DepVeg_BrotesVerdes_Pts",
+    "ESE_Aerocentro_Camiones_Pts",
+    "ESE_Aerocentro_Contenedores_Pts",
+    "ESE_EstacNE_Autos_Pts",
+    "ESE_EstacNE_Farolas_Pts",
+    "ESE_Flota_Troncal9_Pts",
+    "ParcheOeste_Arbustos",
+    "ParcheOeste_GramaAlta",
+    "Veg_AnexoOeste_Arbustos",
+    "Vegetacion_Sabana_NO_TWY_Alta",
+    "Vegetacion_Transicion_Grama_Tierra",
+    "Vegetacion_Transicion_Maleza_Tierra"
+  ],
+  "inactive_none_col_objects": [
+    "DepVeg_BordeFoodKart_Pts",
+    "DepVeg_PastoSeco_Pts",
+    "ParcheOeste_GramaVerde",
+    "ParcheOeste_PastoSeco",
+    "Veg_AnexoOeste_GramaVerde",
+    "Veg_AnexoOeste_PastoSeco",
+    "Vegetacion_GramaVerde_3D_Oeste",
+    "Vegetacion_PastoSeco_3D_Oeste",
+    "Vegetacion_Sabana_NO_TWY"
+  ],
+  "none_col_preserved_count": 14,
+  "broken_links_after": 0,
+  "integrity": {
+    "facade_intact": true,
+    "locked_mats_intact": true,
+    "cesped_intact": true,
+    "baer_1022_intact": true,
+    "max_protected_matrix_delta": 0.0,
+    "m3_vehiculos_count": 14,
+    "respaldo_count": 143,
+    "twr_dual_preserved": true,
+    "new_images_count": 0,
+    "subsurf_ge2_count": 0,
+    "realize_instances_count": 0
+  },
+  "details": [
+    {
+      "node_group": "GN_DepVeg_ArbustosBajos",
+      "from_node": "Atributo con nombre.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instanciar en puntos",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "DepVeg_ArbustosBajos_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_DepVeg_BrotesVerdes",
+      "from_node": "Atributo con nombre.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instanciar en puntos",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "DepVeg_BrotesVerdes_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_DepVeg_PastoSeco",
+      "from_node": "Atributo con nombre.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instanciar en puntos",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "DepVeg_BordeFoodKart_Pts",
+        "DepVeg_PastoSeco_Pts"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_Earth_GramaVerde_3D",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Vegetacion_GramaVerde_3D_Oeste"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_Earth_PastoSeco_3D",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Vegetacion_PastoSeco_3D_Oeste"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_Earth_SabanaNW_Dry",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Vegetacion_Sabana_NO_TWY"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_Earth_SabanaNW_Tall",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Vegetacion_Sabana_NO_TWY_Alta"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_Earth_Trans_Grass",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Vegetacion_Transicion_Grama_Tierra"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_Earth_Trans_Weeds",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Vegetacion_Transicion_Maleza_Tierra"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_ParcheOeste_Arbustos",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "ParcheOeste_Arbustos"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_ParcheOeste_GramaAlta",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "ParcheOeste_GramaAlta"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_ParcheOeste_GramaVerde",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "ParcheOeste_GramaVerde"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_ParcheOeste_PastoSeco",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "ParcheOeste_PastoSeco"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_Veg_AnexoOeste_Arbustos",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Veg_AnexoOeste_Arbustos"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "GN_Veg_AnexoOeste_GramaVerde",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Veg_AnexoOeste_GramaVerde"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "GN_Veg_AnexoOeste_PastoSeco",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Instance on Points",
+      "to_sock": "Instance Index",
+      "to_sock_type": "INT",
+      "objects": [
+        "Veg_AnexoOeste_PastoSeco"
+      ],
+      "has_active_col": false
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Camiones_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Camiones_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Contenedores_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Contenedores_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Contenedores_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.001",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Contenedores_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Contenedores_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.002",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Contenedores_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Contenedores_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.003",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Contenedores_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Contenedores_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.004",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Contenedores_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Aerocentro_Contenedores_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.005",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Aerocentro_Contenedores_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_EstacNE_Autos_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_EstacNE_Autos_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_EstacNE_Autos_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.001",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_EstacNE_Autos_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_EstacNE_Autos_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.002",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_EstacNE_Autos_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_EstacNE_Farolas_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_EstacNE_Farolas_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Flota_Troncal9_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Flota_Troncal9_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Flota_Troncal9_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.001",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Flota_Troncal9_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Flota_Troncal9_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.002",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Flota_Troncal9_Pts"
+      ],
+      "has_active_col": true
+    },
+    {
+      "node_group": "NG_ESE_Flota_Troncal9_Pts",
+      "from_node": "Named Attribute.002",
+      "attr_name": "inst_idx",
+      "data_type": "INT",
+      "old_from_type": "VECTOR",
+      "old_from_enabled": false,
+      "new_from_type": "INT",
+      "to_node": "Compare.003",
+      "to_sock": "A",
+      "to_sock_type": "INT",
+      "objects": [
+        "ESE_Flota_Troncal9_Pts"
+      ],
+      "has_active_col": true
+    }
+  ],
+  "elapsed_s": 15.87
+}

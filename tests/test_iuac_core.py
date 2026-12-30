@@ -20,7 +20,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from iuac_core import geo, mesh_ops, paths, render_profile  # noqa: E402
+from iuac_core import frustum_culling, geo, mesh_ops, paths, render_profile, sectores, texture_swap_4k  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -364,3 +364,763 @@ def test_migrated_colab_notebooks_are_valid_459_agx_oidn() -> None:
         assert "AgX" in raw, f"Falta AgX en {rel}"
         assert "OPENIMAGEDENOISE" in raw, f"Falta OPENIMAGEDENOISE en {rel}"
         assert not re.search(r'denoiser\s*=\s*["\']OPTIX["\']', raw, re.IGNORECASE), f"denoiser OPTIX en {rel}"
+
+
+# ---------------------------------------------------------------------------
+# Tests L8: sectores sin fuga SEC_05, frustum culling, swap 4K y handoff T4
+# ---------------------------------------------------------------------------
+def test_sectores_contract_excludes_sec05_in_interiors_and_contains_forest_tpls() -> None:
+    cfg = sectores.obtener_sectores(REPO_ROOT / "04_Trabajo en equipo" / "sectores_escena.json")
+    assert "SVBC_Pistas_15_33_y_02_20" not in cfg["objetos_protegidos_siempre"]
+    assert "SVBC_Pistas_15_33_y_02_20" in cfg["objetos_protegidos_exteriores"]
+    sec05_cols = set(cfg["sectores"]["SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves"]["colecciones"])
+    assert "Realismo_Zona_Oeste_ARFF" in sec05_cols
+    sec09_cols = set(cfg["sectores"]["SEC_09_Plantillas_Tecnicas_Ocultas"]["colecciones"])
+    assert {"_Tpl_Bosque_Oeste_Inst", "_Tpl_Bosque_Norte_Inst", "_Tpl_BAER_Islas_Grass_Patches"}.issubset(sec09_cols)
+    for vl_int in ("VL_Interior_APP", "VL_Interior_PB_Ala_Este", "VL_Interior_PA", "VL_Interior_Comedor", "VL_Interior_TWR"):
+        exc = set(cfg["view_layers"][vl_int]["exclude"])
+        assert "07_Respaldo_Interior_Temporal" in exc
+        if vl_int != "VL_Interior_TWR":
+            assert "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves" in exc
+    for vl_ext in ("VL_Exterior_Aereo_50km", "VL_Exterior_Cercano_Fachada"):
+        assert "07_Respaldo_Interior_Temporal" not in set(cfg["view_layers"][vl_ext]["exclude"])
+
+    # Verificar _collect_protected_cols diferencia interior vs exterior
+    pista_obj = SimpleNamespace(users_collection=[SimpleNamespace(name="02_Pistas_Calles_Plataformas")])
+    root_obj = SimpleNamespace(users_collection=[SimpleNamespace(name="00_Slot_Edificio_IUAC_M1_M2")])
+    fake_bpy = SimpleNamespace(
+        data=SimpleNamespace(objects={"SVBC_Pistas_15_33_y_02_20": pista_obj, "INT_FINAL_Edificio_IUAC_Root": root_obj})
+    )
+    prot_int = sectores._collect_protected_cols(fake_bpy, cfg, vl_id="VL_Interior_APP")
+    prot_ext = sectores._collect_protected_cols(fake_bpy, cfg, vl_id="VL_Exterior_Aereo_50km")
+    assert "02_Pistas_Calles_Plataformas" not in prot_int
+    assert "02_Pistas_Calles_Plataformas" in prot_ext
+
+    # Verificar _ensure_protected_ancestors_active no reactiva hermanas excluidas
+    slot = SimpleNamespace(collection=SimpleNamespace(name="00_Slot_Edificio_IUAC_M1_M2"), children=[], exclude=False)
+    fach = SimpleNamespace(collection=SimpleNamespace(name="01_Ext_Ala_Derecha_IUAC"), children=[], exclude=False)
+    sec01 = SimpleNamespace(collection=SimpleNamespace(name="SEC_01_Edificio_IUAC_Fachada_y_Estructura"), children=[slot, fach], exclude=True)
+    changed: list[str] = []
+    sectores._ensure_protected_ancestors_active(sec01, {"00_Slot_Edificio_IUAC_M1_M2"}, {"01_Ext_Ala_Derecha_IUAC"}, changed)
+    assert sec01.exclude is False
+    assert slot.exclude is False
+    assert fach.exclude is True
+
+
+def test_frustum_culling_three_zone_classification() -> None:
+    def _mk_obj(name: str, otype: str, size: float, cols: tuple[str, ...], images: tuple[str, ...] = (), inst_col=None):
+        mats = []
+        if images:
+            nodes = [SimpleNamespace(type="TEX_IMAGE", image=SimpleNamespace(name=im)) for im in images]
+            mats.append(SimpleNamespace(material=SimpleNamespace(use_nodes=True, node_tree=SimpleNamespace(nodes=nodes))))
+        bb = [(0.0, 0.0, 0.0), (size, size, size)]
+        return SimpleNamespace(
+            name=name,
+            type=otype,
+            matrix_world=SimpleNamespace(translation=(0.0, 0.0, 0.0)),
+            bound_box=bb,
+            users_collection=[SimpleNamespace(name=c) for c in cols],
+            material_slots=mats,
+            parent=None,
+            instance_collection=inst_col,
+            modifiers=[],
+            use_camera_cull=False,
+        )
+
+    hero_in = _mk_obj("Chair_Hero", "MESH", 0.8, ("PB_Ala_Este_02B_Integrada",), ("hero_diff.jpg",))
+    struct_out = _mk_obj("Muro_Lateral_Oeste", "MESH", 1.2, ("SEC_01_Edificio_IUAC_Fachada_y_Estructura",), ("wall_diff.jpg",))
+    big_out = _mk_obj("Hangar_Fondo", "MESH", 5.0, ("SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",), ("hangar_diff.jpg",))
+    small_out = _mk_obj("Multimeter_Taller", "MESH", 0.25, ("PB_Ala_Este_02B_Integrada",), ("meter_4k.jpg",))
+    tpl_obj = _mk_obj("Grass_Tpl", "MESH", 0.3, ("_Tpl_BAER_Islas_Grass_Patches",), ("grass_diff.jpg",))
+    tpl_col = SimpleNamespace(name="_Tpl_BAER_Islas_Grass_Patches", children=[], objects=[tpl_obj])
+    inst_in = _mk_obj("Grass_Inst_In", "EMPTY", 0.5, ("SEC_06_Vegetacion_y_Suelos_Cercanos",), inst_col=tpl_col)
+
+    removed: list[str] = []
+    fake_data = SimpleNamespace(
+        objects=[hero_in, struct_out, big_out, small_out, tpl_obj, inst_in],
+        images=[
+            SimpleNamespace(name="hero_diff.jpg", size=(2048, 2048)),
+            SimpleNamespace(name="meter_4k.jpg", size=(4096, 4096)),
+            SimpleNamespace(name="wall_diff.jpg", size=(1024, 1024)),
+            SimpleNamespace(name="hangar_diff.jpg", size=(1024, 1024)),
+            SimpleNamespace(name="grass_diff.jpg", size=(1024, 1024)),
+        ],
+        batch_remove=lambda objs: removed.extend(o.name for o in objs),
+        orphans_purge=lambda **kw: None,
+    )
+    fake_cam = SimpleNamespace(name="CamTest")
+    fake_scene = SimpleNamespace(camera=fake_cam, cycles=SimpleNamespace(use_camera_cull=False, camera_cull_margin=0.0))
+    fake_bpy = SimpleNamespace(data=fake_data)
+
+    coords = {
+        "Chair_Hero": (0.5, 0.5, 5.0),
+        "Muro_Lateral_Oeste": (2.4, 0.5, 10.0),
+        "Hangar_Fondo": (-2.8, 0.5, 40.0),
+        "Multimeter_Taller": (3.0, 0.5, -12.0),
+        "Grass_Tpl": (3.0, 0.5, -15.0),
+        "Grass_Inst_In": (0.4, 0.4, 8.0),
+    }
+
+    def _w2c(_sc, _cam, pt):
+        for o in fake_data.objects:
+            if pt == (0.0, 0.0, 0.0):
+                continue
+        # Usar mapeo por bounding box size unico en el stub
+        size_map = {0.8: "Chair_Hero", 1.2: "Muro_Lateral_Oeste", 5.0: "Hangar_Fondo", 0.25: "Multimeter_Taller", 0.3: "Grass_Tpl", 0.5: "Grass_Inst_In"}
+        key = size_map.get(pt[0], "Multimeter_Taller")
+        return coords[key]
+
+    res = frustum_culling.apply_safe_frustum_culling(fake_bpy, fake_scene, cameras=[fake_cam], margin=0.30, w2c_fn=_w2c)
+    assert "Multimeter_Taller" in removed
+    assert "Grass_Tpl" not in removed  # protegido via instance_collection de Grass_Inst_In
+    assert "Muro_Lateral_Oeste" not in removed
+    assert "Hangar_Fondo" not in removed
+    assert "hero_diff.jpg" in res["in_frustum_images"]
+    assert "wall_diff.jpg" not in res["in_frustum_images"]
+    assert res["safe_pruned_count"] == 1
+    assert res["est_ram_saved_mb"] == pytest.approx(64.0, abs=0.1)
+
+
+def test_texture_swap_4k_respects_budget_frustum_and_exclusions(tmp_path: Path) -> None:
+    tex4k = tmp_path / "textures_4k_hero"
+    (tex4k / "ext_vialidad_asfalto").mkdir(parents=True)
+    (tex4k / "ext_vialidad_asfalto" / "diff.jpg").write_bytes(b"DIFF4K")
+    (tex4k / "ext_vialidad_asfalto" / "rough.png").write_bytes(b"ROUGH4K")
+    (tex4k / "ext_terreno_grama").mkdir(parents=True)
+    (tex4k / "ext_terreno_grama" / "diff.jpg").write_bytes(b"GRAMA4K")
+
+    man = {
+        "entries": {
+            "ext_vialidad_asfalto": {
+                "diff": {"file": "ext_vialidad_asfalto/diff.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+                "rough": {"file": "ext_vialidad_asfalto/rough.png", "w": 4096, "h": 4096, "mode": "L", "vram_mb": 16.0},
+            },
+            "ext_terreno_grama": {
+                "diff": {"file": "ext_terreno_grama/diff.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+            },
+        }
+    }
+    (tex4k / "manifest_4k_hero.json").write_text(json.dumps(man), encoding="utf-8")
+
+    def _mk_img(name: str, cs: str, sz=(1024, 1024)):
+        return SimpleNamespace(
+            name=name,
+            filepath=f"//tex_base/{name}",
+            filepath_raw=f"//tex_base/{name}",
+            colorspace_settings=SimpleNamespace(name=cs),
+            size=sz,
+            depth=32,
+            packed_file=None,
+            source="FILE",
+            reload=lambda: None,
+        )
+
+    im_diff = _mk_img("asphalt_02_diff.jpg", "sRGB")
+    im_rough = _mk_img("asphalt_02_rough.png", "Non-Color")
+    im_cesped = _mk_img("aerial_grass_rock_diff.jpg", "sRGB")
+
+    mat_road = SimpleNamespace(name="Ext_Asfalto_Aeropuerto_PBR", use_nodes=True, node_tree=SimpleNamespace(nodes=[
+        SimpleNamespace(type="TEX_IMAGE", image=im_diff),
+        SimpleNamespace(type="TEX_IMAGE", image=im_rough),
+    ]))
+    mat_cesped = SimpleNamespace(name="Ext_Cesped_PBR", use_nodes=True, node_tree=SimpleNamespace(nodes=[
+        SimpleNamespace(type="TEX_IMAGE", image=im_cesped),
+    ]))
+    fake_bpy = SimpleNamespace(
+        context=SimpleNamespace(scene=SimpleNamespace(world=None)),
+        data=SimpleNamespace(images=[im_diff, im_rough, im_cesped], materials=[mat_road, mat_cesped]),
+    )
+
+    # Presupuesto solo alcanza para diff (delta 60 MB), no para rough (+15 MB -> 75 > 65)
+    rep = texture_swap_4k.apply_hero_4k_swap(
+        fake_bpy,
+        tex4k_dir=tex4k,
+        catalog_path=REPO_ROOT / "04_Trabajo en equipo" / "catalogo_hero_4k.json",
+        max_extra_vram_mb=65.0,
+        zone="exterior_day",
+        in_frustum_images={"asphalt_02_diff.jpg", "asphalt_02_rough.png", "aerial_grass_rock_diff.jpg"},
+    )
+    assert rep["swapped_count"] == 1
+    assert rep["swapped_images"][0]["image"] == "asphalt_02_diff.jpg"
+    assert im_diff.colorspace_settings.name == "sRGB"
+    assert "asphalt_02_rough.png" in rep["skipped_budget"]
+    assert "aerial_grass_rock_diff.jpg" in rep["skipped_excluded"]
+
+
+def test_t4_two_route_handoff_and_lossless_retry_ladder(tmp_path: Path) -> None:
+    # Escalera sin perdida
+    assert render_profile.LOSSLESS_T4_RETRY_LADDER == (
+        ("OPTIX", None, True),
+        ("CUDA", None, True),
+        ("CUDA", 256, True),
+    )
+    assert render_profile.normalize_tex_limit("NONE") == "OFF"
+    assert render_profile.normalize_tex_limit(None) == "OFF"
+
+    # Ruta A: cuota / GPU perdida -> SWAP_NEW_T4
+    c_quota = render_profile.classify_t4_failure(return_code=1, error_text="CUDA quota exhausted", gpu_healthy=True)
+    assert c_quota["action"] == "SWAP_NEW_T4"
+    c_lost = render_profile.classify_t4_failure(return_code=1, error_text="err", gpu_healthy=False)
+    assert c_lost["action"] == "SWAP_NEW_T4"
+    assert c_lost["reason"] == "GPU_LOST"
+
+    # Ruta B: OOM transitorio -> RETRY_LOSSLESS; OOM agotado -> ESCALATE_HIGHER_RAM_GPU
+    c_oom1 = render_profile.classify_t4_failure(return_code=-9, error_text="Killed", exhausted_lossless_retries=False)
+    assert c_oom1["action"] == "RETRY_LOSSLESS"
+    c_oom2 = render_profile.classify_t4_failure(return_code=137, error_text="Out of memory", exhausted_lossless_retries=True)
+    assert c_oom2["action"] == "ESCALATE_HIGHER_RAM_GPU"
+    assert c_oom2["reason"] == "HARDWARE_RAM_EXCEEDED"
+
+    hp = tmp_path / "T4_HANDOFF_NEEDED.json"
+    render_profile.write_t4_handoff_file(
+        hp,
+        action="ESCALATE_HIGHER_RAM_GPU",
+        reason="HARDWARE_RAM_EXCEEDED",
+        worker_id="t4_w1",
+        completed_items=["C1.png"],
+        pending_items=["C5.png"],
+        last_error="rc=-9",
+        ram_peak_mb=12400.0,
+        top_heavy_objects_textures=[{"image": "foo.jpg", "mb": 64.0}],
+    )
+    data = json.loads(hp.read_text(encoding="utf-8"))
+    assert data["status"] == "T4_HANDOFF_REQUIRED"
+    assert data["action"] == "ESCALATE_HIGHER_RAM_GPU"
+    assert data["recommended_gpu"] == "Colab L4 (53 GB RAM)"
+    assert render_profile.clear_t4_handoff_file(hp) is True
+    assert not hp.exists()
+
+
+def test_texture_swap_4k_slot_detection_dedup_maps_and_zone(tmp_path: Path) -> None:
+    # 1. _detect_slot no confunde metal_plate_diff con metal.png ni con hash prefijo
+    assert texture_swap_4k._detect_slot(
+        "metal_plate_diff_2k.jpg", "//tex_base/deadbeef_metal_plate_diff_2k.jpg"
+    ) == "diff"
+    assert texture_swap_4k._detect_slot(
+        "metal_plate_metal_2k.jpg", "//tex_base/deadbeef_metal_plate_metal_2k.jpg"
+    ) == "metal"
+    assert texture_swap_4k._detect_slot(
+        "metal_plate_rough_2k.jpg", "//tex_base/deadbeef_metal_plate_rough_2k.jpg"
+    ) == "rough"
+
+    # 2. Preparar pack minimo para dedup + maps + zone
+    tex4k = tmp_path / "textures_4k_hero"
+    (tex4k / "ext_estuco_azul_aviacion").mkdir(parents=True)
+    (tex4k / "ext_estuco_azul_aviacion" / "diff.jpg").write_bytes(b"STUCCO_DIFF")
+    (tex4k / "ext_estuco_azul_aviacion" / "nor_gl.jpg").write_bytes(b"STUCCO_NOR")
+    (tex4k / "ext_estuco_azul_aviacion" / "rough.jpg").write_bytes(b"STUCCO_ROUGH")
+    (tex4k / "ext_vialidad_asfalto").mkdir(parents=True)
+    (tex4k / "ext_vialidad_asfalto" / "diff.jpg").write_bytes(b"ASPHALT_DIFF")
+    man = {
+        "entries": {
+            "ext_estuco_azul_aviacion": {
+                "diff": {"file": "ext_estuco_azul_aviacion/diff.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+                "nor_gl": {"file": "ext_estuco_azul_aviacion/nor_gl.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+                "rough": {"file": "ext_estuco_azul_aviacion/rough.jpg", "w": 4096, "h": 4096, "mode": "L", "vram_mb": 16.0},
+            },
+            "ext_vialidad_asfalto": {
+                "diff": {"file": "ext_vialidad_asfalto/diff.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+            },
+        }
+    }
+    (tex4k / "manifest_4k_hero.json").write_text(json.dumps(man), encoding="utf-8")
+
+    freed: list[str] = []
+    reloaded: list[str] = []
+
+    def _mk_img(name: str, cs: str):
+        return SimpleNamespace(
+            name=name,
+            filepath=f"//tex_base/{name}",
+            filepath_raw=f"//tex_base/{name}",
+            colorspace_settings=SimpleNamespace(name=cs),
+            size=(1024, 1024),
+            depth=32,
+            packed_file=None,
+            source="FILE",
+            reload=lambda n=name: reloaded.append(n),
+            buffers_free=lambda n=name: freed.append(n),
+        )
+
+    # Interior: int_muros_estuco debe ignorar diff (solo nor_gl/rough), dedup duplicados y saltar ext_vialidad_asfalto
+    im_b_diff = _mk_img("brushed paint white_BaseColor.jpg", "sRGB")
+    im_b_nor1 = _mk_img("brushed paint white_Normal.jpg", "Non-Color")
+    im_b_nor2 = _mk_img("brushed paint white_Normal.jpg.001", "Non-Color")
+    im_asph = _mk_img("asphalt_02_diff.jpg", "sRGB")
+    nd1 = SimpleNamespace(type="TEX_IMAGE", image=im_b_nor1)
+    nd2 = SimpleNamespace(type="TEX_IMAGE", image=im_b_nor2)
+    mat_wall = SimpleNamespace(name="Pared_Pintura_Blanca_Cepillada", use_nodes=True, node_tree=SimpleNamespace(nodes=[
+        SimpleNamespace(type="TEX_IMAGE", image=im_b_diff),
+        nd1,
+        nd2,
+    ]))
+    mat_road = SimpleNamespace(name="Ext_Asfalto_Aeropuerto_PBR", use_nodes=True, node_tree=SimpleNamespace(nodes=[
+        SimpleNamespace(type="TEX_IMAGE", image=im_asph),
+    ]))
+    fake_bpy = SimpleNamespace(
+        context=SimpleNamespace(scene=SimpleNamespace(world=None)),
+        data=SimpleNamespace(images=[im_b_diff, im_b_nor1, im_b_nor2, im_asph], materials=[mat_wall, mat_road]),
+    )
+
+    rep = texture_swap_4k.apply_hero_4k_swap(
+        fake_bpy,
+        tex4k_dir=tex4k,
+        catalog_path=REPO_ROOT / "04_Trabajo en equipo" / "catalogo_hero_4k.json",
+        max_extra_vram_mb=500.0,
+        zone="staircase_pa",
+        in_frustum_images={
+            "brushed paint white_BaseColor.jpg",
+            "brushed paint white_Normal.jpg",
+            "brushed paint white_Normal.jpg.001",
+            "asphalt_02_diff.jpg",
+        },
+    )
+    assert rep["swapped_count"] == 2
+    assert rep["deduped_count"] == 1
+    assert im_b_diff.filepath == "//tex_base/brushed paint white_BaseColor.jpg"
+    assert im_asph.filepath == "//tex_base/asphalt_02_diff.jpg"
+    assert reloaded == ["brushed paint white_Normal.jpg"]
+    assert freed == ["brushed paint white_Normal.jpg"]
+    assert nd2.image is im_b_nor1
+    assert rep["swapped_images"][1]["delta_vram_mb"] == 0.0
+    assert rep["swapped_images"][1]["deduped_to"] == "brushed paint white_Normal.jpg"
+
+
+def test_reception_pb_floor_and_wall_protected_from_4k_swap(tmp_path: Path) -> None:
+    tex4k = tmp_path / "textures_4k_hero"
+    (tex4k / "int_banos_granito").mkdir(parents=True)
+    (tex4k / "int_banos_granito" / "diff.jpg").write_bytes(b"TILES_BEIGE")
+    (tex4k / "ext_estuco_azul_aviacion").mkdir(parents=True)
+    (tex4k / "ext_estuco_azul_aviacion" / "diff.jpg").write_bytes(b"BLUE_STUCCO")
+    man = {
+        "entries": {
+            "int_banos_granito": {
+                "diff": {"file": "int_banos_granito/diff.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+            },
+            "ext_estuco_azul_aviacion": {
+                "diff": {"file": "ext_estuco_azul_aviacion/diff.jpg", "w": 4096, "h": 4096, "mode": "RGB", "vram_mb": 64.0},
+            },
+        }
+    }
+    (tex4k / "manifest_4k_hero.json").write_text(json.dumps(man), encoding="utf-8")
+
+    def _mk_img(name: str, cs: str):
+        return SimpleNamespace(
+            name=name,
+            filepath=f"//tex_base/{name}",
+            filepath_raw=f"//tex_base/{name}",
+            colorspace_settings=SimpleNamespace(name=cs),
+            size=(1024, 1024),
+            depth=32,
+            packed_file=None,
+            source="FILE",
+            reload=lambda: None,
+            buffers_free=lambda: None,
+        )
+
+    im_granito = _mk_img("piso_granito_gris_color.png.002", "sRGB")
+    im_recp_stucco = _mk_img("Stucco Wall V3_diffuseOriginal.jpg.001", "sRGB")
+    mat_floor = SimpleNamespace(
+        name="Bano_Piso_Granito_Gris.002",
+        use_nodes=True,
+        node_tree=SimpleNamespace(nodes=[SimpleNamespace(type="TEX_IMAGE", image=im_granito)]),
+    )
+    mat_wall = SimpleNamespace(
+        name="PB_RecP_Estuco_Pedroso_Renovado",
+        use_nodes=True,
+        node_tree=SimpleNamespace(nodes=[SimpleNamespace(type="TEX_IMAGE", image=im_recp_stucco)]),
+    )
+    fake_bpy = SimpleNamespace(
+        context=SimpleNamespace(scene=SimpleNamespace(world=None)),
+        data=SimpleNamespace(images=[im_granito, im_recp_stucco], materials=[mat_floor, mat_wall]),
+    )
+    rep_int = texture_swap_4k.apply_hero_4k_swap(
+        fake_bpy,
+        tex4k_dir=tex4k,
+        catalog_path=REPO_ROOT / "04_Trabajo en equipo" / "catalogo_hero_4k.json",
+        max_extra_vram_mb=500.0,
+        zone="pb_02b",
+        in_frustum_images={"piso_granito_gris_color.png.002", "Stucco Wall V3_diffuseOriginal.jpg.001"},
+    )
+    assert rep_int["swapped_count"] == 0
+    assert im_granito.filepath == "//tex_base/piso_granito_gris_color.png.002"
+    rep_ext = texture_swap_4k.apply_hero_4k_swap(
+        fake_bpy,
+        tex4k_dir=tex4k,
+        catalog_path=REPO_ROOT / "04_Trabajo en equipo" / "catalogo_hero_4k.json",
+        max_extra_vram_mb=500.0,
+        zone="exterior_facade",
+        in_frustum_images={"piso_granito_gris_color.png.002", "Stucco Wall V3_diffuseOriginal.jpg.001"},
+    )
+    assert rep_ext["swapped_count"] == 0
+    assert "Stucco Wall V3_diffuseOriginal.jpg.001" in rep_ext["skipped_excluded"]
+    assert im_recp_stucco.filepath == "//tex_base/Stucco Wall V3_diffuseOriginal.jpg.001"
+
+
+# ---------------------------------------------------------------------------
+# Tests Flujo Modular v2 (L11+): Candados, Gate 0, Gate 3B, Shared Pool y Drive Bridge
+# ---------------------------------------------------------------------------
+LEGACY_BLENDER_HARDCODE_ALLOWLIST: frozenset[str] = frozenset({
+    "scripts/auditoria_mapa_satelital.py",
+    "scripts/auditoria_peso_estandar.py",
+    "scripts/construir_aeropuerto_svbc_blender.py",
+    "scripts/construir_escena_area_deportiva.py",
+    "scripts/construir_fachada_360.py",
+    "scripts/crear_logos_3d.py",
+    "scripts/estandarizar_blend_iuac.py",
+    "scripts/generar_comedor_3d.py",
+    "scripts/generar_planta_alta_3d.py",
+    "scripts/modulos/m2_torre_control_twr/extraer_base_twr_m2.py",
+    "scripts/preparar_orbital_dron_fachada.py",
+    "scripts/qa_render_area_deportiva.py",
+    "scripts/qa_render_comedor.py",
+    "scripts/qa_render_fachada_360.py",
+    "scripts/qa_render_planta_alta.py",
+    "scripts/realismo/agregar_acera_isla_bismarckia.py",
+    "scripts/realismo/ajustar_cielo_azul_caribeno_agx.py",
+    "scripts/realismo/alinear_losas_plaza_obelisco_baer.py",
+    "scripts/realismo/aplicar_ajustes_aerea_4zonas.py",
+    "scripts/realismo/aplicar_asfalto_y_autos_estacionamiento.py",
+    "scripts/realismo/aplicar_bismarckia_y_suelo_natural.py",
+    "scripts/realismo/aplicar_cerros_blenderkit_y_satelite.py",
+    "scripts/realismo/aplicar_cielo_caribeno_baer.py",
+    "scripts/realismo/aplicar_grama_3d_polyhaven.py",
+    "scripts/realismo/aplicar_horizonte_natural_svbc.py",
+    "scripts/realismo/aplicar_lookdev_fotorrealista_v1.py",
+    "scripts/realismo/aplicar_lookdev_fotorrealista_v2.py",
+    "scripts/realismo/aplicar_lookdev_l4_v3.py",
+    "scripts/realismo/aplicar_lookdev_postes_y_correcciones.py",
+    "scripts/realismo/aplicar_realismo_hangares_pantano_y_garita.py",
+    "scripts/realismo/aplicar_suelo_pantanoso_hangares.py",
+    "scripts/realismo/aplicar_suelos_polyhaven_y_banquetas.py",
+    "scripts/realismo/aplicar_topografia_real_svbc.py",
+    "scripts/realismo/construir_cerca_perimetral_hangares.py",
+    "scripts/realismo/corregir_estacionamiento_satelital.py",
+    "scripts/realismo/mejorar_densidad_grama_3d.py",
+    "scripts/realismo/mejorar_grama_polyhaven_islas_centrales.py",
+    "scripts/realismo/mejorar_zona_oeste_arff_y_cerca.py",
+    "scripts/realismo/optimizar_geometria_y_purga_maestra.py",
+    "scripts/realismo/optimizar_instancias_autos_y_arboles.py",
+    "scripts/realismo/preparar_cenital_pa_cutaway.py",
+    "scripts/realismo/pulir_portada_islas_bismarckia_suv.py",
+    "scripts/render_logos_3d.py",
+})
+
+
+def test_default_protected_blends_covers_all_immutable_masters() -> None:
+    expected = {
+        "09_MAESTRO_REALISMO.blend",
+        "10_MAESTRO_REALISMO_L4.blend",
+        "10_MAESTRO_REALISMO_L8_OPT.blend",
+        "10_MAESTRO_REALISMO_L9_ENTORNO_ESE.blend",
+        "10_MAESTRO_REALISMO_L10_DESUR_PLC.blend",
+        "11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend",
+        "escena_maestra_svbc_iuac_completa.blend",
+        "escena_aeropuerto_svbc.blend",
+        "escena_fachada_360.blend",
+    }
+    assert expected.issubset(set(mesh_ops.DEFAULT_PROTECTED_BLENDS))
+
+
+def test_safe_save_blend_disables_blend1_and_handles_stub_bpy(tmp_path: Path) -> None:
+    observed_save_versions: list[int | None] = []
+    filepaths = SimpleNamespace(save_version=2)
+
+    def _save_with_ctx(filepath: str, compress: bool = True) -> None:
+        observed_save_versions.append(filepaths.save_version)
+        Path(filepath).write_bytes(b"OK_CTX")
+        Path(filepath + "1").write_bytes(b"OLD_TMP_B1")
+
+    bpy_with_ctx = SimpleNamespace(
+        context=SimpleNamespace(preferences=SimpleNamespace(filepaths=filepaths)),
+        ops=SimpleNamespace(wm=SimpleNamespace(save_as_mainfile=_save_with_ctx)),
+    )
+    dst = tmp_path / "salida.blend"
+    dst_b1 = tmp_path / "salida.blend1"
+    dst_b1.write_bytes(b"OLD_B1")
+    mesh_ops.safe_save_blend(bpy_with_ctx, dst, compress=True)
+    assert observed_save_versions == [0]
+    assert filepaths.save_version == 2
+    assert not dst_b1.exists()
+    assert not (tmp_path / "salida.tmp.blend1").exists()
+
+    # Stub sin .context (regresion evitada)
+    bpy_no_ctx = SimpleNamespace(
+        ops=SimpleNamespace(wm=SimpleNamespace(save_as_mainfile=lambda filepath, compress=True: Path(filepath).write_bytes(b"OK_NOCTX")))
+    )
+    dst2 = tmp_path / "salida2.blend"
+    mesh_ops.safe_save_blend(bpy_no_ctx, dst2, compress=True)
+    assert dst2.read_bytes() == b"OK_NOCTX"
+
+
+def test_no_hardcoded_blender_exe_outside_paths_module() -> None:
+    pat = re.compile(r"Program Files\\+Blender Foundation", re.IGNORECASE)
+    offenders: list[str] = []
+    for base in (REPO_ROOT / "scripts", REPO_ROOT / "colab"):
+        if not base.is_dir():
+            continue
+        for p in sorted(base.rglob("*.py")):
+            rel = p.relative_to(REPO_ROOT).as_posix()
+            if rel == "scripts/iuac_core/paths.py" or rel in LEGACY_BLENDER_HARDCODE_ALLOWLIST:
+                continue
+            txt = p.read_text(encoding="utf-8", errors="replace")
+            if pat.search(txt):
+                offenders.append(rel)
+    assert not offenders, f"Hardcode de Blender Foundation detectado fuera de paths.py: {offenders}"
+
+
+def test_spec_validator_gate0_aspect_ratio_and_protected_guards() -> None:
+    realismo_dir = REPO_ROOT / "scripts" / "realismo"
+    if str(realismo_dir) not in sys.path:
+        sys.path.insert(0, str(realismo_dir))
+    import validar_spec_recinto as gate0  # noqa: E402
+
+    base_spec = {
+        "recinto_id": "test_recinto",
+        "collection_name": "Realismo_TEST",
+        "sector_destino": "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+        "poligono_enu_m": [[0, 0], [20, 0], [20, 20], [0, 20]],
+        "referencias_verificadas": {
+            "satelital": ["ortho.webp"],
+            "fotografias": ["foto.jpg"],
+            "emblemas_oficiales": [],
+        },
+        "texturas_2d_nuevas": [
+            {
+                "archivo": "mural.png",
+                "width_px": 2048,
+                "height_px": 512,
+                "target_quad_w_m": 20.7,
+                "target_quad_h_m": 2.76,
+            }
+        ],
+        "z_layers": [
+            {"id": "patio", "z_top_m": -0.04, "solapable": True},
+            {"id": "rayado", "z_top_m": -0.028, "solapable": True},
+        ],
+        "assets_3d": [{"asset_id": "veh_ok"}],
+        "legacy_cleanup": {"remove": ["M3_Vehiculo_Via_01_SUV_Plata"], "hide": [], "relocate": []},
+    }
+    cat = {"assets": {"veh_ok": {"verified_visual": True}}}
+    r_bad = gate0.validate_spec_dict(base_spec, assets_catalog=cat, check_files=False)
+    assert r_bad["verdict"] == "FAIL"
+    assert not r_bad["checks"]["textures_2d_aspect"]
+    assert not r_bad["checks"]["legacy_cleanup_safe"]
+
+    good_spec = json.loads(json.dumps(base_spec))
+    good_spec["texturas_2d_nuevas"][0]["width_px"] = 3840
+    good_spec["legacy_cleanup"]["remove"] = ["Legacy_Obj_Viejo"]
+    r_good = gate0.validate_spec_dict(good_spec, assets_catalog=cat, check_files=False)
+    assert r_good["verdict"] == "PASS", r_good["errors"]
+
+
+def test_uv_stretch_and_anti_placeholder_pure_math() -> None:
+    realismo_dir = REPO_ROOT / "scripts" / "realismo"
+    if str(realismo_dir) not in sys.path:
+        sys.path.insert(0, str(realismo_dir))
+    import auditar_calidad_recinto as gate3b  # noqa: E402
+
+    assert gate3b.is_placeholder_mesh_metrics("DESUR_Veh_Camion", 12, 10.0, 10.5) is True
+    assert gate3b.is_placeholder_mesh_metrics("DESUR_Veh_Camion", 500, 10.0, 10.5) is False
+    assert gate3b.is_placeholder_mesh_metrics("DESUR_Veh_Camion", 0, 0.0, 0.0, is_instance_empty=True) is False
+    assert gate3b.compute_uv_stretch_from_metrics(20.7, 2.76, 1.0, 1.0, 3840, 512) == pytest.approx(1.0, abs=0.02)
+    assert gate3b.compute_uv_stretch_from_metrics(20.7, 2.76, 1.0, 1.0, 2048, 512) > 1.80
+    assert gate3b.compute_uv_stretch_from_metrics(10.0, 10.0, 1.0, 1.0, 1500, 1000) == pytest.approx(1.50, abs=0.01)
+
+    # Regresion point_in_poly_2d con aristas descendentes (yj < yi)
+    from iuac_core.sector_spec import point_in_poly_2d  # noqa: E402
+    desur_poly = [(175.0, 14.0), (255.0, 50.0), (245.5, 96.5), (204.5, 72.0), (197.0, 54.0), (171.5, 35.0)]
+    assert point_in_poly_2d(171.8, 52.2, desur_poly) is False
+    assert point_in_poly_2d(220.0, 58.0, desur_poly) is True
+
+
+def test_shared_tex_base_incremental_and_pool_worker_no_cache_collision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    colab_dir = REPO_ROOT / "colab"
+    if str(colab_dir) not in sys.path:
+        sys.path.insert(0, str(colab_dir))
+    import pool_t4_worker  # noqa: E402
+
+    drive_root = tmp_path / "drive"
+    cache_root = tmp_path / "colab_cache"
+    monkeypatch.setattr(pool_t4_worker, "POOL_CACHE_DIR", cache_root)
+
+    pkg = drive_root / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4"
+    shared = pkg / "tex_base_shared"
+    rels = pkg / "releases"
+    shared.mkdir(parents=True)
+    rels.mkdir(parents=True)
+    (shared / "aaa_sky.jpg").write_bytes(b"SKY")
+    (shared / "bbb_wall.jpg").write_bytes(b"WALL")
+
+    b9 = rels / "10_MAESTRO_L9_UNPACKED.blend"
+    b10 = rels / "10_MAESTRO_L10_UNPACKED.blend"
+    b9.write_bytes(b"BLEND_L9_DATA")
+    b10.write_bytes(b"BLEND_L10_DATA_LONGER")
+    import hashlib as _hl
+
+    (rels / "10_MAESTRO_L9_manifest.json").write_text(
+        json.dumps({
+            "blend_sha256": _hl.sha256(b9.read_bytes()).hexdigest(),
+            "view_layer_files": {"VL_Ext": ["aaa_sky.jpg"]},
+        }),
+        encoding="utf-8",
+    )
+    (rels / "10_MAESTRO_L10_manifest.json").write_text(
+        json.dumps({
+            "blend_sha256": _hl.sha256(b10.read_bytes()).hexdigest(),
+            "view_layer_files": {"VL_Ext": ["aaa_sky.jpg", "bbb_wall.jpg"]},
+        }),
+        encoding="utf-8",
+    )
+
+    out9 = pool_t4_worker.ensure_local_blend(
+        drive_root,
+        "escenas/trabajo/00_realismo/render_pkg_t4/releases/10_MAESTRO_L9_UNPACKED.blend",
+        view_layer="VL_Ext",
+        selective_vl_sync=True,
+    )
+    assert out9.name == "10_MAESTRO_L9_UNPACKED.blend"
+    assert (cache_root / "render_pkg_t4" / "tex_base_shared" / "aaa_sky.jpg").is_file()
+    assert not (cache_root / "render_pkg_t4" / "tex_base_shared" / "bbb_wall.jpg").exists()
+
+    out10 = pool_t4_worker.ensure_local_blend(
+        drive_root,
+        "escenas/trabajo/00_realismo/render_pkg_t4/releases/10_MAESTRO_L10_UNPACKED.blend",
+        view_layer="VL_Ext",
+        selective_vl_sync=True,
+    )
+    assert out10.name == "10_MAESTRO_L10_UNPACKED.blend"
+    assert out9 != out10 and out9.is_file() and out10.is_file()
+    assert (cache_root / "render_pkg_t4" / "tex_base_shared" / "bbb_wall.jpg").is_file()
+
+
+def test_asset_library_catalog_schema_and_contracts() -> None:
+    cat_p = REPO_ROOT / "04_Trabajo en equipo" / "catalogo_assets_3d.json"
+    if not cat_p.is_file():
+        pytest.skip("catalogo_assets_3d.json aun no generado en Fase 6")
+    cat = json.loads(cat_p.read_text(encoding="utf-8"))
+    assert "assets" in cat and isinstance(cat["assets"], dict)
+    req = ("category", "collection_name", "blend_rel", "dims_m", "front_axis", "z_min_m", "tris", "subsurf_max_level", "verified_visual")
+    for aid, meta in cat["assets"].items():
+        for k in req:
+            assert k in meta, f"Falta '{k}' en {aid}"
+        assert meta["front_axis"] == "-Y", aid
+        assert abs(float(meta["z_min_m"])) <= 0.005, aid
+        assert int(meta["subsurf_max_level"]) <= 1, aid
+        assert meta["verified_visual"] is True, f"Asset no verificado visualmente: {aid}"
+
+
+def test_colab_drive_bridge_hash_lock_and_batch_mode(tmp_path: Path) -> None:
+    realismo_dir = REPO_ROOT / "scripts" / "realismo"
+    if str(realismo_dir) not in sys.path:
+        sys.path.insert(0, str(realismo_dir))
+    import colab_drive_bridge as bridge  # noqa: E402
+
+    ok_res = bridge.verify_drive_hash_lock({"a.blend": "abc123"}, {"a.blend": "abc123"})
+    assert ok_res["ok"] is True
+    bad_res = bridge.verify_drive_hash_lock({"a.blend": "abc123", "b.json": "def456"}, {"a.blend": "999999"})
+    assert bad_res["ok"] is False
+    assert len(bad_res["mismatched"]) == 1
+    assert bad_res["missing_remote"] == ["b.json"]
+
+    cmd = bridge.build_rclone_pull_cmd(
+        remote_src="gdrive_iuac:Planos IUAC/tex_base_shared",
+        local_dst="/content/pool_cache/render_pkg_t4/tex_base_shared",
+        files_from="/tmp/vl.txt",
+        transfers=16,
+        checkers=16,
+    )
+    assert "copy" in cmd and "--files-from" in cmd and "--transfers" in cmd
+
+    fl = bridge.build_vl_files_list({"view_layer_files": {"VL_Ext": ["tex_base/a.png", "b.jpg"]}}, view_layer="VL_Ext")
+    assert fl == ["a.png", "b.jpg"]
+
+    sp = tmp_path / "spec.json"
+    sp.write_text("{}", encoding="utf-8")
+    plan = bridge.plan_low_bandwidth_delta(spec_path=sp)
+    assert plan["within_budget"] is True
+    assert plan["forbids_tar_and_chunks"] is True
+
+    g4_ok = render_profile.evaluate_gate4_shot_checks({
+        "tex_limit": "NONE",
+        "missing_active_count": 0,
+        "view_transform": "AgX",
+        "samples": 128,
+        "denoiser": "OPENIMAGEDENOISE",
+        "ok": True,
+        "magenta_pct": 0.0,
+        "ram_peak_mb": 7200.0,
+        "vram_used_mb": 5400.0,
+    })
+    assert g4_ok["pass"] is True
+    assert g4_ok["normalized_tex_limit"] == "OFF"
+    g4_bad = render_profile.evaluate_gate4_shot_checks({
+        "tex_limit": "1024",
+        "missing_active_count": 2,
+        "view_transform": "Filmic",
+        "samples": 64,
+        "denoiser": "OPENIMAGEDENOISE",
+        "ok": True,
+        "magenta_pct": 0.0,
+    })
+    assert g4_bad["pass"] is False
+    assert {"tex_limit_off", "missing_active_zero", "view_transform_agx", "samples_match"}.issubset(set(g4_bad["failures"]))
+
+
+def test_repair_node_group_named_attr_links_rewires_disabled_vector_to_int() -> None:
+    realismo_dir = REPO_ROOT / "scripts" / "realismo"
+    if str(realismo_dir) not in sys.path:
+        sys.path.insert(0, str(realismo_dir))
+    import reparar_enlaces_gn_globales_l10_5 as gn_fix  # noqa: E402
+
+    out_vec_disabled = SimpleNamespace(name="Attribute", type="VECTOR", enabled=False)
+    out_int_enabled = SimpleNamespace(name="Attribute", type="INT", enabled=True)
+    in_idx_enabled = SimpleNamespace(name="Instance Index", type="INT", enabled=True)
+    from_node = SimpleNamespace(
+        name="Named Attribute.002",
+        bl_idname="GeometryNodeInputNamedAttribute",
+        data_type="INT",
+        inputs=[SimpleNamespace(default_value="inst_idx")],
+        outputs=[out_vec_disabled, out_int_enabled],
+    )
+    to_node = SimpleNamespace(
+        name="Instance on Points",
+        bl_idname="GeometryNodeInstanceOnPoints",
+        inputs=[in_idx_enabled],
+    )
+
+    class _FakeLinks(list):
+        def remove(self, item):
+            super().remove(item)
+
+        def new(self, from_sock, to_sock):
+            lk = SimpleNamespace(
+                from_node=from_node,
+                from_socket=from_sock,
+                to_node=to_node,
+                to_socket=to_sock,
+            )
+            self.append(lk)
+            return lk
+
+    bad_link = SimpleNamespace(
+        from_node=from_node,
+        from_socket=out_vec_disabled,
+        to_node=to_node,
+        to_socket=in_idx_enabled,
+    )
+    ng = SimpleNamespace(name="GN_Fake", nodes=[from_node, to_node], links=_FakeLinks([bad_link]))
+
+    ch1 = gn_fix.repair_node_group_named_attr_links(ng)
+    assert len(ch1) == 1
+    assert ch1[0]["attr_name"] == "inst_idx"
+    assert ch1[0]["old_from_type"] == "VECTOR"
+    assert ch1[0]["old_from_enabled"] is False
+    assert ch1[0]["new_from_type"] == "INT"
+    assert len(ng.links) == 1
+    assert ng.links[0].from_socket is out_int_enabled
+    assert ng.links[0].to_socket is in_idx_enabled
+
+    # Segunda pasada: idempotente (0 cambios)
+    ch2 = gn_fix.repair_node_group_named_attr_links(ng)
+    assert ch2 == []

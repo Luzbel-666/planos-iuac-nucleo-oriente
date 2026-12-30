@@ -112,6 +112,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Render reanudable de video IUAC/SVBC en Colab T4.")
     p.add_argument("--preset", choices=sorted(PRESETS.keys()), default="VIDEO1_INSTITUCIONAL")
     p.add_argument("--output-dir", required=True)
+    p.add_argument("--existing-dir", default="", help="Directorio adicional donde verificar frames ya terminados para omitir.")
     p.add_argument("--engine", choices=["CYCLES", "EEVEE"], default="CYCLES")
     p.add_argument("--start", type=int, default=0, help="Override frame inicial (0 = preset).")
     p.add_argument("--end", type=int, default=0, help="Override frame final (0 = preset).")
@@ -120,23 +121,23 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--step", type=int, default=1, help="Paso de frames (default: 1; use 2 en --rife-mode).")
     p.add_argument("--res-x", type=int, default=1920, help="Resolución horizontal (default: 1920).")
     p.add_argument("--res-y", type=int, default=1080, help="Resolución vertical (default: 1080).")
-    p.add_argument("--filter-width", type=float, default=1.12, help="Blackman-Harris pixel filter width (default: 1.12).")
-    p.add_argument("--tile-size", type=int, default=1024, help="Cycles auto-tile size (default: 1024, ganador benchmark T4).")
+    p.add_argument("--filter-width", type=float, default=1.00, help="Blackman-Harris pixel filter width (default: 1.00).")
+    p.add_argument("--tile-size", type=int, default=0, help="Cycles auto-tile size (0=auto: 512 en >=3200px, 1024 en <=2560px).")
     p.add_argument("--shutter", type=float, default=0.0, help="Motion blur shutter (0=auto: 0.25 en RIFE/step>=2, 0.50 en step=1).")
     p.add_argument("--rife-mode", action="store_true", help="Fuerza step>=2, shutter=0.25 y apaga grano compositor pre-RIFE.")
     p.add_argument("--grain-mode", choices=["auto", "off", "on"], default="auto", help="Control del nodo IUAC_LD2_GrainMix.")
     p.add_argument("--simplify-subdiv", type=int, default=0, help="Límite SUBSURF en render para estabilidad T4 (default: 0).")
     p.add_argument(
         "--texture-limit",
-        choices=["OFF", "256", "512", "1024", "2048"],
-        default="1024",
-        help="Límite de texturas en Cycles (default: 1024 gracias al culling por zona).",
+        choices=["OFF", "NONE", "256", "512", "1024", "2048", "4096"],
+        default="OFF",
+        help="Límite de texturas en Cycles (default: OFF para paquete desempaquetado L8).",
     )
     p.add_argument(
         "--view-transform",
-        choices=["AgX", "Filmic"],
+        choices=["AgX"],
         default="AgX",
-        help="Color management transform (default: AgX en Blender 4.5+, fallback Filmic en 3.6).",
+        help="Color management transform obligatorio: AgX en Blender 4.5+.",
     )
     p.add_argument(
         "--look",
@@ -151,9 +152,20 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--backend",
         choices=["AUTO", "OPTIX", "CUDA"],
-        default="AUTO",
-        help="Backend GPU Cycles (default: AUTO -> OPTIX con fallback CUDA si el 1er frame sale negro).",
+        default="OPTIX",
+        help="Backend GPU Cycles (default: OPTIX con fallback sin pérdida a CUDA).",
     )
+    p.add_argument("--prune-excluded", action="store_true", help="Poda en memoria colecciones excluidas si el chunk es mono-zona.")
+    p.add_argument("--prune-single-zone", action="store_true", help="Alias de --prune-excluded para chunks homogéneos.")
+    p.add_argument("--no-placeholder", action="store_true", help="Desactiva use_placeholder=True para evitar PNGs de 0 bytes.")
+    p.add_argument("--frustum-cull", action="store_true", help="Aplica frustum culling seguro (unión cada ~10 frames en chunks mono-zona).")
+    p.add_argument("--frustum-margin", type=float, default=0.30, help="Margen de seguridad del frustum culling (default: 0.30).")
+    p.add_argument("--tex4k-dir", default="", help="Carpeta de texturas Hero 4K para swap dinámico en memoria.")
+    p.add_argument("--max-4k-vram-mb", type=float, default=2800.0, help="Presupuesto extra VRAM para Swap 4K.")
+    p.add_argument("--enable-b45-lookdev", action="store_true", help="Activa hook Principled BSDF v2 / Thin Film / weathering en memoria.")
+    p.add_argument("--sky-mode", choices=["auto", "hdri4k", "nishita"], default="auto")
+    p.add_argument("--handoff-path", default="", help="Ruta alternativa para T4_HANDOFF_NEEDED.json.")
+    p.add_argument("--worker-id", default="colab_video_render")
     p.add_argument("--overwrite", action="store_true", help="Sobrescribir PNGs existentes.")
     p.add_argument("--progress-json", default="", help="Ruta alternativa para progress_<preset>.json.")
     return p.parse_args(argv)
@@ -374,31 +386,137 @@ _PRESET_MEMORY_PRUNE: dict[str, frozenset[str]] = {
 }
 
 
-def _load_sectores_module():
-    """Carga scripts/iuac_core/sectores.py via importlib si esta disponible junto al repo."""
+def _load_iuac_module(mod_name: str, rel_subpath: str):
     import importlib.util
 
-    cached = sys.modules.get("iuac_core_sectores_video")
+    cached = sys.modules.get(mod_name)
     if cached is not None:
         return cached
     here = Path(__file__).resolve()
     candidates = [
-        here.parents[1] / "scripts" / "iuac_core" / "sectores.py",
-        here.parent / "sectores.py",
-        Path("/content/scripts/iuac_core/sectores.py"),
+        here.parents[1] / rel_subpath,
+        Path("/content/iuac_repo") / rel_subpath,
+        Path("/content") / rel_subpath,
+        Path("/content/drive/MyDrive/Planos IUAC") / rel_subpath,
     ]
     for cand in candidates:
         if cand.is_file():
             try:
-                spec = importlib.util.spec_from_file_location("iuac_core_sectores_video", str(cand))
+                spec = importlib.util.spec_from_file_location(mod_name, str(cand))
                 if spec and spec.loader:
                     mod = importlib.util.module_from_spec(spec)
-                    sys.modules["iuac_core_sectores_video"] = mod
+                    sys.modules[mod_name] = mod
                     spec.loader.exec_module(mod)
                     return mod
             except Exception as exc:
-                print(f"[video_render] WARN no se pudo cargar sectores.py ({cand}): {exc}")
+                print(f"[video_render] WARN no se pudo cargar {cand}: {exc}")
     return None
+
+
+def _load_sectores_module():
+    """Carga scripts/iuac_core/sectores.py via importlib si esta disponible junto al repo."""
+    return _load_iuac_module("iuac_core_sectores_video", "scripts/iuac_core/sectores.py")
+
+
+def _prune_excluded_in_memory_for_vl(target_vl: bpy.types.LayerCollection | None = None, protected: set[str] | None = None) -> tuple[int, int]:
+    """Elimina en memoria objetos no alcanzables desde el ViewLayer activo (preservando instancias y GN)."""
+    n_objs_before = len(bpy.data.objects)
+    n_imgs_before = len(bpy.data.images)
+    protected_objs: set[bpy.types.Object] = set()
+    root_lc = target_vl if target_vl is not None else bpy.context.view_layer.layer_collection
+
+    def _walk(lc: bpy.types.LayerCollection, parent_ex: bool = False) -> None:
+        eff_ex = parent_ex or bool(lc.exclude)
+        if not eff_ex and not lc.collection.hide_render:
+            for o in lc.collection.objects:
+                protected_objs.add(o)
+        for ch in lc.children:
+            _walk(ch, eff_ex)
+
+    _walk(root_lc, False)
+    for nm in ("INT_FINAL_Edificio_IUAC_Root", "Sol_SVBC_Barcelona", "SVBC_Pistas_15_33_y_02_20"):
+        o = bpy.data.objects.get(nm)
+        if o is not None and (nm != "SVBC_Pistas_15_33_y_02_20" or not (protected is None)):
+            protected_objs.add(o)
+    for o in bpy.data.objects:
+        if o.type == "CAMERA":
+            protected_objs.add(o)
+
+    template_cols: set[bpy.types.Collection] = set()
+    seen_cols: set[bpy.types.Collection] = set()
+    seen_objs: set[bpy.types.Object] = set()
+    seen_ngs: set[bpy.types.NodeTree] = set()
+
+    def _scan_nt(nt: bpy.types.NodeTree | None) -> None:
+        if nt is None or nt in seen_ngs:
+            return
+        seen_ngs.add(nt)
+        for nd in nt.nodes:
+            for attr in ("object", "collection"):
+                ref = getattr(nd, attr, None)
+                if isinstance(ref, bpy.types.Object):
+                    protected_objs.add(ref)
+                elif isinstance(ref, bpy.types.Collection):
+                    template_cols.add(ref)
+            for inp in nd.inputs:
+                dv = getattr(inp, "default_value", None)
+                if isinstance(dv, bpy.types.Object):
+                    protected_objs.add(dv)
+                elif isinstance(dv, bpy.types.Collection):
+                    template_cols.add(dv)
+            if nd.type == "GROUP" and getattr(nd, "node_tree", None) is not None:
+                _scan_nt(nd.node_tree)
+
+    changed = True
+    while changed:
+        changed = False
+        for c in list(template_cols):
+            if c in seen_cols:
+                continue
+            seen_cols.add(c)
+            changed = True
+            for ch in c.children:
+                template_cols.add(ch)
+            for o in c.objects:
+                protected_objs.add(o)
+        for o in list(protected_objs):
+            if o in seen_objs:
+                continue
+            seen_objs.add(o)
+            changed = True
+            if o.parent is not None:
+                protected_objs.add(o.parent)
+            if o.type == "EMPTY" and getattr(o, "instance_collection", None) is not None:
+                template_cols.add(o.instance_collection)
+            for mod in o.modifiers:
+                if mod.type == "NODES":
+                    for k in mod.keys():
+                        val = mod[k]
+                        if isinstance(val, bpy.types.Object):
+                            protected_objs.add(val)
+                        elif isinstance(val, bpy.types.Collection):
+                            template_cols.add(val)
+                    _scan_nt(getattr(mod, "node_group", None))
+
+    to_remove = [o for o in bpy.data.objects if o not in protected_objs]
+    if to_remove:
+        if hasattr(bpy.data, "batch_remove"):
+            bpy.data.batch_remove(to_remove)
+        else:
+            for o in to_remove:
+                bpy.data.objects.remove(o, do_unlink=True)
+    for _ in range(2):
+        try:
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+        except Exception:
+            break
+    _trim_ram()
+    rss, peak = _mem_mb()
+    print(
+        f"[video_render] PRUNE_EXCLUDED_VL: objs={n_objs_before}->{len(bpy.data.objects)} "
+        f"imgs={n_imgs_before}->{len(bpy.data.images)} | RAM={rss}/{peak} MB"
+    )
+    return n_objs_before - len(bpy.data.objects), n_imgs_before - len(bpy.data.images)
 
 
 def _sun_protected_cols() -> set[str]:
@@ -622,13 +740,7 @@ def configure_cycles_gpu(scene: bpy.types.Scene, preferred_backend: str = "AUTO"
         scene.cycles.device = "GPU"
         return selected, active_gpus
 
-    cycles_prefs.compute_device_type = "NONE"
-    cycles_prefs.get_devices()
-    for dev in cycles_prefs.devices:
-        dev.use = dev.type == "CPU"
-    scene.cycles.device = "CPU"
-    print("[video_render][AVISO] No hay GPU OPTIX/CUDA; usando CPU.", file=sys.stderr)
-    return "CPU", []
+    raise RuntimeError("No hay GPU OPTIX/CUDA disponible — abortando (prohibido fallback CPU).")
 
 
 def apply_zone_cycles_profile(
@@ -637,34 +749,35 @@ def apply_zone_cycles_profile(
     base_tex_limit: str,
     grain_mode: str,
     is_rife: bool,
+    tile_override: int | None = None,
 ) -> None:
     is_ext = (zone == "EXTERIOR_SVBC_M3")
+    eff_tile = int(tile_override) if tile_override and tile_override > 0 else (512 if scene.render.resolution_x >= 3200 else 1024)
+    eff_tex = "OFF" if str(base_tex_limit).upper() in ("", "NONE", "OFF", "0") else str(base_tex_limit).upper()
     if is_ext:
-        scene.cycles.max_bounces = 6
-        scene.cycles.diffuse_bounces = 3
-        scene.cycles.glossy_bounces = 3
-        scene.cycles.transmission_bounces = 4
-        scene.cycles.transparent_max_bounces = 12
+        scene.cycles.max_bounces = 10
+        scene.cycles.diffuse_bounces = 4
+        scene.cycles.glossy_bounces = 5
+        scene.cycles.transmission_bounces = 8
+        scene.cycles.transparent_max_bounces = 16
         if hasattr(scene.cycles, "volume_bounces"):
             scene.cycles.volume_bounces = 0
         if hasattr(scene.cycles, "use_light_tree"):
-            scene.cycles.use_light_tree = False
-        scene.cycles.tile_size = 1024
-        scene.cycles.texture_limit_render = base_tex_limit
+            scene.cycles.use_light_tree = True
+        scene.cycles.tile_size = eff_tile
+        scene.cycles.texture_limit_render = eff_tex
     else:
-        scene.cycles.max_bounces = 8
-        scene.cycles.diffuse_bounces = 5
-        scene.cycles.glossy_bounces = 4
-        scene.cycles.transmission_bounces = 6
-        scene.cycles.transparent_max_bounces = 12
+        scene.cycles.max_bounces = 12
+        scene.cycles.diffuse_bounces = 6
+        scene.cycles.glossy_bounces = 6
+        scene.cycles.transmission_bounces = 10
+        scene.cycles.transparent_max_bounces = 16
         if hasattr(scene.cycles, "volume_bounces"):
             scene.cycles.volume_bounces = 0
         if hasattr(scene.cycles, "use_light_tree"):
-            # Benchmark Tesla T4 2026-12-26: lt=False + tile=1024 gano en pb_02b (-9.7%)
             scene.cycles.use_light_tree = (zone not in ("INTERIOR_PB",))
-        scene.cycles.tile_size = 1024
-        # En Colab T4 (12.7 GB RAM), PB_02B debe usar 1024 para evitar OOM
-        scene.cycles.texture_limit_render = "1024" if zone == "INTERIOR_PB" else base_tex_limit
+        scene.cycles.tile_size = eff_tile
+        scene.cycles.texture_limit_render = eff_tex
 
     if scene.use_nodes and scene.node_tree:
         gm = scene.node_tree.nodes.get("IUAC_LD2_GrainMix")
@@ -684,17 +797,25 @@ def configure_render(
     noise_threshold: float,
     overwrite: bool,
     simplify_subdiv: int = 0,
-    texture_limit: str = "1024",
-    preferred_backend: str = "AUTO",
+    texture_limit: str = "OFF",
+    preferred_backend: str = "OPTIX",
     view_transform: str = "AgX",
     look: str = "AgX - Medium High Contrast",
     use_motion_blur: bool = True,
     res_x: int = 1920,
     res_y: int = 1080,
-    filter_width: float = 1.12,
-    tile_size: int = 512,
+    filter_width: float = 1.00,
+    tile_size: int = 0,
     shutter: float = 0.5,
+    no_placeholder: bool = False,
 ) -> tuple[str, str]:
+    if engine == "CYCLES" and tuple(bpy.app.version) < (4, 5, 0):
+        raise RuntimeError(
+            f"Regla inviolable: colab_video_render.py requiere Blender >= 4.5.0 para AgX/OIDN GPU; "
+            f"detectado {bpy.app.version_string}."
+        )
+    eff_tex = "OFF" if str(texture_limit).upper() in ("", "NONE", "OFF", "0") else str(texture_limit).upper()
+    eff_tile = int(tile_size) if int(tile_size) > 0 else (512 if int(res_x) >= 3200 else 1024)
     scene.render.resolution_x = int(res_x)
     scene.render.resolution_y = int(res_y)
     scene.render.resolution_percentage = 100
@@ -702,20 +823,20 @@ def configure_render(
     scene.render.fps_base = 1.0
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
+    scene.view_settings.view_transform = view_transform
+    if scene.view_settings.view_transform != "AgX":
+        raise RuntimeError(
+            f"Regla inviolable: view_transform debe ser 'AgX', activo '{scene.view_settings.view_transform}' (prohibido fallback Filmic)."
+        )
     try:
-        scene.view_settings.view_transform = view_transform
-        try:
-            scene.view_settings.look = look
-        except Exception:
-            scene.view_settings.look = "None"
+        scene.view_settings.look = look
     except Exception:
-        scene.view_settings.view_transform = "Filmic"
         scene.view_settings.look = "None"
     scene.render.use_motion_blur = bool(use_motion_blur)
     scene.render.motion_blur_shutter = float(shutter)
     scene.render.use_overwrite = overwrite
-    scene.render.use_placeholder = not overwrite
-    scene.render.use_persistent_data = True
+    scene.render.use_placeholder = False if no_placeholder else (not overwrite)
+    scene.render.use_persistent_data = False
     scene.render.use_simplify = True
     scene.render.simplify_subdivision = max(0, simplify_subdiv)
     scene.render.simplify_subdivision_render = max(0, simplify_subdiv)
@@ -736,47 +857,50 @@ def configure_render(
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = max(0.001, noise_threshold)
     if hasattr(scene.cycles, "adaptive_min_samples"):
-        scene.cycles.adaptive_min_samples = min(16, max(1, samples))
+        scene.cycles.adaptive_min_samples = min(24, max(1, samples))
     scene.cycles.use_animated_seed = True
     if hasattr(scene.cycles, "pixel_filter_type"):
         scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
     if hasattr(scene.cycles, "filter_width"):
         scene.cycles.filter_width = float(filter_width)
-    scene.cycles.max_bounces = int(cfg["max_bounces"])
-    scene.cycles.diffuse_bounces = int(cfg["diffuse_bounces"])
-    scene.cycles.glossy_bounces = int(cfg["glossy_bounces"])
-    scene.cycles.transmission_bounces = int(cfg["transmission_bounces"])
-    scene.cycles.transparent_max_bounces = int(cfg["transparent_max_bounces"])
+    if hasattr(scene.cycles, "sample_clamp_direct"):
+        scene.cycles.sample_clamp_direct = 0.0
+    if hasattr(scene.cycles, "sample_clamp_indirect"):
+        scene.cycles.sample_clamp_indirect = 10.0
+    if hasattr(scene.cycles, "caustics_reflective"):
+        scene.cycles.caustics_reflective = False
+    if hasattr(scene.cycles, "caustics_refractive"):
+        scene.cycles.caustics_refractive = False
+    if hasattr(scene.cycles, "blur_glossy"):
+        scene.cycles.blur_glossy = 0.5
+    scene.cycles.max_bounces = max(10, int(cfg["max_bounces"]))
+    scene.cycles.diffuse_bounces = max(4, int(cfg["diffuse_bounces"]))
+    scene.cycles.glossy_bounces = max(5, int(cfg["glossy_bounces"]))
+    scene.cycles.transmission_bounces = max(8, int(cfg["transmission_bounces"]))
+    scene.cycles.transparent_max_bounces = max(16, int(cfg["transparent_max_bounces"]))
     if hasattr(scene.cycles, "volume_bounces"):
         scene.cycles.volume_bounces = 0
     scene.cycles.use_auto_tile = True
-    scene.cycles.tile_size = int(tile_size)
-    scene.cycles.texture_limit_render = texture_limit
+    scene.cycles.tile_size = eff_tile
+    scene.cycles.texture_limit_render = eff_tex
     scene.cycles.use_light_tree = True
     scene.cycles.debug_use_spatial_splits = False
     scene.cycles.use_denoising = True
     scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
     if hasattr(scene.cycles, "denoising_prefilter"):
         scene.cycles.denoising_prefilter = "ACCURATE"
-
-    # OPENIMAGEDENOISE (acelerado en GPU en Blender 4.5.9 LTS, estable en 3.6)
-    try:
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        if hasattr(scene.cycles, "denoising_use_gpu"):
-            scene.cycles.denoising_use_gpu = (bpy.app.version >= (4, 1, 0))
-        denoiser_used = "OPENIMAGEDENOISE"
-    except Exception:
-        scene.cycles.use_denoising = False
-        denoiser_used = "OFF"
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    if hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = (bpy.app.version >= (4, 1, 0))
+    denoiser_used = "OPENIMAGEDENOISE"
 
     rss, peak = _mem_mb()
     print(
         f"[video_render] Blender {bpy.app.version_string} | {scene.view_settings.view_transform}/{scene.view_settings.look} | "
-        f"CYCLES {backend} GPUs={gpus} | Denoiser={denoiser_used} (RGB_ALBEDO_NORMAL) | "
-        f"Res={res_x}x{res_y} | Filter={filter_width} | Tile={tile_size} | "
+        f"CYCLES {backend} GPUs={gpus} | Denoiser={denoiser_used} (RGB_ALBEDO_NORMAL, GPU) | "
+        f"Res={res_x}x{res_y} | Filter={filter_width} | Tile={eff_tile} | "
         f"Samples={scene.cycles.samples} | Noise={scene.cycles.adaptive_threshold} | "
-        f"Bounces={scene.cycles.max_bounces}/{scene.cycles.diffuse_bounces}/{scene.cycles.glossy_bounces}/{scene.cycles.transmission_bounces}/{scene.cycles.transparent_max_bounces} | "
-        f"TexLimit={scene.cycles.texture_limit_render} | LightTree={scene.cycles.use_light_tree} | "
+        f"TexLimit={scene.cycles.texture_limit_render} | Placeholder={scene.render.use_placeholder} | "
         f"MotionBlur={scene.render.use_motion_blur}(shutter={shutter}) | RAM RSS={rss} MB | Peak={peak} MB"
     )
     return backend, denoiser_used
@@ -817,11 +941,22 @@ def main() -> int:
     cfg = PRESETS[args.preset]
     output_dir = Path(args.output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    existing_dir = Path(args.existing_dir).resolve() if str(args.existing_dir).strip() else None
     progress_path = (
         Path(args.progress_json).resolve()
         if args.progress_json.strip()
         else output_dir / f"progress_{args.preset}.json"
     )
+    handoff_path = (
+        Path(args.handoff_path).resolve()
+        if str(args.handoff_path).strip()
+        else output_dir.parent / "T4_HANDOFF_NEEDED.json"
+    )
+
+    rp_mod = _load_iuac_module("iuac_core_rp_video", "scripts/iuac_core/render_profile.py")
+    fc_mod = _load_iuac_module("iuac_core_fc_video", "scripts/iuac_core/frustum_culling.py")
+    ts_mod = _load_iuac_module("iuac_core_ts_video", "scripts/iuac_core/texture_swap_4k.py")
+    hk_mod = _load_iuac_module("iuac_core_hk_video", "scripts/iuac_core/lookdev_b45_hook.py")
 
     removed_empty = clean_zero_byte_pngs(output_dir)
     if removed_empty:
@@ -836,11 +971,15 @@ def main() -> int:
         args.step = max(2, int(args.step))
     eff_shutter = args.shutter if args.shutter > 0 else (0.25 if (args.rife_mode or args.step >= 2) else 0.50)
     is_rife_clean = bool(args.rife_mode or args.step >= 2)
+    eff_tex_limit = "OFF" if str(args.texture_limit).upper() in ("", "NONE", "OFF", "0") else str(args.texture_limit).upper()
+    tile_override = int(args.tile_size) if int(args.tile_size) > 0 else None
+
     backend, denoiser = configure_render(
         scene, args.engine, cfg, samples, noise_th, args.overwrite,
-        args.simplify_subdiv, args.texture_limit, args.backend,
+        args.simplify_subdiv, eff_tex_limit, args.backend,
         args.view_transform, args.look, (not args.no_motion_blur),
-        args.res_x, args.res_y, args.filter_width, args.tile_size, eff_shutter,
+        args.res_x, args.res_y, args.filter_width, int(args.tile_size), eff_shutter,
+        no_placeholder=bool(args.no_placeholder),
     )
 
     if args.start == 0 and args.end == 0:
@@ -850,10 +989,107 @@ def main() -> int:
     total = len(frames)
     completed = 0
     skipped = 0
+    completed_frames: list[str] = []
     brightness_verified = False
     t0 = time.time()
     render_times: list[float] = []
     current_zone: str | None = None
+
+    # Analizar zonas del chunk para poda/frustum culling/persistent_data seguro
+    frame_zones = [classify_zone(f, _find_marker_cam_name(scene, f)) for f in frames]
+    unique_zones = sorted(set(frame_zones))
+    is_single_zone = len(unique_zones) == 1
+    want_prune = bool(args.prune_excluded or args.prune_single_zone)
+    in_frustum_imgs: set[str] | None = None
+
+    if is_single_zone and want_prune:
+        only_zone = unique_zones[0]
+        changed = _apply_layer_excludes(
+            bpy.context.view_layer.layer_collection, only_zone, protected_cols, orig_exclude, orig_hide
+        )
+        if args.engine == "CYCLES":
+            apply_zone_cycles_profile(scene, only_zone, eff_tex_limit, args.grain_mode, is_rife_clean, tile_override=tile_override)
+        current_zone = only_zone
+        _prune_excluded_in_memory_for_vl(bpy.context.view_layer.layer_collection, protected_cols)
+        print(f"[video_render] Chunk mono-zona '{only_zone}' podado (cols_mod={changed}).")
+
+        if args.frustum_cull and fc_mod is not None:
+            sample_idxs = sorted(set(list(range(0, len(frames), 10)) + [len(frames) - 1]))
+            sample_frames = [frames[i] for i in sample_idxs]
+            cams_used: list[Any] = []
+            for sf in sample_frames:
+                scene.frame_set(sf)
+                cn = sync_marker_camera(scene, sf)
+                co = bpy.data.objects.get(cn)
+                if co is not None and co.type == "CAMERA" and co not in cams_used:
+                    cams_used.append(co)
+            if cams_used:
+                fc_res = fc_mod.apply_safe_frustum_culling(
+                    bpy,
+                    scene,
+                    cameras=cams_used,
+                    frame_samples=sample_frames,
+                    margin=float(args.frustum_margin),
+                )
+                in_frustum_imgs = set(fc_res.get("in_frustum_images", []))
+                print(
+                    f"[video_render] FRUSTUM_CULL_UNION (samples={len(sample_frames)}, cams={len(cams_used)}): "
+                    f"in={fc_res['in_frustum_count']} keep={fc_res['reflection_shadow_keep_count']} "
+                    f"pruned={fc_res['safe_pruned_count']} saved={fc_res['est_ram_saved_mb']}MB"
+                )
+
+    if str(args.tex4k_dir).strip() and ts_mod is not None:
+        t4k = Path(args.tex4k_dir)
+        if t4k.is_dir():
+            sw_res = ts_mod.apply_hero_4k_swap(
+                bpy,
+                tex4k_dir=t4k,
+                max_extra_vram_mb=float(args.max_4k_vram_mb),
+                zone=unique_zones[0] if is_single_zone else "multi",
+                in_frustum_images=in_frustum_imgs,
+            )
+            print(
+                f"[video_render] SWAP_4K: swapped={sw_res['swapped_count']} "
+                f"+vram={sw_res['est_added_vram_mb']}MB rss={sw_res['rss_mb_after']}MB"
+            )
+
+    if args.enable_b45_lookdev and hk_mod is not None:
+        hk_res = hk_mod.apply_b45_lookdev_hook(bpy, scene, sky_mode=str(args.sky_mode))
+        print(f"[video_render] B45_HOOK: {json.dumps(hk_res)}")
+
+    if not is_single_zone:
+        scene.render.use_persistent_data = False
+        print(f"[video_render] Chunk multi-zona ({unique_zones}): use_persistent_data=False para evitar pico +3.65 GB.")
+
+    def _frame_exists_valid(frame_num: int) -> bool:
+        for base in ([output_dir] + ([existing_dir] if existing_dir else [])):
+            cand = base / f"frame_{frame_num:04d}.png"
+            if cand.is_file() and cand.stat().st_size > 10_000:
+                return True
+        return False
+
+    def _emit_video_handoff(frame_num: int, exc_text: str, exhausted: bool) -> None:
+        pending = [f"frame_{f:04d}.png" for f in frames if not _frame_exists_valid(f)]
+        if rp_mod is not None:
+            cls = rp_mod.classify_t4_failure(
+                return_code=-9 if "oom" in exc_text.lower() or "memory" in exc_text.lower() else 1,
+                error_text=exc_text,
+                gpu_healthy=True,
+                exhausted_lossless_retries=exhausted,
+            )
+            act = cls["action"] if cls["action"] in ("SWAP_NEW_T4", "ESCALATE_HIGHER_RAM_GPU") else "SWAP_NEW_T4"
+            rp_mod.write_t4_handoff_file(
+                handoff_path,
+                action=act,
+                reason=cls["reason"],
+                worker_id=str(args.worker_id),
+                completed_items=completed_frames,
+                pending_items=pending,
+                last_error=exc_text,
+                resume_command=f"colab_video_render.py --preset {args.preset} --start {frame_num} --end {frames[-1]} --step {args.step} --texture-limit {eff_tex_limit}",
+                ram_peak_mb=_mem_mb()[1],
+            )
+            print(f"{cls['alert_tag']} action={act} reason={cls['reason']} -> {handoff_path}")
 
     write_progress(
         progress_path,
@@ -871,14 +1107,18 @@ def main() -> int:
             "engine": args.engine,
             "backend": backend,
             "denoiser": denoiser,
+            "view_transform": scene.view_settings.view_transform,
+            "tex_limit": eff_tex_limit,
+            "single_zone": is_single_zone,
             "output_dir": str(output_dir),
         },
     )
 
     for idx, frame in enumerate(frames, start=1):
         out_file = output_dir / f"frame_{frame:04d}.png"
-        if (not args.overwrite) and out_file.is_file() and out_file.stat().st_size > 0:
+        if (not args.overwrite) and _frame_exists_valid(frame):
             skipped += 1
+            completed_frames.append(out_file.name)
             if idx % 10 == 0 or idx == total:
                 elapsed = time.time() - t0
                 avg = (sum(render_times) / len(render_times)) if render_times else 0.0
@@ -912,7 +1152,7 @@ def main() -> int:
                 bpy.context.view_layer.layer_collection, zone, protected_cols, orig_exclude, orig_hide
             )
             if args.engine == "CYCLES":
-                apply_zone_cycles_profile(scene, zone, args.texture_limit, args.grain_mode, is_rife_clean)
+                apply_zone_cycles_profile(scene, zone, eff_tex_limit, args.grain_mode, is_rife_clean, tile_override=tile_override)
             current_zone = zone
             _trim_ram()
             rss, peak = _mem_mb()
@@ -922,39 +1162,50 @@ def main() -> int:
                 f"| RAM RSS={rss} MB | Peak={peak} MB"
             )
 
-        # Si el siguiente frame pendiente cambia de zona, liberar BVH/texturas persistentes al cerrar este frame
-        next_zone = zone
-        for nf in frames[idx:]:
-            nf_out = output_dir / f"frame_{nf:04d}.png"
-            if args.overwrite or not (nf_out.is_file() and nf_out.stat().st_size > 0):
-                next_zone = classify_zone(nf, _find_marker_cam_name(scene, nf))
-                break
-        scene.render.use_persistent_data = (next_zone == zone) and not (zone == "INTERIOR_PB" and args.res_x >= 2000)
+        # Mono-zona permite use_persistent_data=True; multi-zona SIEMPRE False
+        scene.render.use_persistent_data = bool(is_single_zone)
         scene.render.filepath = str(out_file)
 
         tf = time.time()
         try:
             bpy.ops.render.render(write_still=True)
         except Exception as exc:
-            write_progress(
-                progress_path,
-                {
-                    "preset": args.preset,
-                    "status": "error",
-                    "error": f"{type(exc).__name__}: {exc}",
-                    "completed": completed,
-                    "skipped": skipped,
-                    "total": total,
-                    "percent": round(100.0 * (completed + skipped) / max(1, total), 2),
-                    "elapsed_s": round(time.time() - t0, 1),
-                    "last_frame": frame,
-                    "engine": args.engine,
-                    "backend": backend,
-                    "denoiser": denoiser,
-                    "output_dir": str(output_dir),
-                },
-            )
-            raise
+            # Escalera sin perdida en la misma sesion: OPTIX -> CUDA -> CUDA+tile=256
+            recovered = False
+            if args.engine == "CYCLES":
+                for r_bk, r_tile in (("CUDA", tile_override or scene.cycles.tile_size), ("CUDA", 256)):
+                    try:
+                        print(f"[video_render][REINTENTO_SIN_PERDIDA] frame={frame} bk={r_bk} tile={r_tile} ({exc})")
+                        backend, _ = configure_cycles_gpu(scene, preferred_backend=r_bk)
+                        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+                        scene.cycles.tile_size = int(r_tile)
+                        scene.render.use_persistent_data = False
+                        bpy.ops.render.render(write_still=True)
+                        recovered = True
+                        break
+                    except Exception as exc2:
+                        exc = exc2
+            if not recovered:
+                _emit_video_handoff(frame, f"{type(exc).__name__}: {exc}", exhausted=True)
+                write_progress(
+                    progress_path,
+                    {
+                        "preset": args.preset,
+                        "status": "error",
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "completed": completed,
+                        "skipped": skipped,
+                        "total": total,
+                        "percent": round(100.0 * (completed + skipped) / max(1, total), 2),
+                        "elapsed_s": round(time.time() - t0, 1),
+                        "last_frame": frame,
+                        "engine": args.engine,
+                        "backend": backend,
+                        "denoiser": denoiser,
+                        "output_dir": str(output_dir),
+                    },
+                )
+                raise
 
         dt = time.time() - tf
         if not brightness_verified and out_file.is_file() and out_file.stat().st_size > 0:
@@ -963,7 +1214,7 @@ def main() -> int:
             if max_v < 0.02 and args.engine == "CYCLES" and backend == "OPTIX":
                 print("[video_render][AVISO] Frame negro en OPTIX; cambiando automáticamente a CUDA + OPENIMAGEDENOISE...")
                 out_file.unlink(missing_ok=True)
-                backend, gpus = configure_cycles_gpu(scene, preferred_backend="CUDA")
+                backend, _ = configure_cycles_gpu(scene, preferred_backend="CUDA")
                 scene.cycles.denoiser = "OPENIMAGEDENOISE"
                 denoiser = "OPENIMAGEDENOISE"
                 scene.render.use_persistent_data = False
@@ -972,7 +1223,7 @@ def main() -> int:
                 dt = time.time() - tf_retry
                 mean_v, max_v = _check_png_brightness(out_file)
                 print(f"[video_render] Brillo F{frame:04d} (reintento {backend}/{denoiser}): mean={mean_v:.4f} max={max_v:.4f}")
-                scene.render.use_persistent_data = (next_zone == zone) and not (zone == "INTERIOR_PB" and args.res_x >= 2000)
+                scene.render.use_persistent_data = bool(is_single_zone)
             if max_v < 0.02:
                 raise RuntimeError(
                     f"Frame {frame} salió negro (mean={mean_v:.4f}, max={max_v:.4f}) incluso en {backend}/{denoiser}. "
@@ -982,6 +1233,7 @@ def main() -> int:
 
         render_times.append(dt)
         completed += 1
+        completed_frames.append(out_file.name)
         if completed == 1 or idx % 10 == 0 or idx == total:
             elapsed = time.time() - t0
             avg = sum(render_times) / len(render_times)

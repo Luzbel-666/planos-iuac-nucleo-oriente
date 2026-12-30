@@ -21,6 +21,21 @@ DEFAULT_SECTORES_JSON = (
     Path(__file__).resolve().parents[2] / "04_Trabajo en equipo" / "sectores_escena.json"
 )
 
+EXTERIOR_PROTECTED_VLS: frozenset[str] = frozenset({
+    "ViewLayer",
+    "VL_Exterior_Aereo_50km",
+    "VL_Exterior_Cercano_Fachada",
+    "VL_Interior_TWR",
+})
+INTERIOR_NO_SEC05_VLS: tuple[str, ...] = (
+    "VL_Interior_APP",
+    "VL_Interior_PB_Ala_Este",
+    "VL_Interior_PA",
+    "VL_Interior_Comedor",
+)
+SEC05_NAME = "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves"
+RESPALDO_COL_NAME = "07_Respaldo_Interior_Temporal"
+
 _CACHE: dict[str, dict[str, Any]] = {}
 
 
@@ -48,11 +63,20 @@ def _resolve_perfil(cfg: dict[str, Any], perfil_id: str) -> tuple[str, dict[str,
     raise KeyError(f"Perfil de sector desconocido: {perfil_id!r}. Validos: {valid}")
 
 
-def _collect_protected_cols(bpy_mod: Any, cfg: dict[str, Any], extra: set[str] | None = None) -> set[str]:
+def _collect_protected_cols(
+    bpy_mod: Any,
+    cfg: dict[str, Any],
+    extra: set[str] | None = None,
+    *,
+    vl_id: str | None = None,
+) -> set[str]:
     protected = set(cfg.get("colecciones_protegidas_siempre", []))
     if extra:
         protected.update(extra)
-    for obj_name in cfg.get("objetos_protegidos_siempre", []):
+    obj_names = list(cfg.get("objetos_protegidos_siempre", []))
+    if vl_id is not None and vl_id in EXTERIOR_PROTECTED_VLS:
+        obj_names.extend(cfg.get("objetos_protegidos_exteriores", []))
+    for obj_name in obj_names:
         obj = bpy_mod.data.objects.get(obj_name)
         if obj is not None:
             for col in obj.users_collection:
@@ -105,16 +129,49 @@ def _find_lc_by_name(lc: Any, target: str) -> Any | None:
     return None
 
 
-def _ensure_protected_ancestors_active(root_lc: Any, protected_cols: set[str], changed: list[str]) -> None:
-    """Garantiza que ningun ancestro de una coleccion protegida quede excluido."""
+def _reexclude_subtree(lc: Any, protected_cols: set[str], changed: list[str]) -> None:
+    if lc.collection.name in protected_cols:
+        return
+    if not lc.exclude:
+        lc.exclude = True
+        changed.append(lc.collection.name)
+    for ch in lc.children:
+        _reexclude_subtree(ch, protected_cols, changed)
+
+
+def _ensure_protected_ancestors_active(
+    root_lc: Any,
+    protected_cols: set[str],
+    exclude_names: set[str] | None = None,
+    changed: list[str] | None = None,
+) -> None:
+    """Garantiza que ningun ancestro de una coleccion protegida quede excluido.
+
+    Cuando un ancestro (ej. SEC_01) se des-excluye porque contiene un descendiente
+    protegido (ej. 00_Slot_Edificio_IUAC_M1_M2), re-aplica `exclude = True` sobre
+    sus hermanos en `exclude_names` (evitando la reactivacion RNA de Blender).
+    """
+    exc = exclude_names or set()
+    chg = changed if changed is not None else []
+
     def _walk(lc: Any) -> bool:
+        child_hits: list[tuple[Any, bool]] = []
         hit = lc.collection.name in protected_cols
         for ch in lc.children:
-            if _walk(ch):
+            ch_hit = _walk(ch)
+            child_hits.append((ch, ch_hit))
+            if ch_hit:
                 hit = True
         if hit and lc.exclude:
             lc.exclude = False
-            changed.append(lc.collection.name)
+            chg.append(lc.collection.name)
+            for ch, ch_hit in child_hits:
+                if not ch_hit and ch.collection.name in exc:
+                    _reexclude_subtree(ch, protected_cols, chg)
+        elif hit:
+            for ch, ch_hit in child_hits:
+                if not ch_hit and ch.collection.name in exc:
+                    _reexclude_subtree(ch, protected_cols, chg)
         return hit
 
     _walk(root_lc)
@@ -168,8 +225,8 @@ def aplicar_perfil_sector(
         else:
             exclude_set.update(("Realismo_Entorno_50km", "Realismo_Horizonte_SVBC"))
 
-    prot = _collect_protected_cols(bpy, cfg, protected_cols)
-    # Solo des-protegemos subcolecciones explicitamente excluidas de SEC_01 (p.ej. fachadas en VL_Interior_Comedor)
+    prot = _collect_protected_cols(bpy, cfg, protected_cols, vl_id=vl_id)
+    # Solo des-protegemos subcolecciones explicitamente excluidas de SEC_01 (p.ej. fachadas en VL_Interior_Comedor / VL_Interior_APP)
     prot_effective = prot - (exclude_set - set(cfg.get("colecciones_protegidas_siempre", [])))
     # Asegurar que el contenedor de INT_FINAL_Edificio_IUAC_Root jamas entre en exclude_set
     iuac_root = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
@@ -180,7 +237,7 @@ def aplicar_perfil_sector(
 
     changed: list[str] = []
     _walk_lc_apply(vl.layer_collection, exclude_set, prot_effective, orig_exclude, False, changed)
-    _ensure_protected_ancestors_active(vl.layer_collection, prot_effective, changed)
+    _ensure_protected_ancestors_active(vl.layer_collection, prot_effective, exclude_set, changed)
 
     if vl_spec.get("use_pass_mist", True) and hasattr(vl, "use_pass_mist"):
         vl.use_pass_mist = True
@@ -298,14 +355,47 @@ def diagnosticar_sectores(scene: Any, json_path: str | Path | None = None) -> di
                         active_lights += 1
         root_active = any(not state.get(cn, {}).get("effective_exclude", True) for cn in iuac_cols) if iuac_cols else False
         sol_active = any(not state.get(cn, {}).get("effective_exclude", True) for cn in sol_cols) if sol_cols else False
+        sec05_col = bpy.data.collections.get(SEC05_NAME)
+        sec05_eff_exc = bool(state.get(SEC05_NAME, {}).get("effective_exclude", True))
+        sec05_active_children = 0
+        if sec05_col is not None:
+            for ch in sec05_col.children:
+                if not state.get(ch.name, {}).get("effective_exclude", True):
+                    sec05_active_children += 1
+        respaldo_eff_exc = bool(state.get(RESPALDO_COL_NAME, {}).get("effective_exclude", True))
         vl_stats[vl.name] = {
             "colecciones_excluidas": sum(1 for st in state.values() if st["effective_exclude"]),
             "objetos_activos": len(active_objs),
             "luces_visibles_activas": active_lights,
             "iuac_root_activo": root_active,
             "sol_activo": sol_active,
+            "sec05_effective_exclude": sec05_eff_exc,
+            "sec05_active_children": sec05_active_children,
+            "respaldo_interior_effective_exclude": respaldo_eff_exc,
             "use_pass_mist": bool(getattr(vl, "use_pass_mist", False)),
         }
+
+    sec05_excluido_en_interiores = {
+        vn: (
+            vl_stats[vn]["sec05_effective_exclude"] is True
+            and vl_stats[vn]["sec05_active_children"] == 0
+        )
+        for vn in INTERIOR_NO_SEC05_VLS
+        if vn in vl_stats
+    }
+    respaldo_interior_estado = {
+        vn: not vl_stats[vn]["respaldo_interior_effective_exclude"]
+        for vn in (
+            "VL_Exterior_Aereo_50km",
+            "VL_Exterior_Cercano_Fachada",
+            "VL_Interior_APP",
+            "VL_Interior_PB_Ala_Este",
+            "VL_Interior_PA",
+            "VL_Interior_TWR",
+            "VL_Interior_Comedor",
+        )
+        if vn in vl_stats
+    }
 
     return {
         "sectores_presentes": present_secs,
@@ -314,6 +404,9 @@ def diagnosticar_sectores(scene: Any, json_path: str | Path | None = None) -> di
         "colecciones_sin_clasificar_raiz": sorted(unclassified),
         "por_sector": sector_stats,
         "view_layers": vl_stats,
+        "sec05_excluido_en_interiores": sec05_excluido_en_interiores,
+        "todos_interiores_sin_sec05": all(sec05_excluido_en_interiores.values()) if sec05_excluido_en_interiores else False,
+        "respaldo_interior_estado": respaldo_interior_estado,
         "todos_vl_iuac_root_activo": all(v["iuac_root_activo"] for v in vl_stats.values()) if vl_stats else False,
         "todos_vl_sol_activo": all(v["sol_activo"] for v in vl_stats.values()) if vl_stats else False,
     }

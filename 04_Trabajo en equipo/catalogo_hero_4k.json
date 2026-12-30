@@ -1,0 +1,325 @@
+{
+  "schema_version": "1.0.0",
+  "proyecto": "Planos IUAC - Nucleo Oriente (SVBC)",
+  "descripcion": "Catalogo declarativo de 22 sets Hero 4K para Swap Dinamico en Memoria T4 (ordenados por prioridad 1..22).",
+  "excluded_materials_global": [
+    "Ext_Cesped_PBR",
+    "Mat_BAER_Medium_01_Official",
+    "Mat_BAER_Bermuda_01_Official"
+  ],
+  "encoding_policy": {
+    "diff": {"res": 4096, "fmt": "JPEG", "mode": "RGB", "quality": 90, "subsampling": 2},
+    "nor_gl_4k": {"res": 4096, "fmt": "JPEG", "mode": "RGB", "quality": 92, "subsampling": 0},
+    "nor_gl_2k": {"res": 2048, "fmt": "JPEG", "mode": "RGB", "quality": 92, "subsampling": 0},
+    "rough": {"res": 4096, "fmt": "JPEG", "mode": "L", "quality": 90},
+    "ao": {"res": 2048, "fmt": "JPEG", "mode": "L", "quality": 90},
+    "metal": {"res": 2048, "fmt": "PNG", "mode": "L"},
+    "hdri": {"res": "4096x2048", "fmt": "OPEN_EXR", "depth": 16, "compression": "ZIP"}
+  },
+  "entries": [
+    {
+      "priority": 1,
+      "id": "ext_estuco_azul_aviacion",
+      "zone": "exterior",
+      "polyhaven_slug": "painted_plaster_wall",
+      "polyhaven_alt_slugs": ["plastered_wall_04", "stucco_01"],
+      "ambientcg_fallback_id": "Plaster001",
+      "materials": ["Pared_Estuco_Azul_Aviacion"],
+      "image_prefixes": ["Stucco Wall V3_", "painted_plaster_wall_"],
+      "nor_res": 4096,
+      "maps": ["diff", "nor_gl", "rough", "ao"],
+      "invert_slots": {"smoothness": "rough"},
+      "excluded_materials": ["PB_RecP_Estuco_Pedroso_Renovado"],
+      "in_memory_only_locked": true
+    },
+    {
+      "priority": 2,
+      "id": "ext_azotea_terracota",
+      "zone": "exterior",
+      "polyhaven_slug": "bitumen",
+      "polyhaven_alt_slugs": ["asphalt_pit_lane", "tar_roof"],
+      "ambientcg_fallback_id": "Asphalt033",
+      "materials": ["Membrana_Azotea_Rojo_Terracota_PBR"],
+      "image_prefixes": ["bitumen_"],
+      "nor_res": 4096,
+      "maps": ["diff", "nor_gl", "rough", "ao"]
+    },
+    {
+      "priority": 3,
+      "id": "ext_aceras_losas",
+      "zone": "exterior",
+      "polyhaven_slug": "concrete_pavers",
+      "polyhaven_alt_slugs": ["concrete_floor_worn_001", "concrete_pavement_03"],
+      "ambientcg_fallback_id": "PavingStones070",
+      "materials": [
+        "Ext_Acera_Concreto_Losas",
+        "Ext_Acera_Concreto_Losas_BAER_1022",
+        "Comedor_Acera_Concreto"
+      ],
+      "image_prefixes": ["concrete_floor_worn_001_", "scuffed_cement_", "concrete_pavers_"],
+      "nor_res": 4096,
+      "maps": ["diff", "nor_gl", "rough"],
+      "preserve_node_note": "Preservar BAER_Losas_Brick_Map_1022 (-10.22 deg) en Ext_Acera_Concreto_Losas_BAER_1022."
+    },
+    {
+      "priority": 4,
+      "id": "ext_concreto_alero_brocal",
+      "zone": "exterior",
+      "polyhaven_slug": "painted_concrete",
+      "polyhaven_alt_slugs": ["concrete_wall_008", "concrete_layers_02"],
+      "ambientcg_fallback_id": "Concrete034",
+      "materials": [
+        "Concreto_Alero_Gris_Claro",
+        "Amarillo_Brocal_Vial",
+        "M3_Concreto_Claro",
+        "BAER_Concreto_Lavado_Calido"
+      ],
+      "image_prefixes": ["painted_concrete_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"]
+    },
+    {
+      "priority": 5,
+      "id": "ext_estuco_blanco",
+      "zone": "exterior",
+      "polyhaven_slug": "white_plaster_02",
+      "polyhaven_alt_slugs": ["white_stucco_02", "plaster_grey_04"],
+      "ambientcg_fallback_id": "Plaster001",
+      "materials": ["Comedor_Estuco_Blanco_Fachada", "Dep_Estuco_Blanco"],
+      "image_prefixes": ["white_stucco_02_", "white_plaster_02_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"]
+    },
+    {
+      "priority": 6,
+      "id": "ext_hangares_corrugado",
+      "zone": "exterior",
+      "polyhaven_slug": "corrugated_iron",
+      "polyhaven_alt_slugs": ["corrugated_iron_02", "box_profile_metal_sheet"],
+      "ambientcg_fallback_id": "CorrugatedSteel007A",
+      "materials": ["Techo_Corrugado_Hangares_PBR", "Mat_INTB_Galpon_Techo_Corrugado_2K"],
+      "image_prefixes": ["corrugated_iron_", "CorrugatedSteel007A_"],
+      "nor_res": 4096,
+      "maps": ["diff", "nor_gl", "rough"]
+    },
+    {
+      "priority": 7,
+      "id": "ext_hangares_arff_muro",
+      "zone": "exterior",
+      "polyhaven_slug": "concrete_wall_008",
+      "polyhaven_alt_slugs": ["concrete_wall_004", "concrete_wall_007"],
+      "ambientcg_fallback_id": "Concrete044D",
+      "materials": [
+        "Mat_INTB_Galpon_Muro_Concreto_2K",
+        "Mat_M4_Edif_Muro_Concreto",
+        "Mat_ARFF_Muro_Concreto",
+        "Mat_ARFF_Suelo_Compuesto_PH2K",
+        "Mat_ARFF_Concreto_Losa_PH2K",
+        "Mat_ARFF_Techo_Naranja_Metal",
+        "Mat_ARFF_Techo_Gris_Metal"
+      ],
+      "image_prefixes": ["concrete_wall_008_", "Concrete034_", "Concrete044D_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"],
+      "in_frustum_only": true
+    },
+    {
+      "priority": 8,
+      "id": "ext_terrazas_grava",
+      "zone": "exterior",
+      "polyhaven_slug": "gravel_concrete_03",
+      "polyhaven_alt_slugs": ["gravel_concrete", "concrete_pavement_03"],
+      "ambientcg_fallback_id": "Concrete034",
+      "materials": ["Ext_Concreto_Patio_Terrazas_PBR", "Concreto_Lavado_Terrazas_PBR"],
+      "image_prefixes": ["gravel_concrete_03_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"]
+    },
+    {
+      "priority": 9,
+      "id": "ext_vialidad_asfalto",
+      "zone": "exterior",
+      "polyhaven_slug": "asphalt_02",
+      "polyhaven_alt_slugs": ["asphalt_04", "asphalt_03"],
+      "ambientcg_fallback_id": "Asphalt033",
+      "materials": ["Ext_Asfalto_Aeropuerto_PBR", "Ext_Asfalto_Bahias_PBR", "M3_Asfalto_Vial_PBR"],
+      "image_prefixes": ["asphalt_02_", "asphalt_04_"],
+      "nor_res": 4096,
+      "maps": ["diff", "nor_gl", "rough", "ao"]
+    },
+    {
+      "priority": 10,
+      "id": "ext_terreno_suelos",
+      "zone": "exterior",
+      "polyhaven_slug": "forrest_ground_01",
+      "polyhaven_alt_slugs": ["brown_mud_dry", "forest_ground_04"],
+      "ambientcg_fallback_id": "Ground037",
+      "materials": ["Mat_Suelo_Terroso_PolyHaven_SVBC"],
+      "image_prefixes": ["grass_dirt_grass_path_3_", "forrest_ground_01_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"],
+      "excluded_materials": ["Ext_Cesped_PBR"]
+    },
+    {
+      "priority": 11,
+      "id": "ext_terreno_grama",
+      "zone": "exterior",
+      "polyhaven_slug": "aerial_grass_rock",
+      "polyhaven_alt_slugs": ["grass_ground", "sparse_grass"],
+      "ambientcg_fallback_id": "Ground037",
+      "materials": ["M3_Grama_Silvestre"],
+      "image_prefixes": ["grass_ground_", "aerial_grass_rock_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"],
+      "excluded_materials": [
+        "Ext_Cesped_PBR",
+        "Mat_BAER_Medium_01_Official",
+        "Mat_BAER_Bermuda_01_Official"
+      ]
+    },
+    {
+      "priority": 12,
+      "id": "ext_ortofotos_4k",
+      "zone": "exterior",
+      "materials": ["Mat_M4_Terreno_IUAC_z19_PBR", "Mat_M4_Terreno_IUAC_z18_PBR"],
+      "image_prefixes": ["svbc_iuac_ortho_z18_4k", "svbc_iuac_ortho_z19_4k"],
+      "keep_native_only": true
+    },
+    {
+      "priority": 13,
+      "id": "ext_cancha_fiba",
+      "zone": "exterior",
+      "materials": ["Mat_Cancha_FIBA_4K"],
+      "image_prefixes": ["cancha_fiba_"],
+      "keep_native_only": true
+    },
+    {
+      "priority": 14,
+      "id": "int_pb_terrazzo",
+      "zone": "interior",
+      "polyhaven_slug": "terrazzo_slab_02",
+      "polyhaven_alt_slugs": ["terrazzo_tiles", "terrazzo_floor_01", "granite_tile_02", "marble_01"],
+      "ambientcg_fallback_id": "Terrazzo005",
+      "materials": ["Int_Terrazzo_PB_Gris", "Int_Terrazzo_Escalera_Claro"],
+      "image_prefixes": ["terrazzo_pb_gris_", "terrazzo_escalera_claro_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"],
+      "in_memory_only_locked": true
+    },
+    {
+      "priority": 15,
+      "id": "int_muros_estuco",
+      "zone": "interior",
+      "share_from_id": "ext_estuco_azul_aviacion",
+      "polyhaven_slug": "painted_plaster_wall",
+      "materials": ["Pared_Pintura_Blanca_Cepillada", "Int_Pared_Blanca_Satin"],
+      "image_prefixes": ["brushed paint white_"],
+      "nor_res": 2048,
+      "maps": ["nor_gl", "rough"],
+      "in_memory_only_locked": true
+    },
+    {
+      "priority": 16,
+      "id": "int_recepcion_concreto",
+      "zone": "interior",
+      "polyhaven_slug": "concrete_floor_worn_001",
+      "polyhaven_alt_slugs": ["worn_plaster_wall", "concrete_wall_008"],
+      "ambientcg_fallback_id": "Concrete034",
+      "materials": ["RecP_Concreto_Panel", "PB_RecP_Estuco_Pedroso_Renovado"],
+      "image_prefixes": ["concrete wall ", "normal map.jpg.002"],
+      "nor_res": 4096,
+      "maps": ["diff", "nor_gl", "rough"]
+    },
+    {
+      "priority": 17,
+      "id": "int_madera_mobiliario",
+      "zone": "interior",
+      "polyhaven_slug": "oak_veneer_01",
+      "polyhaven_alt_slugs": ["natural_walnut_veneer", "wood_table_001"],
+      "ambientcg_fallback_id": "Wood049",
+      "materials": [
+        "RecP_Roble_Natural",
+        "BN_PH_Madera_Gabinete",
+        "PB_Madera_Puerta_Marron",
+        "PA_Madera_Pupitre_Miel"
+      ],
+      "image_prefixes": ["oak_veneer_01_", "natural_walnut_veneer_", "WoodFineVeneerOakLarge001_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"],
+      "invert_slots": {"gloss": "rough"}
+    },
+    {
+      "priority": 18,
+      "id": "int_banos_granito",
+      "zone": "interior",
+      "polyhaven_slug": "floor_tiles_02",
+      "polyhaven_alt_slugs": ["floor_tiles_06", "granite_tile_02", "slate_floor_01"],
+      "ambientcg_fallback_id": "Tiles074",
+      "materials": ["Bano_Piso_Granito_Gris.002"],
+      "image_prefixes": ["piso_granito_gris_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough"],
+      "keep_native_only": true
+    },
+    {
+      "priority": 19,
+      "id": "int_metal_plate",
+      "zone": "interior",
+      "polyhaven_slug": "metal_plate",
+      "polyhaven_alt_slugs": ["brushed_metal", "blue_metal_plate"],
+      "ambientcg_fallback_id": "Metal032",
+      "materials": [
+        "Rojo_Institucional_BAER_TWR",
+        "Rojo_Oxido_Metal_2026",
+        "M3_Metal_Cerca_Galv",
+        "M3_Metal_Valla_Negro",
+        "Aluminio_Anodizado_Negro",
+        "Dep_Acero_HSS",
+        "Dep_Acero_Inox",
+        "Mat_FK_Stainless_Counter",
+        "Mat_FK_ISO_SteelFrame",
+        "Mat_FK_Galv_Hardware"
+      ],
+      "image_prefixes": ["metal_plate_"],
+      "nor_res": 2048,
+      "maps": ["diff", "nor_gl", "rough", "metal"]
+    },
+    {
+      "priority": 20,
+      "id": "hdri_sky_day_4k",
+      "zone": "world",
+      "asset_type": "hdri",
+      "polyhaven_slug": "kloofendal_48d_partly_cloudy_puresky",
+      "local_source": "escenas/assets/polyhaven_realismo/hdris/kloofendal_48d_partly_cloudy_puresky_4k.exr",
+      "output_filename": "kloofendal_48d_partly_cloudy_puresky_4k_half16_zip.exr",
+      "materials": ["SVBC_Daylight_World"],
+      "image_prefixes": ["kloofendal_48d_partly_cloudy_puresky_4k"],
+      "maps": ["hdri"]
+    },
+    {
+      "priority": 21,
+      "id": "hdri_sky_golden_4k",
+      "zone": "world",
+      "asset_type": "hdri",
+      "polyhaven_slug": "qwantani_late_afternoon_puresky",
+      "local_source": "escenas/assets/polyhaven_realismo/hdris/qwantani_late_afternoon_puresky_4k.exr",
+      "output_filename": "qwantani_late_afternoon_puresky_4k_half16_zip.exr",
+      "materials": ["SVBC_Daylight_World"],
+      "image_prefixes": ["qwantani_late_afternoon_puresky_4k"],
+      "maps": ["hdri"]
+    },
+    {
+      "priority": 22,
+      "id": "ext_senaletica_faldon_cebra",
+      "zone": "exterior",
+      "materials": [
+        "Faldon_BAER_Frontal_4K",
+        "Faldon_BAER_Lateral_4K",
+        "BAER_Pintura_Cebra_Blanca",
+        "BAER_Pintura_Cebra_Ocre"
+      ],
+      "image_prefixes": ["faldon_baer_", "logo_cema", "logo_inac", "IUAC_Estac_Manchas_Mask_2K"],
+      "keep_native_only": true
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "recinto_id": "desur_plc_czgnb52",
+  "collection_name": "Realismo_DESUR_PLC_CZGNB52",
+  "sector_destino": "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+  "master_in": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_DESUR_PLC.blend",
+  "sandbox_in": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\01_sandboxes\\sandbox_desur_plc_built.blend",
+  "sandbox_sha256": "b02d18da3034fd3ce3a6dac05cbf3b78b46e02cc58da681553bfd52cae477864",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L10_3_DESUR_PLC.blend",
+  "output_mb": 959.76,
+  "precheck": {
+    "verified": true,
+    "allow_unverified": false
+  },
+  "legacy_cleanup": {
+    "removed": [],
+    "hidden": [
+      "INTB_RoofAC_Orfa_SO_01",
+      "INTB_RoofAC_Orfa_SO_02",
+      "INTB_RoofVent_Orfa_SO_01",
+      "INTB_RoofVent_Orfa_SO_02"
+    ],
+    "moved": [
+      "INTB_Barrier_01",
+      "INTB_Barrier_02",
+      "INTB_Barrier_03",
+      "INTB_PowerBox_04",
+      "INTB_Hydrant_03",
+      "INTB_Sign_sign_speed_07"
+    ]
+  },
+  "dedup": {
+    "materials_remapped": 5,
+    "images_remapped": 138,
+    "new_unique_images": 0
+  },
+  "integrity": {
+    "facade_intact": true,
+    "locked_mats_intact": true,
+    "max_protected_matrix_delta": 0.0,
+    "m3_vehiculos_count": 14,
+    "respaldo_count": 143,
+    "twr_dual_preserved": true,
+    "bad_subsurf_count": 0
+  },
+  "imported_objects_count": 114,
+  "elapsed_s": 121.56
+}

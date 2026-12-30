@@ -1,0 +1,865 @@
+{
+  "schema_version": "1.0",
+  "fecha": "2026-12-29",
+  "models_root": "escenas/assets/models",
+  "total_files": 127,
+  "total_mb": 726.02,
+  "top_level_folders_count": 20,
+  "uuid_folders": [
+    "laptop-14-inches_b859d115-d541-4337-9a15-177ae38fb95a",
+    "office-desk-chai_e10dd1ba-6268-46dd-bce0-150a9c30ead3",
+    "waiting-bench-ch_6a8e2480-7c01-48aa-aa0e-e63581c86c54"
+  ],
+  "flagged_counts": {
+    "webp": 0,
+    "exr": 0,
+    "raw": 5
+  },
+  "files": [
+    {
+      "rel": "area_deportiva/basketball_hoop.blend",
+      "ext": ".blend",
+      "bytes": 381965,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/basketball_png.glb",
+      "ext": ".glb",
+      "bytes": 3055608,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/manifest.json",
+      "ext": ".json",
+      "bytes": 7277,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/palm_tree_a.blend",
+      "ext": ".blend",
+      "bytes": 2483564,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/palm_tree_b.blend",
+      "ext": ".blend",
+      "bytes": 1654250,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/park_bench_png.glb",
+      "ext": ".glb",
+      "bytes": 23860468,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/picnic_table.blend",
+      "ext": ".blend",
+      "bytes": 1695976,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/shade_tree_a_png.glb",
+      "ext": ".glb",
+      "bytes": 14786264,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/shade_tree_b_png.glb",
+      "ext": ".glb",
+      "bytes": 12168260,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/shrub_bush.blend",
+      "ext": ".blend",
+      "bytes": 1392088,
+      "issues": []
+    },
+    {
+      "rel": "area_deportiva/soccer_ball.blend",
+      "ext": ".blend",
+      "bytes": 1498262,
+      "issues": []
+    },
+    {
+      "rel": "bano_hombre/mojave_urinal_bk.blend",
+      "ext": ".blend",
+      "bytes": 159177,
+      "issues": []
+    },
+    {
+      "rel": "bano_hombre/oval_washbasin_bk.blend",
+      "ext": ".blend",
+      "bytes": 353721,
+      "issues": []
+    },
+    {
+      "rel": "cafeteria/electric_kettle.blend",
+      "ext": ".blend",
+      "bytes": 718235,
+      "issues": []
+    },
+    {
+      "rel": "cafeteria/kitchen_sink.blend",
+      "ext": ".blend",
+      "bytes": 260020,
+      "issues": []
+    },
+    {
+      "rel": "cafeteria/manifest.json",
+      "ext": ".json",
+      "bytes": 9961,
+      "issues": []
+    },
+    {
+      "rel": "cafeteria/plant_bar_1.blend",
+      "ext": ".blend",
+      "bytes": 6491234,
+      "issues": []
+    },
+    {
+      "rel": "cafeteria/plates_bowls.blend",
+      "ext": ".blend",
+      "bytes": 124191,
+      "issues": []
+    },
+    {
+      "rel": "comedor/bathroom_mirror_v36.blend",
+      "ext": ".blend",
+      "bytes": 176600,
+      "issues": []
+    },
+    {
+      "rel": "comedor/bathroom_vanity_v36.blend",
+      "ext": ".blend",
+      "bytes": 1924222,
+      "issues": []
+    },
+    {
+      "rel": "comedor/dining_table_v36.blend",
+      "ext": ".blend",
+      "bytes": 6352456,
+      "issues": []
+    },
+    {
+      "rel": "comedor/manifest.json",
+      "ext": ".json",
+      "bytes": 4772,
+      "issues": []
+    },
+    {
+      "rel": "comedor/microwave_v36.blend",
+      "ext": ".blend",
+      "bytes": 4065382,
+      "issues": []
+    },
+    {
+      "rel": "comedor/mini_freezer_chest_v36.blend",
+      "ext": ".blend",
+      "bytes": 1810378,
+      "issues": []
+    },
+    {
+      "rel": "comedor/mini_freezer_upright_v36.blend",
+      "ext": ".blend",
+      "bytes": 561902,
+      "issues": []
+    },
+    {
+      "rel": "comedor/shelving_unit_v36.blend",
+      "ext": ".blend",
+      "bytes": 8206030,
+      "issues": []
+    },
+    {
+      "rel": "comedor/toilet_paper_holder_v36.blend",
+      "ext": ".blend",
+      "bytes": 423973,
+      "issues": []
+    },
+    {
+      "rel": "comedor/warming_counter_v36.blend",
+      "ext": ".blend",
+      "bytes": 14226338,
+      "issues": []
+    },
+    {
+      "rel": "comedor/wc_toilet_v36.blend",
+      "ext": ".blend",
+      "bytes": 1435753,
+      "issues": []
+    },
+    {
+      "rel": "coordinacion/books_set_blend.blend",
+      "ext": ".blend",
+      "bytes": 36774187,
+      "issues": []
+    },
+    {
+      "rel": "coordinacion/doc_tray_mesh_png.glb",
+      "ext": ".glb",
+      "bytes": 17008684,
+      "issues": []
+    },
+    {
+      "rel": "coordinacion/filing_cabinet_tall.blend",
+      "ext": ".blend",
+      "bytes": 110649504,
+      "issues": []
+    },
+    {
+      "rel": "coordinacion/folder_documents_png.glb",
+      "ext": ".glb",
+      "bytes": 1105432,
+      "issues": []
+    },
+    {
+      "rel": "coordinacion/pencil_cup_png.glb",
+      "ext": ".glb",
+      "bytes": 30904536,
+      "issues": []
+    },
+    {
+      "rel": "coordinacion/trash_bin_office.blend",
+      "ext": ".blend",
+      "bytes": 530596,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/basket_white_v36.blend",
+      "ext": ".blend",
+      "bytes": 6190144,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/manifest.json",
+      "ext": ".json",
+      "bytes": 20041,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/paper_towel_v36.blend",
+      "ext": ".blend",
+      "bytes": 12588904,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/shelf_blk_wood_v36.blend",
+      "ext": ".blend",
+      "bytes": 7634544,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/step_ladder_v36.blend",
+      "ext": ".blend",
+      "bytes": 53195286,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/used_bucket_v36.blend",
+      "ext": ".blend",
+      "bytes": 19291533,
+      "issues": []
+    },
+    {
+      "rel": "cuarto_servicio/wooden_broom_v36.blend",
+      "ext": ".blend",
+      "bytes": 58197894,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/desur_tpl_apc_ballena.blend",
+      "ext": ".blend",
+      "bytes": 4874936,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/desur_tpl_armored_4x4.blend",
+      "ext": ".blend",
+      "bytes": 4554524,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/desur_tpl_pickup_hilux.blend",
+      "ext": ".blend",
+      "bytes": 5821933,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/desur_tpl_tactical_4x4.blend",
+      "ext": ".blend",
+      "bytes": 1386232,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/desur_tpl_troop_truck.blend",
+      "ext": ".blend",
+      "bytes": 3805627,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/desur_vehicles_preview.png",
+      "ext": ".png",
+      "bytes": 1023979,
+      "issues": []
+    },
+    {
+      "rel": "desur_plc/raw/apc_ballena_raw.blend",
+      "ext": ".blend",
+      "bytes": 2753214,
+      "issues": [
+        "raw_download"
+      ]
+    },
+    {
+      "rel": "desur_plc/raw/armored_4x4_raw.blend",
+      "ext": ".blend",
+      "bytes": 4792515,
+      "issues": [
+        "raw_download"
+      ]
+    },
+    {
+      "rel": "desur_plc/raw/pickup_hilux_raw.blend",
+      "ext": ".blend",
+      "bytes": 17340332,
+      "issues": [
+        "raw_download"
+      ]
+    },
+    {
+      "rel": "desur_plc/raw/tactical_4x4_raw.blend",
+      "ext": ".blend",
+      "bytes": 1684369,
+      "issues": [
+        "raw_download"
+      ]
+    },
+    {
+      "rel": "desur_plc/raw/troop_truck_raw.blend",
+      "ext": ".blend",
+      "bytes": 4752648,
+      "issues": [
+        "raw_download"
+      ]
+    },
+    {
+      "rel": "direccion_academica/mapa_aeronautico_venezuela_2k.png",
+      "ext": ".png",
+      "bytes": 3603772,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/areca_palm_225.blend",
+      "ext": ".blend",
+      "bytes": 6890534,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/car_sedan.blend",
+      "ext": ".blend",
+      "bytes": 13952262,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/car_suv.blend",
+      "ext": ".blend",
+      "bytes": 4135876,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/livistona_160.blend",
+      "ext": ".blend",
+      "bytes": 8850300,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_calathea_orbifolia_01/calathea_orbifolia_01.bin",
+      "ext": ".bin",
+      "bytes": 407968,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_calathea_orbifolia_01/calathea_orbifolia_01_2k.gltf",
+      "ext": ".gltf",
+      "bytes": 9309,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_calathea_orbifolia_01/textures/calathea_orbifolia_01_arm_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1426349,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_calathea_orbifolia_01/textures/calathea_orbifolia_01_diff_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1584695,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_calathea_orbifolia_01/textures/calathea_orbifolia_01_nor_gl_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 2319308,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_fern_02/fern_02.bin",
+      "ext": ".bin",
+      "bytes": 176176,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_fern_02/fern_02_2k.gltf",
+      "ext": ".gltf",
+      "bytes": 6899,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_fern_02/textures/fern_02_arm_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 850856,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_fern_02/textures/fern_02_diff_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 993703,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_fern_02/textures/fern_02_nor_gl_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1365615,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_grass_bermuda_01/grass_bermuda_01.bin",
+      "ext": ".bin",
+      "bytes": 32260,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_grass_bermuda_01/grass_bermuda_01_2k.gltf",
+      "ext": ".gltf",
+      "bytes": 32912,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_grass_bermuda_01/textures/grass_bermuda_01_arm_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1656451,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_grass_bermuda_01/textures/grass_bermuda_01_diff_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 494673,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_grass_bermuda_01/textures/grass_bermuda_01_nor_gl_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 2556691,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_shrub_02/shrub_02.bin",
+      "ext": ".bin",
+      "bytes": 758692,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_shrub_02/shrub_02_2k.gltf",
+      "ext": ".gltf",
+      "bytes": 8083,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_shrub_02/textures/shrub_02_arm_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1039322,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_shrub_02/textures/shrub_02_diff_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1319985,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_shrub_02/textures/shrub_02_nor_gl_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1667532,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_stone_01/stone_01.bin",
+      "ext": ".bin",
+      "bytes": 1213536,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_stone_01/stone_01_2k.gltf",
+      "ext": ".gltf",
+      "bytes": 2750,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_stone_01/textures/stone_01_arm_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 2933234,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_stone_01/textures/stone_01_diff_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 2167339,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_stone_01/textures/stone_01_nor_gl_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 3816774,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_street_lamp_01/street_lamp_01.bin",
+      "ext": ".bin",
+      "bytes": 748908,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_street_lamp_01/street_lamp_01_2k.gltf",
+      "ext": ".gltf",
+      "bytes": 6419,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_street_lamp_01/textures/street_lamp_01_arm_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 2332682,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_street_lamp_01/textures/street_lamp_01_diff_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 993834,
+      "issues": []
+    },
+    {
+      "rel": "fachada_360/ph_street_lamp_01/textures/street_lamp_01_nor_gl_2k.jpg",
+      "ext": ".jpg",
+      "bytes": 1827395,
+      "issues": []
+    },
+    {
+      "rel": "hvac_azotea_l8/bk_chiller_3fan/bk_chiller_3fan.glb",
+      "ext": ".glb",
+      "bytes": 2699888,
+      "issues": []
+    },
+    {
+      "rel": "hvac_azotea_l8/bk_vertical_hvac/bk_vertical_hvac.glb",
+      "ext": ".glb",
+      "bytes": 2458296,
+      "issues": []
+    },
+    {
+      "rel": "hvac_azotea_l8/manifest_hvac_azotea_l8.json",
+      "ext": ".json",
+      "bytes": 755,
+      "issues": []
+    },
+    {
+      "rel": "laptop-14-inches_b859d115-d541-4337-9a15-177ae38fb95a/laptop-14-inches-aluminium_2K_4e9d71fa-0ae5-4982-8eed-22d780b56dba.blend",
+      "ext": ".blend",
+      "bytes": 1281482,
+      "issues": [
+        "uuid_folder"
+      ]
+    },
+    {
+      "rel": "logos/logo_inac_3d.blend",
+      "ext": ".blend",
+      "bytes": 4032304,
+      "issues": []
+    },
+    {
+      "rel": "logos/logo_iuac_3d.blend",
+      "ext": ".blend",
+      "bytes": 8842576,
+      "issues": []
+    },
+    {
+      "rel": "mobiliario/unidad_mesa_silla.blend",
+      "ext": ".blend",
+      "bytes": 867792,
+      "issues": []
+    },
+    {
+      "rel": "mobiliario/unidad_mesa_silla.glb",
+      "ext": ".glb",
+      "bytes": 360852,
+      "issues": []
+    },
+    {
+      "rel": "office-desk-chai_e10dd1ba-6268-46dd-bce0-150a9c30ead3/office-desk-chair_2K_7b7af8b3-dcfc-4d4e-bbbc-8791413074e2.blend",
+      "ext": ".blend",
+      "bytes": 4378176,
+      "issues": [
+        "uuid_folder"
+      ]
+    },
+    {
+      "rel": "planta_alta/cctv_camera_png.glb",
+      "ext": ".glb",
+      "bytes": 6686120,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/locker_cabinet_png.glb",
+      "ext": ".glb",
+      "bytes": 12468700,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/manifest.json",
+      "ext": ".json",
+      "bytes": 3381,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/office_cabinet_low_png.glb",
+      "ext": ".glb",
+      "bytes": 106464,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/outdoor_ac_unit.blend",
+      "ext": ".blend",
+      "bytes": 3497811,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/split_ac_midea.blend",
+      "ext": ".blend",
+      "bytes": 1167839,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/wall_tv_led.blend",
+      "ext": ".blend",
+      "bytes": 1300897,
+      "issues": []
+    },
+    {
+      "rel": "planta_alta/water_cooler_bk.blend",
+      "ext": ".blend",
+      "bytes": 1464623,
+      "issues": []
+    },
+    {
+      "rel": "puertas/bk_flat_door_wood_2k.blend",
+      "ext": ".blend",
+      "bytes": 24366479,
+      "issues": []
+    },
+    {
+      "rel": "puertas/bk_glass_door_frameless.blend",
+      "ext": ".blend",
+      "bytes": 625722,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_dell_monitor_24.blend",
+      "ext": ".blend",
+      "bytes": 1951643,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_desk_lamp_arm.blend",
+      "ext": ".blend",
+      "bytes": 21425184,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_ip_phone_white.glb",
+      "ext": ".glb",
+      "bytes": 545108,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_ip_phone_white_png.glb",
+      "ext": ".glb",
+      "bytes": 9826164,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_ip_phone_white_tex/VideoPhone_material_BaseColor.png",
+      "ext": ".png",
+      "bytes": 1194807,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_ip_phone_white_tex/VideoPhone_material_Metallic.png-VideoPhone_material_Roughness.png",
+      "ext": ".png",
+      "bytes": 2445486,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_ip_phone_white_tex/VideoPhone_material_Normal.png",
+      "ext": ".png",
+      "bytes": 5640898,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_minimalist_led_lamp.glb",
+      "ext": ".glb",
+      "bytes": 187260,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_minimalist_led_lamp_png.glb",
+      "ext": ".glb",
+      "bytes": 1989104,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_minimalist_led_lamp_tex/lamp2_mat.001_BaseColor.png",
+      "ext": ".png",
+      "bytes": 529682,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_minimalist_led_lamp_tex/lamp2_mat.001_Emissive.png",
+      "ext": ".png",
+      "bytes": 30644,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_minimalist_led_lamp_tex/lamp2_mat.001_Metallic.png-lamp2_mat.001_Roughness.png",
+      "ext": ".png",
+      "bytes": 523621,
+      "issues": []
+    },
+    {
+      "rel": "recepcion_bk/bk_minimalist_led_lamp_tex/lamp2_mat.001_Normal.png",
+      "ext": ".png",
+      "bytes": 719364,
+      "issues": []
+    },
+    {
+      "rel": "senalizacion/metal_3d_bathroom_signage.blend",
+      "ext": ".blend",
+      "bytes": 234657,
+      "issues": []
+    },
+    {
+      "rel": "taller_aeronautico/manifest.json",
+      "ext": ".json",
+      "bytes": 11643,
+      "issues": []
+    },
+    {
+      "rel": "taller_aeronautico/metal_shelf_v36.blend",
+      "ext": ".blend",
+      "bytes": 6184939,
+      "issues": []
+    },
+    {
+      "rel": "taller_aeronautico/metal_workbench_table_v36.blend",
+      "ext": ".blend",
+      "bytes": 2827173,
+      "issues": []
+    },
+    {
+      "rel": "taller_aeronautico/plastic_crate_v36.blend",
+      "ext": ".blend",
+      "bytes": 35310882,
+      "issues": []
+    },
+    {
+      "rel": "taller_aeronautico/storage_box.blend",
+      "ext": ".blend",
+      "bytes": 321137,
+      "issues": []
+    },
+    {
+      "rel": "waiting-bench-ch_6a8e2480-7c01-48aa-aa0e-e63581c86c54/waiting-bench-chair_2K_3855db85-f6c4-4c13-9774-a978005a599a.blend",
+      "ext": ".blend",
+      "bytes": 3424529,
+      "issues": [
+        "uuid_folder"
+      ]
+    }
+  ],
+  "core_migration": [
+    {
+      "id": "veh_pickup_hilux_gnb",
+      "status": "SKIPPED_EXISTS",
+      "src": "desur_plc/desur_tpl_pickup_hilux.blend"
+    },
+    {
+      "id": "veh_tactical_4x4_gnb",
+      "status": "SKIPPED_EXISTS",
+      "src": "desur_plc/desur_tpl_tactical_4x4.blend"
+    },
+    {
+      "id": "veh_armored_4x4_gnb",
+      "status": "SKIPPED_EXISTS",
+      "src": "desur_plc/desur_tpl_armored_4x4.blend"
+    },
+    {
+      "id": "veh_apc_ballena_gnb",
+      "status": "SKIPPED_EXISTS",
+      "src": "desur_plc/desur_tpl_apc_ballena.blend"
+    },
+    {
+      "id": "veh_troop_truck_gnb",
+      "status": "SKIPPED_EXISTS",
+      "src": "desur_plc/desur_tpl_troop_truck.blend"
+    },
+    {
+      "id": "hvac_outdoor_split_unit",
+      "status": "OK",
+      "src": "planta_alta/outdoor_ac_unit.blend"
+    },
+    {
+      "id": "hvac_chiller_3fan",
+      "status": "OK",
+      "src": "hvac_azotea_l8/bk_chiller_3fan/bk_chiller_3fan.glb"
+    },
+    {
+      "id": "hvac_vertical_unit",
+      "status": "OK",
+      "src": "hvac_azotea_l8/bk_vertical_hvac/bk_vertical_hvac.glb"
+    },
+    {
+      "id": "veg_shade_tree_a",
+      "status": "OK",
+      "src": "area_deportiva/shade_tree_a_png.glb"
+    },
+    {
+      "id": "veg_palm_tree_a",
+      "status": "OK",
+      "src": "area_deportiva/palm_tree_a.blend"
+    },
+    {
+      "id": "veg_shrub_bush",
+      "status": "OK",
+      "src": "area_deportiva/shrub_bush.blend"
+    },
+    {
+      "id": "office_dell_monitor_24",
+      "status": "OK",
+      "src": "recepcion_bk/bk_dell_monitor_24.blend"
+    },
+    {
+      "id": "office_ip_phone_white",
+      "status": "OK",
+      "src": "recepcion_bk/bk_ip_phone_white_png.glb"
+    }
+  ]
+}

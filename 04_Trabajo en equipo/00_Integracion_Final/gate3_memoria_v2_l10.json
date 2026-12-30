@@ -1,0 +1,268 @@
+{
+  "blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\render_pkg_t4\\releases\\10_MAESTRO_L10_DESUR_UNPACKED.blend",
+  "blend_mb": 266.71,
+  "blender_version": "3.6.23",
+  "total_objects": 14484,
+  "total_materials": 2586,
+  "total_images": 2366,
+  "packed_images": 0,
+  "missing_files_count": 0,
+  "missing_files_sample": [],
+  "total_real_vram_mb": 6378.87,
+  "total_disk_mb": 670.71,
+  "format_histogram": {
+    "EXR_c3_b16": 1,
+    "JPEG_c1_b8": 201,
+    "JPEG_c3_b8": 1049,
+    "PNG_c1_b8": 284,
+    "PNG_c3_b8": 696,
+    "PNG_c4_b8": 135
+  },
+  "view_layers": {
+    "ViewLayer": {
+      "active_objs": 10327,
+      "reachable_objs": 13489,
+      "direct_imgs": 1294,
+      "reach_imgs": 2361,
+      "direct_vram_mb": 4995.78,
+      "real_vram_mb": 6356.31,
+      "sec05_effective_exclude": false,
+      "sec05_active_children": 16,
+      "active_facades": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside"
+      ],
+      "respaldo_effective_exclude": false,
+      "respaldo_active_objs": 143
+    },
+    "VL_Exterior_Aereo_50km": {
+      "active_objs": 5812,
+      "reachable_objs": 7448,
+      "direct_imgs": 669,
+      "reach_imgs": 904,
+      "direct_vram_mb": 3681.96,
+      "real_vram_mb": 4157.61,
+      "sec05_effective_exclude": false,
+      "sec05_active_children": 16,
+      "active_facades": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside"
+      ],
+      "respaldo_effective_exclude": false,
+      "respaldo_active_objs": 143
+    },
+    "VL_Exterior_Cercano_Fachada": {
+      "active_objs": 5789,
+      "reachable_objs": 7397,
+      "direct_imgs": 667,
+      "reach_imgs": 902,
+      "direct_vram_mb": 3553.96,
+      "real_vram_mb": 4029.61,
+      "sec05_effective_exclude": false,
+      "sec05_active_children": 16,
+      "active_facades": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside"
+      ],
+      "respaldo_effective_exclude": false,
+      "respaldo_active_objs": 143
+    },
+    "VL_Interior_PB_Ala_Este": {
+      "active_objs": 3202,
+      "reachable_objs": 4312,
+      "direct_imgs": 238,
+      "reach_imgs": 955,
+      "direct_vram_mb": 1178.84,
+      "real_vram_mb": 1886.65,
+      "sec05_effective_exclude": true,
+      "sec05_active_children": 0,
+      "active_facades": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "respaldo_effective_exclude": true,
+      "respaldo_active_objs": 140
+    },
+    "VL_Interior_PA": {
+      "active_objs": 2309,
+      "reachable_objs": 2667,
+      "direct_imgs": 170,
+      "reach_imgs": 324,
+      "direct_vram_mb": 1005.0,
+      "real_vram_mb": 1160.66,
+      "sec05_effective_exclude": true,
+      "sec05_active_children": 0,
+      "active_facades": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "respaldo_effective_exclude": true,
+      "respaldo_active_objs": 100
+    },
+    "VL_Interior_APP": {
+      "active_objs": 660,
+      "reachable_objs": 663,
+      "direct_imgs": 218,
+      "reach_imgs": 222,
+      "direct_vram_mb": 485.39,
+      "real_vram_mb": 487.89,
+      "sec05_effective_exclude": true,
+      "sec05_active_children": 0,
+      "active_facades": [],
+      "respaldo_effective_exclude": true,
+      "respaldo_active_objs": 0
+    },
+    "VL_Interior_TWR": {
+      "active_objs": 5741,
+      "reachable_objs": 7372,
+      "direct_imgs": 775,
+      "reach_imgs": 1010,
+      "direct_vram_mb": 3678.57,
+      "real_vram_mb": 4154.22,
+      "sec05_effective_exclude": false,
+      "sec05_active_children": 16,
+      "active_facades": [
+        "01_Ext_Ala_Derecha_IUAC",
+        "02_Ext_Torre_Vidrio_y_TWR",
+        "03_Ext_Cuerpo_Central_BAER",
+        "04_Ext_Ala_Izquierda_Guardia",
+        "05_Ext_Fachada_Airside"
+      ],
+      "respaldo_effective_exclude": true,
+      "respaldo_active_objs": 0
+    },
+    "VL_Interior_Comedor": {
+      "active_objs": 3805,
+      "reachable_objs": 4227,
+      "direct_imgs": 256,
+      "reach_imgs": 616,
+      "direct_vram_mb": 1914.18,
+      "real_vram_mb": 2687.62,
+      "sec05_effective_exclude": true,
+      "sec05_active_children": 0,
+      "active_facades": [],
+      "respaldo_effective_exclude": true,
+      "respaldo_active_objs": 0
+    }
+  },
+  "root_tpl_bosque": [],
+  "small_props_ge_2048": [],
+  "scalar_noncolor_rgb_ge_512_count": 9,
+  "scalar_noncolor_rgb_ge_512_sample": [
+    {
+      "name": "8K Upscaled box texture.jpg",
+      "fmt": "PNG",
+      "comps": 3,
+      "w": 512,
+      "h": 512
+    },
+    {
+      "name": "AM85_050_color.jpg_NC",
+      "fmt": "JPEG",
+      "comps": 3,
+      "w": 1024,
+      "h": 2048
+    },
+    {
+      "name": "BaseColor.002",
+      "fmt": "PNG",
+      "comps": 3,
+      "w": 512,
+      "h": 512
+    },
+    {
+      "name": "PaperCrumpled0021_1_S.jpg",
+      "fmt": "PNG",
+      "comps": 3,
+      "w": 512,
+      "h": 512
+    },
+    {
+      "name": "SteelBrushedCOL_4K_.jpg.001_NC",
+      "fmt": "JPEG",
+      "comps": 3,
+      "w": 512,
+      "h": 512
+    },
+    {
+      "name": "ccstudio.jpg_NC",
+      "fmt": "JPEG",
+      "comps": 3,
+      "w": 1024,
+      "h": 226
+    },
+    {
+      "name": "office ceiling tiles.jpg_NC",
+      "fmt": "JPEG",
+      "comps": 3,
+      "w": 2048,
+      "h": 2048
+    },
+    {
+      "name": "vetor.png",
+      "fmt": "PNG",
+      "comps": 3,
+      "w": 512,
+      "h": 511
+    },
+    {
+      "name": "vetor.png.001",
+      "fmt": "PNG",
+      "comps": 3,
+      "w": 512,
+      "h": 511
+    }
+  ],
+  "scalar_noncolor_achromatic_rgb_ge_512_count": 0,
+  "scalar_noncolor_achromatic_rgb_ge_512_sample": [],
+  "exr_32bit": [],
+  "non_hdri_exr": [],
+  "subsurf_ge_2": [],
+  "isla_central_cesped_max_z": {
+    "Isla_Central_Cesped_NC": 0.14,
+    "Isla_Central_Cesped_NE": 0.14,
+    "Isla_Central_Cesped_NO": 0.14,
+    "Isla_Central_Cesped_SC": 0.14,
+    "Isla_Central_Cesped_SE": 0.14,
+    "Isla_Central_Cesped_SO": 0.14
+  },
+  "baer_1022_map_ok": true,
+  "gate3_checks": {
+    "vl_app_no_sec05": true,
+    "vl_app_no_facades": true,
+    "vl_app_imgs_le_250": true,
+    "vl_app_vram_le_600": true,
+    "vl_pb_no_sec05": true,
+    "vl_pb_vram_le_1600": false,
+    "vl_pa_no_sec05": true,
+    "vl_pa_vram_le_1150": false,
+    "respaldo_active_ext_aereo": true,
+    "respaldo_active_ext_cercano": true,
+    "respaldo_excluded_interiors": true,
+    "sec05_has_arff_in_json": true,
+    "sec09_has_grass_tpl_in_json": true,
+    "root_tpl_bosque_zero": true,
+    "small_props_ge_2048_zero": true,
+    "exr_32bit_zero": true,
+    "non_hdri_exr_zero": true,
+    "subsurf_ge_2_zero": true,
+    "use_simplify_true": true,
+    "webp_zero": true,
+    "missing_files_zero": true,
+    "baer_1022_preserved": true,
+    "isla_cesped_z_014": true,
+    "unpacked_size_lt_280mb": true,
+    "packed_images_zero": true,
+    "scalar_noncolor_achromatic_rgb_ge_512_zero": true
+  },
+  "gate3_pass": false
+}

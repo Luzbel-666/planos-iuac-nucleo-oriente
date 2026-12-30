@@ -1,0 +1,417 @@
+{
+  "input_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L4.blend",
+  "output_blend": "C:\\Users\\javie\\OneDrive\\Escritorio\\Javier\\IUAC\\Planos IUAC\\escenas\\trabajo\\00_realismo\\10_MAESTRO_REALISMO_L8_OPT.blend",
+  "output_mb": 894.05,
+  "output_md5": "6457443d0f9c27ea3791937db964af00",
+  "blender_version": "3.6.23",
+  "elapsed_s": 78.97,
+  "images_before": 2397,
+  "images_after": 2326,
+  "unreachable_imgs_purged_count": 67,
+  "unreachable_imgs_purged": [
+    "ALUMINUM.png",
+    "AO.jpg.001",
+    "BaseColor.001",
+    "color mask.jpg.001",
+    "color mask.jpg.001_NC",
+    "concrete wall diffuse.jpg.001",
+    "concrete wall rough.jpg.001",
+    "concrete wall spec AO bump.jpg.001",
+    "Displacement.001",
+    "FENCING_METAL_STRAIGHT.png",
+    "Fine Grain Gray Plastic_Color.jpg",
+    "Fine Grain Gray Plastic_Displacement.jpg",
+    "Fine Grain Gray Plastic_NormalGL.jpg",
+    "Fine Grain Gray Plastic_Roughness.jpg",
+    "Furniture Wood 2_AO.jpg",
+    "Furniture Wood 2_Diffuse.jpg",
+    "Furniture Wood 2_Displace.jpg",
+    "Furniture Wood 2_Normal.exr.001",
+    "Furniture Wood 2_Roughness.jpg.001",
+    "grass_medium_01_alpha.png.001",
+    "grass_medium_01_diff.png.001",
+    "grass_medium_01_dry_diff.png.001",
+    "grass_medium_01_nor_gl.png.001",
+    "grass_medium_01_rough.png.001",
+    "kmen_Color.jpg.001",
+    "kmen_Displacement.jpg.002",
+    "kmen_Normal.jpg.001",
+    "LightGrey_Base_Color.jpg",
+    "MainColor_BaseColor",
+    "MainColor_Roughness",
+    "Metalness.001",
+    "moss_01_alpha.png.001",
+    "moss_01_diff.png.001",
+    "moss_01_nor_gl.png.001",
+    "moss_01_rough.png.001",
+    "PARED_T2.png",
+    "PARED_T3.png",
+    "Plastic_Metallic.jpg.001",
+    "Plastic_Normal copy.jpg.001",
+    "Plastic_Specular.jpg.001",
+    "PM-T1_Plastic_Finish_basecolor_Dark_Gray.jpg.001",
+    "PM-T1_Plastic_Finish_normal.jpg.001",
+    "PM-T1_Plastic_Finish_roughness.jpg.001",
+    "Powder coated metal  black_metallic.jpg",
+    "Powder coated metal black_albedo.jpg",
+    "Powder coated metal black_height.jpg",
+    "Powder coated metal black_normal-ogl.jpg",
+    "Powder coated metal black_roughness.jpg",
+    "PX_Plastic_Desktop_01_albedo.jpg.001",
+    "PX_Plastic_Desktop_01_normal.jpg.001",
+    "PX_Plastic_Desktop_01_roughness.jpg.001",
+    "Roughness.001",
+    "Shipping Container 40ft_bake_clr",
+    "Shipping Container 40ft_bake_n",
+    "Shipping Container 40ft_bake_orm",
+    "soil_2K_Albedo.jpg.002",
+    "soil_2K_AO.jpg.002",
+    "soil_2K_Normal.jpg.002",
+    "soil_2K_Roughness.jpg.002",
+    "Street_BaseColor-4096x4096_Black_Painted_Metal.png.002",
+    "TERM.png",
+    "TERMINAL2.png",
+    "TERMINAL2_0.png",
+    "TERMINAL2_1.png",
+    "Untitled.001",
+    "Untitled.003",
+    "Wrench_Highpoly_For_Texturing_FBX_standardSurface2_Normal_R.001"
+  ],
+  "dead_mats_removed": 0,
+  "hdri_conversions": [
+    {
+      "name": "kloofendal_48d_partly_cloudy_puresky_4k.exr",
+      "orig_mb": 72.14,
+      "new_mb": 18.9,
+      "orig_max": 75359.64,
+      "new_max": 65504.0,
+      "peak_ratio_vs_f16_cap": 1.0,
+      "p9999_ratio": 1.00021,
+      "mean_rel_diff": 0.00932
+    }
+  ],
+  "images_replaced_count": 201,
+  "images_converted_to_L": 165,
+  "images_dedup_removed_count": 3,
+  "small_prop_downscaled": [
+    "grass_bermuda_01_alpha_2k.png",
+    "grass_bermuda_01_diff",
+    "grass_bermuda_01_diff.002",
+    "grass_bermuda_01_diff_2k.jpg",
+    "grass_bermuda_01_nor_gl",
+    "grass_bermuda_01_nor_gl_2k.exr",
+    "grass_bermuda_01_rough",
+    "grass_bermuda_01_rough.002",
+    "grass_bermuda_01_rough_2k.exr",
+    "grass_medium_01_alpha_2k.png",
+    "grass_medium_01_diff_2k.jpg",
+    "grass_medium_01_nor_gl_2k.exr",
+    "grass_medium_01_rough_2k.exr",
+    "grass_medium_02_alpha.png.001",
+    "grass_medium_02_diff.png.001",
+    "grass_medium_02_dry_diff.png.001",
+    "grass_medium_02_nor_gl.png.001",
+    "grass_medium_02_rough.png.001",
+    "spruce wood rough clean_albedo.jpg.002",
+    "spruce wood rough clean_height.jpg.002",
+    "spruce wood rough clean_normal.jpg.002",
+    "spruce wood rough clean_roughness.jpg.002",
+    "Wood094_2K-PNG_Color",
+    "Wood094_2K-PNG_NormalGL",
+    "Wood094_2K-PNG_Roughness",
+    "Wood095_2K-JPG_Color.jpg",
+    "Wood095_2K-JPG_NormalGL.jpg",
+    "Wood095_2K-JPG_Roughness.jpg",
+    "wooden_broom_bristles_diff-wooden_broom_bristles_alpha",
+    "wooden_broom_diff_4k",
+    "wooden_broom_metal-wooden_broom_rough",
+    "wooden_broom_nor_gl",
+    "zona_1_cancha_bump.png",
+    "zona_1_cancha_color.png",
+    "zona_1_cancha_metallic.png",
+    "zona_1_cancha_roughness.png"
+  ],
+  "materials_deduped": 17,
+  "subsurf_clamped": [
+    {
+      "obj": "PB_RecP_BK_MonitorDell_Housing.001",
+      "mod": "Subdivision",
+      "before": [
+        4,
+        4
+      ]
+    },
+    {
+      "obj": "PB_RecP_BK_MonitorDell_p2 jack.001",
+      "mod": "Subdivision",
+      "before": [
+        1,
+        2
+      ]
+    },
+    {
+      "obj": "PB_RecP_BK_MonitorDell_Stand.001",
+      "mod": "Subdivision",
+      "before": [
+        3,
+        3
+      ]
+    },
+    {
+      "obj": "PB_RecP_BK_MonitorDell_usb.001",
+      "mod": "Subdivision",
+      "before": [
+        2,
+        2
+      ]
+    },
+    {
+      "obj": "PB_RecP_BK_MonitorDell_usb2.001",
+      "mod": "Subdivision",
+      "before": [
+        2,
+        2
+      ]
+    }
+  ],
+  "errors_count": 0,
+  "errors_sample": [],
+  "integrity": {
+    "facade_intact": true,
+    "locked_mats_intact": true,
+    "max_matrix_delta": 0.0,
+    "twr_dual_preserved": true,
+    "unpacked_images": 0,
+    "respaldo_visible_objs": 143,
+    "isla_central_cesped_max_z": {
+      "Isla_Central_Cesped_NC": 0.14,
+      "Isla_Central_Cesped_NE": 0.14,
+      "Isla_Central_Cesped_NO": 0.14,
+      "Isla_Central_Cesped_SC": 0.14,
+      "Isla_Central_Cesped_SE": 0.14,
+      "Isla_Central_Cesped_SO": 0.14
+    },
+    "baer_1022_map_ok": true
+  },
+  "organizacion": {
+    "created_collections": [],
+    "duplicates_before": {},
+    "moved_count": 2,
+    "unlinked_duplicates": [],
+    "preserved_subcollections": {
+      "01_Ext_Ala_Derecha_IUAC->Fachada_Este_34v_Modificada": true,
+      "PB_Ala_Este_02B_Integrada->PB_02B_Techos_LED": true,
+      "M2_TWR_Interior_Realista->M2_Sim_Hardware_Fijo": true,
+      "M2_TWR_Interior_Realista->M2_Sim_Estado_REAL": true,
+      "M2_TWR_Interior_Realista->M2_Sim_Estado_SIMULADOR": true,
+      "Realismo_Entorno_50km->Realismo_CONAS_GAES52_Sede": true
+    }
+  },
+  "sectores_diagnostico": {
+    "sectores_presentes": {
+      "SEC_01_Edificio_IUAC_Fachada_y_Estructura": true,
+      "SEC_02_Interiores_IUAC": true,
+      "SEC_03_Vialidad_Estacionamiento_y_Accesos": true,
+      "SEC_04_Macro_Zona_Deportiva_y_Comedor": true,
+      "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves": true,
+      "SEC_06_Vegetacion_y_Suelos_Cercanos": true,
+      "SEC_07_Entorno_50km_y_Horizonte": true,
+      "SEC_08_Iluminacion_Global_y_Camaras": true,
+      "SEC_09_Plantillas_Tecnicas_Ocultas": true
+    },
+    "todos_sectores_presentes": true,
+    "enlaces_duplicados": {},
+    "colecciones_sin_clasificar_raiz": [],
+    "por_sector": {
+      "SEC_01_Edificio_IUAC_Fachada_y_Estructura": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 11,
+        "objetos_unicos": 1206,
+        "mallas_visibles": 1076,
+        "luces_visibles": 11
+      },
+      "SEC_02_Interiores_IUAC": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 5,
+        "objetos_unicos": 4550,
+        "mallas_visibles": 3187,
+        "luces_visibles": 121
+      },
+      "SEC_03_Vialidad_Estacionamiento_y_Accesos": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 11,
+        "objetos_unicos": 477,
+        "mallas_visibles": 329,
+        "luces_visibles": 0
+      },
+      "SEC_04_Macro_Zona_Deportiva_y_Comedor": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 8,
+        "objetos_unicos": 3120,
+        "mallas_visibles": 1933,
+        "luces_visibles": 6
+      },
+      "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 15,
+        "objetos_unicos": 1196,
+        "mallas_visibles": 1193,
+        "luces_visibles": 0
+      },
+      "SEC_06_Vegetacion_y_Suelos_Cercanos": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 10,
+        "objetos_unicos": 496,
+        "mallas_visibles": 395,
+        "luces_visibles": 0
+      },
+      "SEC_07_Entorno_50km_y_Horizonte": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 2,
+        "objetos_unicos": 31,
+        "mallas_visibles": 29,
+        "luces_visibles": 0
+      },
+      "SEC_08_Iluminacion_Global_y_Camaras": {
+        "presente": true,
+        "hide_viewport": false,
+        "hide_render": false,
+        "colecciones_hijas": 11,
+        "objetos_unicos": 101,
+        "mallas_visibles": 3,
+        "luces_visibles": 4
+      },
+      "SEC_09_Plantillas_Tecnicas_Ocultas": {
+        "presente": true,
+        "hide_viewport": true,
+        "hide_render": true,
+        "colecciones_hijas": 6,
+        "objetos_unicos": 68,
+        "mallas_visibles": 21,
+        "luces_visibles": 0
+      }
+    },
+    "view_layers": {
+      "ViewLayer": {
+        "colecciones_excluidas": 0,
+        "objetos_activos": 11105,
+        "luces_visibles_activas": 142,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 15,
+        "respaldo_interior_effective_exclude": false,
+        "use_pass_mist": true
+      },
+      "VL_Exterior_Aereo_50km": {
+        "colecciones_excluidas": 37,
+        "objetos_activos": 6108,
+        "luces_visibles_activas": 21,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 15,
+        "respaldo_interior_effective_exclude": false,
+        "use_pass_mist": true
+      },
+      "VL_Exterior_Cercano_Fachada": {
+        "colecciones_excluidas": 43,
+        "objetos_activos": 6077,
+        "luces_visibles_activas": 21,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 15,
+        "respaldo_interior_effective_exclude": false,
+        "use_pass_mist": true
+      },
+      "VL_Interior_PB_Ala_Este": {
+        "colecciones_excluidas": 86,
+        "objetos_activos": 3605,
+        "luces_visibles_activas": 89,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_PA": {
+        "colecciones_excluidas": 91,
+        "objetos_activos": 2392,
+        "luces_visibles_activas": 73,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_APP": {
+        "colecciones_excluidas": 95,
+        "objetos_activos": 660,
+        "luces_visibles_activas": 17,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_TWR": {
+        "colecciones_excluidas": 31,
+        "objetos_activos": 6055,
+        "luces_visibles_activas": 25,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": false,
+        "sec05_active_children": 15,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      },
+      "VL_Interior_Comedor": {
+        "colecciones_excluidas": 68,
+        "objetos_activos": 4210,
+        "luces_visibles_activas": 10,
+        "iuac_root_activo": true,
+        "sol_activo": true,
+        "sec05_effective_exclude": true,
+        "sec05_active_children": 0,
+        "respaldo_interior_effective_exclude": true,
+        "use_pass_mist": true
+      }
+    },
+    "sec05_excluido_en_interiores": {
+      "VL_Interior_APP": true,
+      "VL_Interior_PB_Ala_Este": true,
+      "VL_Interior_PA": true,
+      "VL_Interior_Comedor": true
+    },
+    "todos_interiores_sin_sec05": true,
+    "respaldo_interior_estado": {
+      "VL_Exterior_Aereo_50km": true,
+      "VL_Exterior_Cercano_Fachada": true,
+      "VL_Interior_APP": false,
+      "VL_Interior_PB_Ala_Este": false,
+      "VL_Interior_PA": false,
+      "VL_Interior_TWR": false,
+      "VL_Interior_Comedor": false
+    },
+    "todos_vl_iuac_root_activo": true,
+    "todos_vl_sol_activo": true
+  }
+}

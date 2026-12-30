@@ -1,0 +1,379 @@
+{
+  "schema_version": "1.0",
+  "ultima_actualizacion": "2026-12-29",
+  "library_root": "escenas/assets/library",
+  "assets": {
+    "veh_pickup_hilux_gnb": {
+      "category": "vehicles",
+      "collection_name": "Tpl_vehicles_veh_pickup_hilux_gnb",
+      "blend_rel": "escenas/assets/library/vehicles/tpl_veh_pickup_hilux_gnb.blend",
+      "preview_rel": "escenas/assets/library/_previews/veh_pickup_hilux_gnb_preview.png",
+      "source": "BlenderKit Free — Ford Raptor 2020",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        2.234,
+        5.35,
+        1.831
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 72168,
+      "subsurf_max_level": 0,
+      "image_count": 0,
+      "tex_max_px": 0,
+      "est_vram_mb": 0.0,
+      "blend_mb": 2.59,
+      "sha256": "3098ab535cb9124a466c639d68962ac6ed5f5181cdc73ed296c3bcafff5204a7",
+      "verified_visual": true,
+      "tags": [
+        "vehiculo",
+        "pickup",
+        "gnb",
+        "desur"
+      ]
+    },
+    "veh_tactical_4x4_gnb": {
+      "category": "vehicles",
+      "collection_name": "Tpl_vehicles_veh_tactical_4x4_gnb",
+      "blend_rel": "escenas/assets/library/vehicles/tpl_veh_tactical_4x4_gnb.blend",
+      "preview_rel": "escenas/assets/library/_previews/veh_tactical_4x4_gnb_preview.png",
+      "source": "BlenderKit Free — 1986 Chevy M1009",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        2.556,
+        5.25,
+        2.298
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 44997,
+      "subsurf_max_level": 0,
+      "image_count": 0,
+      "tex_max_px": 0,
+      "est_vram_mb": 0.0,
+      "blend_mb": 1.41,
+      "sha256": "6146b9af618289b5f3f8705a7cc49257149a1e23d74b364b65fc4bfc774c1810",
+      "verified_visual": true,
+      "tags": [
+        "vehiculo",
+        "4x4",
+        "gnb",
+        "desur"
+      ]
+    },
+    "veh_armored_4x4_gnb": {
+      "category": "vehicles",
+      "collection_name": "Tpl_vehicles_veh_armored_4x4_gnb",
+      "blend_rel": "escenas/assets/library/vehicles/tpl_veh_armored_4x4_gnb.blend",
+      "preview_rel": "escenas/assets/library/_previews/veh_armored_4x4_gnb_preview.png",
+      "source": "BlenderKit Free — Off-Road 4x4 armor",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        1.911,
+        5.55,
+        2.245
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 93115,
+      "subsurf_max_level": 0,
+      "image_count": 0,
+      "tex_max_px": 0,
+      "est_vram_mb": 0.0,
+      "blend_mb": 4.17,
+      "sha256": "396bde315d7d662c47a9893d488cb4f10509c0daeb1e4c6c3725fa31d6378411",
+      "verified_visual": true,
+      "tags": [
+        "vehiculo",
+        "blindado",
+        "gnb",
+        "desur"
+      ]
+    },
+    "veh_apc_ballena_gnb": {
+      "category": "vehicles",
+      "collection_name": "Tpl_vehicles_veh_apc_ballena_gnb",
+      "blend_rel": "escenas/assets/library/vehicles/tpl_veh_apc_ballena_gnb.blend",
+      "preview_rel": "escenas/assets/library/_previews/veh_apc_ballena_gnb_preview.png",
+      "source": "BlenderKit Free — Armored APC 8x8",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        3.158,
+        7.45,
+        3.698
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 160860,
+      "subsurf_max_level": 0,
+      "image_count": 0,
+      "tex_max_px": 0,
+      "est_vram_mb": 0.0,
+      "blend_mb": 3.79,
+      "sha256": "e88cdd212a850115abd640b80ec76a494b09a4e6856eed8092e11a205a1e148a",
+      "verified_visual": true,
+      "tags": [
+        "vehiculo",
+        "apc",
+        "ballena",
+        "gnb",
+        "desur"
+      ]
+    },
+    "veh_troop_truck_gnb": {
+      "category": "vehicles",
+      "collection_name": "Tpl_vehicles_veh_troop_truck_gnb",
+      "blend_rel": "escenas/assets/library/vehicles/tpl_veh_troop_truck_gnb.blend",
+      "preview_rel": "escenas/assets/library/_previews/veh_troop_truck_gnb_preview.png",
+      "source": "BlenderKit Free — Freightliner FL70 + box",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        2.341,
+        7.79,
+        3.079
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 84968,
+      "subsurf_max_level": 0,
+      "image_count": 0,
+      "tex_max_px": 0,
+      "est_vram_mb": 0.0,
+      "blend_mb": 3.48,
+      "sha256": "0d0a2a7772531e27a774d203377d8cabeb35a006de4a3f692f1c2049e8addc93",
+      "verified_visual": true,
+      "tags": [
+        "vehiculo",
+        "camion",
+        "tropa",
+        "gnb",
+        "desur"
+      ]
+    },
+    "hvac_outdoor_split_unit": {
+      "category": "hvac_industrial",
+      "collection_name": "Tpl_hvac_industrial_hvac_outdoor_split_unit",
+      "blend_rel": "escenas/assets/library/hvac_industrial/tpl_hvac_outdoor_split_unit.blend",
+      "preview_rel": "escenas/assets/library/_previews/hvac_outdoor_split_unit_preview.png",
+      "source": "Local sanitized outdoor AC unit",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        0.92,
+        0.6,
+        0.763
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 2998,
+      "subsurf_max_level": 0,
+      "image_count": 6,
+      "tex_max_px": 512,
+      "est_vram_mb": 3.0,
+      "blend_mb": 1.48,
+      "sha256": "8d9b432c9673836472231bf336138343a021391617f9fc7adaf175db7f152584",
+      "verified_visual": true,
+      "tags": [
+        "hvac",
+        "split",
+        "ac"
+      ]
+    },
+    "hvac_chiller_3fan": {
+      "category": "hvac_industrial",
+      "collection_name": "Tpl_hvac_industrial_hvac_chiller_3fan",
+      "blend_rel": "escenas/assets/library/hvac_industrial/tpl_hvac_chiller_3fan.blend",
+      "preview_rel": "escenas/assets/library/_previews/hvac_chiller_3fan_preview.png",
+      "source": "BlenderKit Free — Industrial 3-fan chiller (L8)",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        3.2,
+        1.832,
+        1.309
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 15776,
+      "subsurf_max_level": 0,
+      "image_count": 11,
+      "tex_max_px": 512,
+      "est_vram_mb": 9.92,
+      "blend_mb": 1.44,
+      "sha256": "aaa95e71075de7c958369fda06d15420e89187ac7148fdab48e7dd2a2f853dc3",
+      "verified_visual": true,
+      "tags": [
+        "hvac",
+        "chiller",
+        "industrial",
+        "azotea"
+      ]
+    },
+    "hvac_vertical_unit": {
+      "category": "hvac_industrial",
+      "collection_name": "Tpl_hvac_industrial_hvac_vertical_unit",
+      "blend_rel": "escenas/assets/library/hvac_industrial/tpl_hvac_vertical_unit.blend",
+      "preview_rel": "escenas/assets/library/_previews/hvac_vertical_unit_preview.png",
+      "source": "BlenderKit Free — Vertical HVAC unit (L8)",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        1.85,
+        1.521,
+        3.488
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 24999,
+      "subsurf_max_level": 0,
+      "image_count": 28,
+      "tex_max_px": 512,
+      "est_vram_mb": 22.75,
+      "blend_mb": 2.65,
+      "sha256": "bbcc601f9806e5a7fba822f25827dfaaa39e94f5bf26a30ff46491a8323b1d28",
+      "verified_visual": true,
+      "tags": [
+        "hvac",
+        "vertical",
+        "industrial",
+        "azotea"
+      ]
+    },
+    "veg_shade_tree_a": {
+      "category": "vegetation_tropical",
+      "collection_name": "Tpl_vegetation_tropical_veg_shade_tree_a",
+      "blend_rel": "escenas/assets/library/vegetation_tropical/tpl_veg_shade_tree_a.blend",
+      "preview_rel": "escenas/assets/library/_previews/veg_shade_tree_a_preview.png",
+      "source": "Poly Haven / local shade tree A",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        7.912,
+        8.0,
+        8.418
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 44999,
+      "subsurf_max_level": 0,
+      "image_count": 7,
+      "tex_max_px": 1024,
+      "est_vram_mb": 15.0,
+      "blend_mb": 4.12,
+      "sha256": "8b6aba622067a5e31f9dbe012883fea17dc7bd37aef5943f0a642256c7c266c9",
+      "verified_visual": true,
+      "tags": [
+        "arbol",
+        "sombra",
+        "vegetacion"
+      ]
+    },
+    "veg_palm_tree_a": {
+      "category": "vegetation_tropical",
+      "collection_name": "Tpl_vegetation_tropical_veg_palm_tree_a",
+      "blend_rel": "escenas/assets/library/vegetation_tropical/tpl_veg_palm_tree_a.blend",
+      "preview_rel": "escenas/assets/library/_previews/veg_palm_tree_a_preview.png",
+      "source": "Local palm tree A",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        9.5,
+        8.595,
+        22.669
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 39138,
+      "subsurf_max_level": 0,
+      "image_count": 22,
+      "tex_max_px": 1024,
+      "est_vram_mb": 17.5,
+      "blend_mb": 3.05,
+      "sha256": "ab744a2ff2ea4b0df8a51290bc47057fcfb657edbefb0e50d5f6e0e092fa61a9",
+      "verified_visual": true,
+      "tags": [
+        "palma",
+        "vegetacion",
+        "tropical"
+      ]
+    },
+    "veg_shrub_bush": {
+      "category": "vegetation_tropical",
+      "collection_name": "Tpl_vegetation_tropical_veg_shrub_bush",
+      "blend_rel": "escenas/assets/library/vegetation_tropical/tpl_veg_shrub_bush.blend",
+      "preview_rel": "escenas/assets/library/_previews/veg_shrub_bush_preview.png",
+      "source": "Local shrub bush",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        1.477,
+        1.6,
+        0.666
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 25000,
+      "subsurf_max_level": 0,
+      "image_count": 4,
+      "tex_max_px": 512,
+      "est_vram_mb": 2.5,
+      "blend_mb": 1.15,
+      "sha256": "8ba09377a90b5ac7561318ed0ebf811b9bcf988a4b91adb49d5b0bad1caa436b",
+      "verified_visual": true,
+      "tags": [
+        "arbusto",
+        "vegetacion"
+      ]
+    },
+    "office_dell_monitor_24": {
+      "category": "interior_office_edu",
+      "collection_name": "Tpl_interior_office_edu_office_dell_monitor_24",
+      "blend_rel": "escenas/assets/library/interior_office_edu/tpl_office_dell_monitor_24.blend",
+      "preview_rel": "escenas/assets/library/_previews/office_dell_monitor_24_preview.png",
+      "source": "BlenderKit — Dell Monitor 24 (sanitized SUBSURF=0)",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        0.56,
+        0.139,
+        0.429
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 12351,
+      "subsurf_max_level": 0,
+      "image_count": 7,
+      "tex_max_px": 512,
+      "est_vram_mb": 5.5,
+      "blend_mb": 0.9,
+      "sha256": "256255bcb3095c6947518b5dab04fc12e19b86a25d673410631411b4db07b333",
+      "verified_visual": true,
+      "tags": [
+        "monitor",
+        "oficina",
+        "recepcion"
+      ]
+    },
+    "office_ip_phone_white": {
+      "category": "interior_office_edu",
+      "collection_name": "Tpl_interior_office_edu_office_ip_phone_white",
+      "blend_rel": "escenas/assets/library/interior_office_edu/tpl_office_ip_phone_white.blend",
+      "preview_rel": "escenas/assets/library/_previews/office_ip_phone_white_preview.png",
+      "source": "BlenderKit — IP Phone (sanitized <=512px)",
+      "license": "Royalty Free / Internal",
+      "dims_m": [
+        0.22,
+        0.141,
+        0.1
+      ],
+      "front_axis": "-Y",
+      "z_min_m": 0.0,
+      "tris": 7999,
+      "subsurf_max_level": 0,
+      "image_count": 3,
+      "tex_max_px": 512,
+      "est_vram_mb": 3.0,
+      "blend_mb": 0.57,
+      "sha256": "7990dc825e2718df3525f5426f6eac1beae0e84dbb81328d3f1e985c1a94ed0f",
+      "verified_visual": true,
+      "tags": [
+        "telefono",
+        "oficina",
+        "recepcion"
+      ]
+    }
+  }
+}

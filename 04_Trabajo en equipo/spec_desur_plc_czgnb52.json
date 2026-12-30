@@ -1,0 +1,621 @@
+{
+  "schema_version": "1.0.0",
+  "fecha": "2026-12-29",
+  "identidad_real": {
+    "unidad_oficial": "Destacamento de Seguridad Urbana Puerto La Cruz (DESUR-PLC)",
+    "gran_unidad": "Comando de Zona de la Guardia Nacional Bolivariana N° 52 (CZGNB-52, Estado Anzoátegui)",
+    "funcion_sede": "Puesto Comando / Primera Compañía DESUR-PLC (Seguridad Urbana y Orden Público)",
+    "google_maps_poi": {
+      "nombre": "DESUR PTO. LA CRUZ",
+      "category": "Government office",
+      "latlon": [10.1083755, -64.6837579],
+      "plus_code": "4858+9HJ / 4858+C4X",
+      "reviews_count": 0,
+      "photos_count": 0
+    },
+    "direccion_oficial_actas": "Av. Principal vía al Aeropuerto Internacional G/D José Antonio Anzoátegui (Av. Monseñor José Humberto Paparoni), sector El Aeropuerto, Parroquia San Cristóbal, Municipio Simón Bolívar, Barcelona, Estado Anzoátegui",
+    "error_historico_proyecto": "Atribuido erróneamente a 'Distribuidora Orfa' (distribuidora de bebidas ubicada 115 m al ONO cruzando Av. Aeropuerto en 10.1086008, -64.6846387)",
+    "diferenciacion_otras_sedes_gnb": {
+      "CZGNB-52_HQ_ex_CORE7": "Calle/Av. El Taladro, sector El Pensil, al lado de la Refinería de Puerto La Cruz (Patio de Honor Batalla de Urica)",
+      "D521_6ta_Cia": "2da planta dentro del terminal del Aeropuerto Internacional G/D José Antonio Anzoátegui",
+      "CONAS_GAES52": "Nueva Barcelona / Av. Fabricio Ojeda (10.1514094, -64.7040361, ~5.2 km NNW)"
+    },
+    "cronologia_verificada": {
+      "2014-02-20": "Recinto trapezoidal amurallado ya existente en satélite (Esri Wayback); bloque E con techo oscuro, estructuras blancas al O y caseta blanca pequeña en esquina NE; lotes al NO aún boscosos.",
+      "2016-10-09": "Prensa regional (Diario El Vistazo) confirma sede del DESUR en Barcelona (transmisión de mando Tcnel. Waldo Villasmil -> Tcnel. Lenín Durán López).",
+      "2018-12_a_2020-12": "Se levantan galpones al NO cruzando Av. Aeropuerto; desaparece caseta de esquina NE y se despeja patio asfaltado de estacionamiento NE.",
+      "2022-11-30": "Formato de Revista DESUR-PLC documenta recrecimiento de cerca perimetral (+3 hiladas de bloque), Depósito de Orden Público, Calabozo, remodelación de Sala de Evidencias y Parque de Armas.",
+      "2024-12_a_2025-12": "Patio SW despejado en concreto claro; acentos rojo/blanco en acceso NW; módulo anexo con techo terracota consolidado; acta SENADES N° 61 (2025-08-15) confirma Sala de Evidencias en Av. principal vía Aeropuerto.",
+      "2026-06_a_2026-12": "Entre 2026-06-30 y 2026-09-24 aparece cubierta/extensión larga rojo-naranja sobre el borde norte del edificio este, consistente con fascia/alero rojizo en fotos recientes."
+    }
+  },
+  "geodesia": {
+    "sistema_coordenadas": "WGS84 -> ENU local SVBC (SSOT scripts/iuac_core/geo.py)",
+    "origen_svbc_wgs84": {
+      "lat": 10.107926,
+      "lon": -64.685611,
+      "elev_m": 5.0
+    },
+    "centro_recinto_wgs84": [10.10845, -64.6836],
+    "centro_recinto_enu": [221.0, 58.0],
+    "distribuidora_orfa_real_wgs84": [10.1086008, -64.6846387],
+    "distancia_error_orfa_m": 115.0
+  },
+  "escena_y_salidas": {
+    "blend_entrada_preferente": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L9_ENTORNO_ESE.blend",
+    "blend_entrada_fallback": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L8_OPT.blend",
+    "blend_salida_versionada": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_DESUR_PLC.blend",
+    "render_pkg_salida": "escenas/trabajo/00_realismo/render_pkg_t4_l10",
+    "script_principal_a_crear": "scripts/realismo/reconstruir_recinto_desur_plc_czgnb52.py",
+    "dir_texturas_nuevas": "escenas/assets/textures/desur_plc",
+    "dir_reportes_qa": "renders/trabajo/00_realismo_qa/desur_plc_l10",
+    "coleccion_nueva": "Realismo_DESUR_PLC_CZGNB52",
+    "sector_destino": "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+    "coleccion_plantillas_opcional": "_Tpl_DESUR_PLC_Inst",
+    "sector_plantillas_opcional": "SEC_09_Plantillas_Tecnicas_Ocultas",
+    "force_hide_plantillas": true,
+    "maestros_inmutables": [
+      "09_MAESTRO_REALISMO.blend",
+      "10_MAESTRO_REALISMO_L4.blend",
+      "10_MAESTRO_REALISMO_L8_OPT.blend",
+      "10_MAESTRO_REALISMO_L9_ENTORNO_ESE.blend",
+      "11_MAESTRO_STORYBOARD_CAMARAS_30FPS.blend"
+    ],
+    "blender_edicion": "3.6.23 LTS",
+    "blender_render_qa": "4.5.9 LTS (AgX - Medium High Contrast, OPTIX/CUDA, OPENIMAGEDENOISE GPU, 128 spp, tex_limit=OFF)"
+  },
+  "evidencia_local_repo": [
+    {
+      "ruta": "Banco de Fotos/Zona Cancha/IMG_5873.png",
+      "resolucion_px": [4032, 3024],
+      "descripcion": "Vista desde kartódromo hacia SSO; muestra muro perimetral blanco con rótulo vinotinto 'CZGNB-52', dos escudos heráldicos, mural colorido y techo/cornisa rojiza detrás.",
+      "crop_norm_xyxy": [0.39, 0.625, 0.525, 0.685]
+    },
+    {
+      "ruta": "Banco de Fotos/Zona Cancha/IMG_5872.png",
+      "resolucion_px": [4032, 3024],
+      "descripcion": "Toma paralela complementaria con el mismo muro 'CZGNB-52' y vehículos estacionados en primer plano.",
+      "crop_norm_xyxy": [0.38, 0.615, 0.52, 0.675]
+    },
+    {
+      "ruta": "Banco de Fotos/Zona Cancha/IMG_5870.png",
+      "resolucion_px": [4032, 3024],
+      "descripcion": "Ángulo lateral derecho (paralaje tras palmera y bus blanco) que revela el texto negro '...ACAMENTO DE ...' en el tramo izquierdo del muro.",
+      "crop_norm_xyxy": [0.76, 0.635, 0.9, 0.705]
+    },
+    {
+      "ruta": "Banco de Fotos/Zona Cancha/IMG_5869.png",
+      "resolucion_px": [4032, 3024],
+      "descripcion": "Ángulo adicional de paralaje sobre el extremo izquierdo del muro y contexto del hotel inconcluso al sur.",
+      "crop_norm_xyxy": [0.78, 0.64, 0.92, 0.71]
+    },
+    {
+      "ruta": "Banco de Fotos/1. Fachada de la Entrada del Aeropuerto/Nuevas Tomas/02_Estacionamiento_Garita_y_Laterales/032_Panoramica_Estacionamiento_Principal__VID09_00m03s50.jpg",
+      "resolucion_px": [1080, 1920],
+      "descripcion": "Vista lejana desde estacionamiento principal mirando al Este por Av. Aeropuerto hacia el cerro y contexto del recinto."
+    },
+    {
+      "ruta": "Banco de Fotos/1. Fachada de la Entrada del Aeropuerto/Nuevas Tomas/02_Estacionamiento_Garita_y_Laterales/034_Panoramica_Estacionamiento_Principal__VID09_00m04s28.jpg",
+      "resolucion_px": [1080, 1920],
+      "descripcion": "Frame consecutivo de referencia de horizonte y contexto vial en VID09."
+    },
+    {
+      "ruta": "auditoria_mapa_satelital/assets/ortho_z19.webp",
+      "resolucion_px": [2048, 2048],
+      "descripcion": "Ortofoto satelital calibrada z=19; muestra claramente 2 bloques, anexo techo terracota, patio NE asfalto oscuro con ~8-10 vehículos y patio SW concreto claro con 4-5 vehículos grandes blancos.",
+      "crop_norm_xyxy": [0.63, 0.34, 0.83, 0.5]
+    },
+    {
+      "ruta": "auditoria_mapa_satelital/assets/ortho_z18.webp",
+      "resolucion_px": [2048, 2048],
+      "descripcion": "Contexto satelital z=18 de la relación Av. Aeropuerto, hangares sur, hotel inconcluso sur y corredor industrial este."
+    }
+  ],
+  "inventario_legacy_actual": {
+    "objetos_eliminar_o_ocultar_m3": [
+      "M3_Ctx_Galpon_Orfa_SO",
+      "M3_Ctx_Galpon_Orfa_SO_Banda_N",
+      "M3_Ctx_Galpon_Orfa_SO_Banda_O",
+      "M3_Ctx_Galpon_Orfa_SO_Porton_1",
+      "M3_Ctx_Galpon_Orfa_SO_Porton_2",
+      "M3_Ctx_Galpon_Orfa_SO_Porton_3",
+      "M3_Ctx_Galpon_Orfa_SO_Pretil",
+      "M3_Ctx_Galpon_Orfa_SO_Techo",
+      "M3_Ctx_Galpon_Orfa_SO_Zocalo"
+    ],
+    "objetos_eliminar_coleccion_orfa_legacy": {
+      "coleccion": "Realismo_Compuesto_Orfa_SO",
+      "objetos": [
+        "Orfa_SO_Muro_Perimetral_00",
+        "Orfa_SO_Patio_Asfalto",
+        "Orfa_SO_Rayado_Estac"
+      ],
+      "nota": "Remover o vaciar y ocultar; nunca dejar solape de muros/patios con Realismo_DESUR_PLC_CZGNB52 (evita Gate 3 Z-fighting)."
+    },
+    "objetos_reubicar_o_sustituir_intb": [
+      {
+        "nombre": "INTB_RoofAC_Orfa_SO_01",
+        "accion": "eliminar_o_ocultar",
+        "estado_actual": "EMPTY flotando en [197.54, 41.702, 8.87] sobre techo legacy eliminado"
+      },
+      {
+        "nombre": "INTB_RoofAC_Orfa_SO_02",
+        "accion": "eliminar_o_ocultar",
+        "estado_actual": "EMPTY flotando en [240.548, 61.757, 8.87] sobre techo legacy eliminado"
+      },
+      {
+        "nombre": "INTB_RoofVent_Orfa_SO_01",
+        "accion": "eliminar_o_ocultar",
+        "estado_actual": "EMPTY flotando en [201.495, 33.219, 8.87] sobre techo legacy eliminado"
+      },
+      {
+        "nombre": "INTB_RoofVent_Orfa_SO_02",
+        "accion": "eliminar_o_ocultar",
+        "estado_actual": "EMPTY flotando en [244.503, 53.274, 8.87] sobre techo legacy eliminado"
+      },
+      {
+        "nombre": "INTB_Barrier_01",
+        "accion": "reubicar_o_ocultar",
+        "estado_actual": "[201.0, 62.5, -0.04] bloqueando el acceso del portón principal NW",
+        "nueva_pos_xyz": [204.2, 68.2, -0.04],
+        "rot_z_deg": 32.3
+      },
+      {
+        "nombre": "INTB_Barrier_02",
+        "accion": "reubicar_o_ocultar",
+        "estado_actual": "[202.7, 63.3, -0.04] bloqueando el acceso del portón principal NW",
+        "nueva_pos_xyz": [205.2, 66.8, -0.04],
+        "rot_z_deg": 32.3
+      },
+      {
+        "nombre": "INTB_Barrier_03",
+        "accion": "reubicar_o_ocultar",
+        "estado_actual": "[204.4, 64.1, -0.04] bloqueando el acceso del portón principal NW",
+        "nueva_pos_xyz": [206.2, 65.4, -0.04],
+        "rot_z_deg": 32.3
+      },
+      {
+        "nombre": "INTB_PowerBox_04",
+        "accion": "reubicar",
+        "estado_actual": "[195.5, 34.5, -0.09] en medio del patio SW abierto",
+        "nueva_pos_xyz": [176.5, 22.0, -0.038],
+        "rot_z_deg": 32.3
+      },
+      {
+        "nombre": "INTB_Hydrant_03",
+        "accion": "reubicar",
+        "estado_actual": "[171.637, 41.439, -0.092] sobre zona de rampa SW",
+        "nueva_pos_xyz": [169.8, 32.5, -0.04],
+        "rot_z_deg": 0.0
+      },
+      {
+        "nombre": "INTB_Sign_sign_speed_07",
+        "accion": "reubicar",
+        "estado_actual": "[184.304, 64.482, 0.10] sobre acera eliminada",
+        "nueva_pos_xyz": [184.304, 64.482, -0.025],
+        "rot_z_deg": -42.18
+      }
+    ],
+    "objetos_protegidos_colindantes": [
+      {
+        "nombre": "B1_Orfa_SO_Rampa_Acceso",
+        "bbox_xyz": [163.668, 180.333, 36.968, 51.634, -0.16, -0.01],
+        "nota": "Empate vial INT-03c hacia Calzada Norte; NO mover ni ocultar."
+      },
+      {
+        "nombre": "B1_Orfa_SO_Rampa_Norte",
+        "bbox_xyz": [190.211, 203.568, 59.292, 74.097, -0.04, -0.011],
+        "nota": "Acceso norte alineado con quiebre del muro NW; NO mover ni ocultar."
+      },
+      {
+        "nombre": "M3_Av_Aeropuerto_Calzada_Norte",
+        "nota": "Vía principal Troncal/Av. Aeropuerto; Gate 1/2/3/4/5."
+      },
+      {
+        "nombre": "M3_Av_Aeropuerto_Calzada_Sur",
+        "nota": "Calzada paralela norte del corredor."
+      },
+      {
+        "nombre": "M3_Vehiculo_Via_01_SUV_Plata",
+        "pos_xyz": [205.675, 80.982, 0.001],
+        "nota": "CRÍTICO Gate 6: PROHIBIDO mover o crear nuevos objetos con prefijo M3_Vehiculo_Via_* (debe haber exactamente 14)."
+      },
+      {
+        "nombre": "M4_Terreno_Ortofoto_IUAC_z18",
+        "z_m": -0.092,
+        "nota": "Inmutable Gate 8."
+      },
+      {
+        "nombre": "M4_Terreno_Ortofoto_IUAC_z19",
+        "z_m": -0.086,
+        "nota": "Inmutable Gate 8."
+      }
+    ]
+  },
+  "geometria_real_enu": {
+    "cotas_z_contrato": {
+      "z18_m": -0.092,
+      "z19_m": -0.086,
+      "calzada_top_m": -0.01,
+      "rampa_patio_top_m": -0.04,
+      "patio_ne_asfalto_top_m": -0.04,
+      "patio_sw_concreto_top_m": -0.04,
+      "patios_z_bot_m": -0.16,
+      "rayado_z_m": -0.028,
+      "rayado_delta_sobre_patio_mm": 12.0,
+      "brocal_top_m": 0.11,
+      "piso_edificios_z_m": 0.06,
+      "muro_perimetral_h_m": 2.85,
+      "muro_perimetral_z_bot_m": -0.12,
+      "muro_perimetral_espesor_m": 0.28,
+      "nota_zfighting": "patio_sw_concreto_poly y patio_ne_asfalto_poly comparten frontera exacta sin solape XY (0.0 m2); rayado_z=-0.028 deja +12 mm (> 8 mm Gate 3)."
+    },
+    "perimetro_recinto_enu": {
+      "vertices_p0_p5": [
+        [175.0, 14.0],
+        [255.0, 50.0],
+        [245.5, 96.5],
+        [204.5, 72.0],
+        [197.0, 54.0],
+        [171.5, 35.0]
+      ],
+      "area_aprox_m2": 3111.62,
+      "nota_alineacion_estacionamiento_osm": "El vértice P3=(204.5,72.0) recorta ~84.98 m2 respecto al borde oeste de way 953212113 (sobreancho vial exterior junto a B1_Orfa_SO_Rampa_Norte); mantener P3 para preservar retranqueo y acceso vial.",
+      "porton_principal_nw": {
+        "tramo": "P4(197.0, 54.0) -> P3(204.5, 72.0)",
+        "ancho_libre_m": 6.0,
+        "alineacion": "Centrado sobre eje de B1_Orfa_SO_Rampa_Norte (bbox [190.211..203.568, 59.292..74.097])",
+        "tipo": "Portón metálico alto de lamas verticales gris antracita, altura 2.65 m",
+        "prevencion_garita_ref_xy": [199.2, 56.8]
+      },
+      "porton_secundario_sw": {
+        "tramo": "P5(171.5, 35.0) -> P4(197.0, 54.0)",
+        "rango_s_m": [5.0, 11.5],
+        "p_inicio_xy": [175.51, 37.99],
+        "p_fin_xy": [180.72, 41.88],
+        "ancho_libre_m": 6.5,
+        "alineacion": "Empate exacto 1:1 con B1_Orfa_SO_Rampa_Acceso (INT-03c)"
+      },
+      "tramo_mural_czgnb52_nw": {
+        "tramo": "P3(204.5, 72.0) -> P2(245.5, 96.5)",
+        "longitud_m": 47.76,
+        "cara_visible": "Exterior hacia Av. Aeropuerto / NNW",
+        "textura": "escenas/assets/textures/desur_plc/mural_muro_nw_desur_plc_czgnb52.png"
+      }
+    },
+    "losas_patios_sin_solape_enu": {
+      "patio_sw_concreto_poly": [
+        [175.0, 14.0],
+        [215.0, 32.0],
+        [203.0, 48.0],
+        [197.0, 54.0],
+        [171.5, 35.0]
+      ],
+      "patio_ne_asfalto_poly": [
+        [215.0, 32.0],
+        [255.0, 50.0],
+        [245.5, 96.5],
+        [204.5, 72.0],
+        [197.0, 54.0],
+        [203.0, 48.0]
+      ],
+      "material_patio_sw": "Mat_ARFF_Concreto_Losa_PH2K",
+      "material_patio_ne": "Ext_Asfalto_Aeropuerto_PBR"
+    },
+    "edificio_principal_este_osm_953212121": {
+      "osm_way_id": 953212121,
+      "center_enu": [225.74, 58.5],
+      "area_m2": 367.8,
+      "perimetro_m": 101.4,
+      "axis_deg": 32.3,
+      "obb_m": [33.98, 16.78],
+      "altura_muro_m": 3.85,
+      "altura_cumbrera_m": 4.65,
+      "zocalo_rojo_h_m": 1.1,
+      "fascia_roja_h_m": 0.42,
+      "vertices_enu": [
+        [214.34, 55.99],
+        [216.29, 52.93],
+        [213.96, 51.44],
+        [219.3, 43.09],
+        [229.99, 49.85],
+        [227.83, 53.21],
+        [245.84, 64.61],
+        [240.85, 72.39],
+        [227.14, 63.72],
+        [225.23, 66.7],
+        [223.16, 65.38],
+        [224.91, 62.67]
+      ],
+      "porche_nw_vertices_enu": [
+        [224.91, 62.67],
+        [223.16, 65.38],
+        [225.23, 66.7],
+        [227.14, 63.72]
+      ],
+      "ala_se_saliente_m": [12.64, 9.92],
+      "cubierta_principal": "Chapa/manto gris carbón oscuro (albedo lineal 0.045..0.075) con variación macro Noise + AO, condensadores blancos, claraboyas y extensión/alero norte rojo-terracota (ref. Wayback 2026-09).",
+      "astabandera_triple": {
+        "n_mastiles": 3,
+        "alturas_m": [6.8, 8.2, 6.8],
+        "separacion_m": 1.35,
+        "pos_base_enu_aprox": [230.2, 66.2, 3.85],
+        "material_bandera": "M4_SENIAT_Bandera_VE",
+        "imagen_bandera_existente": "bandera_venezuela_1k.png"
+      }
+    },
+    "edificio_secundario_sw_osm_953212122": {
+      "osm_way_id": 953212122,
+      "center_enu": [210.29, 52.85],
+      "area_m2": 93.7,
+      "perimetro_m": 45.3,
+      "axis_deg": 30.1,
+      "obb_m": [13.92, 8.74],
+      "altura_muro_m": 3.35,
+      "altura_pretil_m": 3.65,
+      "zocalo_rojo_h_m": 1.0,
+      "vertices_enu": [
+        [202.79, 48.59],
+        [200.28, 52.86],
+        [212.3, 59.84],
+        [214.33, 56.38],
+        [213.44, 55.86],
+        [215.19, 52.88],
+        [213.55, 51.93],
+        [214.2, 50.84],
+        [209.39, 48.05],
+        [207.47, 51.3]
+      ],
+      "cubierta": "Losa plana/baja pendiente gris-concreto envejecido con cajas de equipos HVAC y tanques pequeños."
+    },
+    "anexos_nw": {
+      "modulo_techo_terracota": {
+        "center_enu": [207.2, 57.6],
+        "size_xyz_m": [6.2, 4.2, 2.85],
+        "rot_z_deg": 31.0,
+        "material_techo": "Techo_Corrugado_Naranja_PBR"
+      },
+      "cobertizo_oscuro_sw": {
+        "center_enu": [201.4, 54.4],
+        "size_xyz_m": [6.0, 3.2, 2.65],
+        "rot_z_deg": 31.0,
+        "material_techo": "metal oscuro carbón corrugado"
+      },
+      "prevencion_garita": {
+        "center_enu": [199.2, 56.8],
+        "size_xyz_m": [4.2, 3.4, 3.1],
+        "rot_z_deg": 67.4,
+        "acabado": "Fachada blanca con zócalo rojo (1.0 m), ventanales oscuros con marco antracita y parapeto/alero rojo."
+      },
+      "churuata_patio": {
+        "center_enu": [236.5, 84.5],
+        "radio_m": 2.6,
+        "altura_m": 3.4,
+        "nota": "Kiosco de palma cónico en esquina ajardinada interior NE; verificar despeje >= 1.5 m de puestos de estacionamiento."
+      }
+    },
+    "estacionamiento_ne_osm_953212113": {
+      "osm_way_id": 953212113,
+      "center_enu": [227.35, 71.68],
+      "area_m2": 789.9,
+      "perimetro_m": 125.3,
+      "axis_deg": 32.3,
+      "obb_m": [42.33, 20.44],
+      "vertices_enu": [
+        [240.68, 72.43],
+        [227.17, 63.88],
+        [225.27, 66.85],
+        [223.02, 65.44],
+        [224.74, 62.75],
+        [215.16, 56.69],
+        [204.31, 73.6],
+        [240.03, 96.2],
+        [245.74, 87.28]
+      ]
+    },
+    "via_servicio_trasera_osm_953212120": {
+      "osm_way_id": 953212120,
+      "center_enu": [241.43, 61.79],
+      "longitud_m": 67.5,
+      "nota": "Callejón perimetral entre bloque E y muro SE/NE."
+    }
+  },
+  "plantillas_reutilizables_0_vram": {
+    "vehiculos_patio_ne": [
+      "_Tpl_M3_suv_blanco",
+      "_Tpl_M3_auto_plata",
+      "_Tpl_sedan_plata"
+    ],
+    "vehiculos_patio_sw_tacticos": {
+      "instancias_existentes": ["_Tpl_INTB_BK_Box_Truck"],
+      "tintado_blanco_via": "material_slot.link = 'OBJECT'",
+      "arquetipos_ligeros_procedurales": [
+        {
+          "nombre": "DESUR_Veh_Ballena_01",
+          "descripcion": "Cisterna blindado lanza-agua blanco con rejilla parabrisas, pala frontal y cañón de techo (~7.6 x 2.5 x 3.3 m, < 600 tris).",
+          "pos_enu_sugerida": [183.5, 29.0, -0.04],
+          "rot_z_deg": 122.3
+        },
+        {
+          "nombre": "DESUR_Veh_VN4_01",
+          "descripcion": "Blindado 4x4 Norinco VN-4 blanco (~5.4 x 2.4 x 2.6 m, < 500 tris).",
+          "pos_enu_sugerida": [188.5, 25.8, -0.04],
+          "rot_z_deg": 122.3
+        },
+        {
+          "nombre": "DESUR_Veh_VN4_02",
+          "descripcion": "Blindado 4x4 Norinco VN-4 blanco (~5.4 x 2.4 x 2.6 m, < 500 tris).",
+          "pos_enu_sugerida": [193.5, 29.0, -0.04],
+          "rot_z_deg": 122.3
+        },
+        {
+          "nombre": "DESUR_Veh_Hilux_01",
+          "descripcion": "Camioneta pickup blanca patrulla (~5.2 x 1.9 x 1.85 m, < 450 tris).",
+          "pos_enu_sugerida": [198.2, 32.2, -0.04],
+          "rot_z_deg": 122.3
+        }
+      ],
+      "prohibido_prefijo": "M3_Vehiculo_Via_*"
+    },
+    "vegetacion": {
+      "palmas_interiores": "_Tpl_Bismarckia_Nobilis_Real",
+      "cantidad_palmas_interiores": 4,
+      "cinturon_arboreo_se_so": [
+        "_Tpl_Bosque_Norte_Inst",
+        "_Tpl_shade_tree_a",
+        "_Tpl_INTB_PH_Shrub_A",
+        "_Tpl_INTB_PH_Shrub_B",
+        "_Tpl_INTB_PH_Shrub_C",
+        "_Tpl_INTB_PH_Shrub_D"
+      ],
+      "nota": "Cortina densa pegada al exterior de P0->P1 (muro SE) y esquina SO (P0/P5), con distancia >= 3.0 m a calzadas Gate 5."
+    },
+    "props_azotea_y_luminarias": [
+      "_Tpl_INTB_BK_Rooftop_AC",
+      "_Tpl_INTB_BK_Rooftop_Vent",
+      "_Tpl_outdoor_ac_unit",
+      "_Tpl_Poste_Latigo_Simple_SVBC"
+    ],
+    "materiales_e_imagenes_existentes": [
+      "Ext_Asfalto_Aeropuerto_PBR",
+      "Mat_ARFF_Concreto_Losa_PH2K",
+      "M3_Pintura_Blanca",
+      "M3_Pintura_Amarilla",
+      "Friso_GNB_Vinotinto",
+      "Franja_GNB_Verde",
+      "Rojo_Institucional_BAER_TWR",
+      "Techo_Corrugado_Naranja_PBR",
+      "M4_SENIAT_Bandera_VE",
+      "bandera_venezuela_1k.png",
+      "gnb_escudos_destacamento_521_2k.png"
+    ]
+  },
+  "texturas_nuevas_pil": [
+    {
+      "archivo": "escenas/assets/textures/desur_plc/mural_muro_nw_desur_plc_czgnb52.png",
+      "resolucion_px": [3840, 512],
+      "width_px": 3840,
+      "height_px": 512,
+      "target_quad_w_m": 20.7,
+      "target_quad_h_m": 2.76,
+      "colorspace": "sRGB",
+      "extension": "CLIP",
+      "contenido": "Franja izquierda texto negro 'DESTACAMENTO DE SEGURIDAD URBANA'; centro letras serif vinotinto gigantes 'CZGNB-52' con emblema pequeño sobre 52; derecha 2 escudos heráldicos + mural institucional amarillo/azul/rojo/blanco; fondo blanco encalado con leve suciedad basal."
+    },
+    {
+      "archivo": "escenas/assets/textures/desur_plc/muro_patio_desur_plc_cz52.png",
+      "resolucion_px": [1536, 512],
+      "width_px": 1536,
+      "height_px": 512,
+      "target_quad_w_m": 7.2,
+      "target_quad_h_m": 2.4,
+      "colorspace": "sRGB",
+      "extension": "CLIP",
+      "contenido": "Fondo vinotinto/rojo institucional con letras blancas mayúsculas centradas 'COMANDO DE ZONA 52' / 'DESUR PUERTO LA CRUZ'."
+    }
+  ],
+  "recinto_id": "desur_plc_czgnb52",
+  "franja_acera_cobertura_enu": [
+    [197.0, 54.0],
+    [204.5, 72.0],
+    [245.5, 96.5],
+    [253.0, 88.0],
+    [206.0, 62.0]
+  ],
+  "z_layers": [
+    {"id": "ortho_z18", "z_top_m": -0.092, "solapable": false, "grupo_solape": "base_sat"},
+    {"id": "ortho_z19", "z_top_m": -0.086, "solapable": false, "grupo_solape": "base_sat"},
+    {"id": "patios_desur", "z_top_m": -0.04, "solapable": true, "grupo_solape": "patio"},
+    {"id": "rayado_estacionamiento", "z_top_m": -0.028, "solapable": true, "grupo_solape": "patio"},
+    {"id": "brocal_perimetral", "z_top_m": 0.11, "solapable": true, "grupo_solape": "patio"}
+  ],
+  "assets_3d": [
+    {"asset_id": "veh_pickup_hilux_gnb", "uso": "patrulla_pickup"},
+    {"asset_id": "veh_apc_ballena_gnb", "uso": "cisterna_blindado"},
+    {"asset_id": "veh_armored_4x4_gnb", "uso": "blindado_4x4"},
+    {"asset_id": "veh_tactical_4x4_gnb", "uso": "tactico_4x4"},
+    {"asset_id": "veh_troop_truck_gnb", "uso": "camion_tropa"},
+    {"asset_id": "hvac_outdoor_split_unit", "uso": "condensadoras_azotea"},
+    {"asset_id": "veg_shade_tree_a", "uso": "cortina_arborea_se_so"}
+  ],
+  "materiales_pbr_reutilizados": [
+    "Ext_Asfalto_Aeropuerto_PBR",
+    "M3_Asfalto_Vial_PBR",
+    "Mat_ARFF_Concreto_Losa_PH2K",
+    "M3_Pintura_Blanca",
+    "M3_Pintura_Amarilla",
+    "Friso_GNB_Vinotinto",
+    "Franja_GNB_Verde",
+    "Rojo_Institucional_BAER_TWR",
+    "Techo_Corrugado_Naranja_PBR",
+    "M4_SENIAT_Bandera_VE"
+  ],
+  "referencias_verificadas": {
+    "satelital": ["auditoria_mapa_satelital/assets/ortho_z19.webp"],
+    "fotografias": [
+      "Banco de Fotos/Zona Cancha/IMG_5873.png",
+      "Banco de Fotos/Zona Cancha/IMG_5872.png",
+      "Banco de Fotos/Zona Cancha/IMG_5870.png"
+    ],
+    "emblemas_oficiales": [
+      "escenas/assets/textures/desur_plc/mural_muro_nw_desur_plc_czgnb52.png",
+      "escenas/assets/textures/desur_plc/muro_patio_desur_plc_cz52.png"
+    ]
+  },
+  "presupuesto": {
+    "max_delta_tris": 450000,
+    "max_delta_vram_mb": 64.0
+  },
+  "camaras_qa_recomendadas": [
+    {
+      "id": "QA_DESUR_01_Cenital_Satelite",
+      "loc_enu": [216.0, 56.0, 145.0],
+      "tgt_enu": [216.0, 56.0, 0.0],
+      "lens_mm": 50.0,
+      "proposito": "Comparativa 1:1 en planta contra auditoria_mapa_satelital/assets/ortho_z19.webp."
+    },
+    {
+      "id": "QA_DESUR_02_Aerea_NW_AvAeropuerto",
+      "loc_enu": [172.0, 128.0, 32.0],
+      "tgt_enu": [219.0, 56.0, 2.5],
+      "lens_mm": 35.0,
+      "proposito": "Vista oblicua desde Av. Aeropuerto verificando muro CZGNB-52, portón, garita, patios y 2 edificios."
+    },
+    {
+      "id": "QA_DESUR_03_Aerea_SW_ParqueAutomotor",
+      "loc_enu": [146.0, -2.0, 26.0],
+      "tgt_enu": [208.0, 48.0, 2.0],
+      "lens_mm": 32.0,
+      "proposito": "Verificar patio SW de concreto claro, flota táctica blanca, anexo terracota y rampa B1 SW."
+    },
+    {
+      "id": "QA_DESUR_04_Peatonal_Muro_CZGNB52",
+      "loc_enu": [210.0, 108.0, 3.2],
+      "tgt_enu": [226.0, 81.0, 1.8],
+      "lens_mm": 38.0,
+      "proposito": "Legibilidad y proporción real del muro perimetral blanco, rótulo CZGNB-52, escudos y mural."
+    },
+    {
+      "id": "QA_DESUR_05_Porton_Prevencion_y_PatioNE",
+      "loc_enu": [182.0, 74.0, 2.8],
+      "tgt_enu": [220.0, 62.0, 2.2],
+      "lens_mm": 28.0,
+      "proposito": "Verificar garita Prevención, portón antracita, empate B1_Orfa_SO_Rampa_Norte, brocal amarillo y patio NE."
+    },
+    {
+      "id": "QA_DESUR_06_Integracion_C2_v7_2",
+      "loc_enu": [-95.0, 48.0, 44.0],
+      "tgt_enu": [75.0, -25.0, 6.0],
+      "lens_mm": 26.0,
+      "resolucion_px": [2560, 1440],
+      "proposito": "A/B exacto contra C2_v7_2_aerea_golden_2k.png (2560x1440 @ 128 spp) para verificar integración con el aeropuerto."
+    }
+  ],
+  "criterios_aceptacion": {
+    "gate1": "py_compile -W error::SyntaxWarning + ruff + pytest -v 100% PASS (0 rutas personales, 0 denoiser=OPTIX)",
+    "gate2": "validar_gate_vialidad_svbc.py 8/8 PASS (incluye Gate 6 exactamente 14/14 M3_Vehiculo_Via_*)",
+    "gate3": "auditar_memoria_t4.py --enforce-gate3 --expect-unpacked PASS (0 missing_images, 0 SUBSURF>=2, 0 RealizeInstances, 0.00 MB fuga en VL_Interior_*)",
+    "gate4": "Blender 4.5.9 LTS + AgX + OPTIX/CUDA + OPENIMAGEDENOISE GPU + 128 spp + tex_limit=OFF en QA_DESUR_01..06; VmHWM < 9500 MB; VRAM < 9500 MB; verify_rendered_png ok=True",
+    "gate5": "Checklist visual A/B/C 15/15 PASS contra ortho_z19.webp, IMG_5873.png y C2_v7_2 L9"
+  }
+}
