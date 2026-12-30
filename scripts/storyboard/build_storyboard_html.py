@@ -22,13 +22,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_SCRIPTS_DIR = PROJECT_ROOT / "scripts"
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
 RAW_DIR = PROJECT_ROOT / "renders" / "storyboard" / "raw"
 FINAL_DIR = PROJECT_ROOT / "renders" / "storyboard" / "final"
 OUT_ROOT = PROJECT_ROOT / "01_Entregables y Finales" / "Storyboard_IUAC"
@@ -535,6 +540,44 @@ SHOTS: list[dict[str, Any]] = [
 ]
 
 
+def _build_runtime_shots(
+    version_label: str = "",
+    report_json: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Devuelve copias de SHOTS sin mutar el catalogo global."""
+    if not version_label:
+        return [dict(s) for s in SHOTS]
+
+    samples_by_id: dict[str, int] = {}
+    if report_json is not None and report_json.is_file():
+        try:
+            rep = json.loads(report_json.read_text(encoding="utf-8"))
+            for row in rep.get("shots", []):
+                sid = str(row.get("id", "")).strip().lower()
+                spp = row.get("samples")
+                if sid and spp:
+                    samples_by_id[sid] = int(spp)
+        except Exception:
+            samples_by_id = {}
+
+    from iuac_core.render_profile import resolve_storyboard_quality  # noqa: E402
+
+    out: list[dict[str, Any]] = []
+    for base in SHOTS:
+        s = dict(base)
+        if s.get("has_raw"):
+            sid = str(s["id"]).strip().lower()
+            spp = samples_by_id.get(sid)
+            if spp is None:
+                spp = int(resolve_storyboard_quality(sid, "storyboard_2_0")["samples"])
+            s["samples"] = spp
+            s["source_note"] = f"Blender 4.5.9 LTS · AgX · 4K · Texturas 4K · {spp} spp"
+        else:
+            s["source_note"] = "Apertura Cielo · Nano Banana 16:9"
+        out.append(s)
+    return out
+
+
 def _save_jpg(src: Path, dst: Path, max_w: int = 1280, quality: int = 92) -> dict[str, Any]:
     dst.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(src) as im:
@@ -549,9 +592,15 @@ def _save_jpg(src: Path, dst: Path, max_w: int = 1280, quality: int = 92) -> dic
     return {"w": w, "h": h, "ratio": round(ratio, 3), "kb": round(kb, 1)}
 
 
-def _build_final_contact_sheet() -> Path | None:
+def _build_final_contact_sheet(
+    final_dir: Path | None = None,
+    shots: list[dict[str, Any]] | None = None,
+    version_label: str = "",
+) -> Path | None:
+    eff_final = final_dir if final_dir is not None else FINAL_DIR
+    eff_shots = shots if shots is not None else SHOTS
     cols, tw, th, pad, hh = 5, 384, 216, 10, 48
-    rows = (len(SHOTS) + cols - 1) // cols
+    rows = (len(eff_shots) + cols - 1) // cols
     canvas = Image.new("RGB", (cols * tw + (cols + 1) * pad, hh + rows * th + (rows + 1) * pad), (10, 15, 26))
     draw = ImageDraw.Draw(canvas)
     try:
@@ -560,13 +609,17 @@ def _build_final_contact_sheet() -> Path | None:
     except Exception:
         ft = ImageFont.load_default()
         fl = ImageFont.load_default()
-    draw.text((pad, 12), f"IUAC SVBC Storyboard — {len(SHOTS)} Viñetas (1.1–1.4 NB + 1.5–7.5 3D L4 + Nano Banana IA 16:9)", fill=(240, 246, 255), font=ft)
+    if version_label:
+        header = f"IUAC SVBC {version_label} — {len(eff_shots)} Viñetas (1.1–1.4 Cielo + 1.5–7.5 3D 4K AgX)"
+    else:
+        header = f"IUAC SVBC Storyboard — {len(eff_shots)} Viñetas (1.1–1.4 NB + 1.5–7.5 3D L4 + Nano Banana IA 16:9)"
+    draw.text((pad, 12), header, fill=(240, 246, 255), font=ft)
     found = 0
-    for i, s in enumerate(SHOTS):
+    for i, s in enumerate(eff_shots):
         r, c = divmod(i, cols)
         x0 = pad + c * (tw + pad)
         y0 = hh + pad + r * (th + pad)
-        p = FINAL_DIR / f"{s['id']}.png"
+        p = eff_final / f"{s['id']}.png"
         if p.is_file() and p.stat().st_size > 10_000:
             found += 1
             with Image.open(p).convert("RGB") as im:
@@ -575,27 +628,115 @@ def _build_final_contact_sheet() -> Path | None:
         else:
             draw.rectangle([x0, y0, x0 + tw, y0 + th], fill=(70, 20, 20))
         draw.rectangle([x0, y0, x0 + 132, y0 + 24], fill=(8, 16, 32))
-        tag = f"{s['code']} · {'L4+IA' if s.get('is_3d_l4') else 'NB'}"
+        if version_label:
+            tag = f"{s['code']} · {'4K AgX' if s.get('is_3d_l4') else 'Cielo'}"
+        else:
+            tag = f"{s['code']} · {'L4+IA' if s.get('is_3d_l4') else 'NB'}"
         draw.text((x0 + 8, y0 + 4), tag, fill=(250, 204, 21), font=fl)
     if found == 0:
         return None
-    out = FINAL_DIR / "contact_sheet_final.png"
+    out = eff_final / "contact_sheet_final.png"
     canvas.save(out, format="PNG")
-    print(f"[HTML] Hoja de contacto final: {out} ({found}/{len(SHOTS)} encontradas)")
+    print(f"[HTML] Hoja de contacto final: {out} ({found}/{len(eff_shots)} encontradas)")
     return out
 
 
-def generate_html() -> str:
-    total_shots = len(SHOTS)
-    raw_count = sum(1 for s in SHOTS if s["has_raw"])
-    l4_count = sum(1 for s in SHOTS if s.get("is_3d_l4"))
+def generate_html(
+    shots: list[dict[str, Any]] | None = None,
+    version_label: str = "",
+    has_v1: bool = False,
+    max_w: int = 1280,
+) -> str:
+    eff_shots = shots if shots is not None else SHOTS
+    is_v2 = bool(version_label)
+    total_shots = len(eff_shots)
+    raw_count = sum(1 for s in eff_shots if s["has_raw"])
+    l4_count = sum(1 for s in eff_shots if s.get("is_3d_l4"))
+    sky_count = total_shots - raw_count
     mode_btns_display = "" if raw_count > 0 else "display:none;"
+    v1_btn_display = "" if has_v1 else "display:none;"
+
+    if is_v2:
+        res_tag = "4K" if max_w >= 3840 else "HD"
+        page_title = f"{version_label} ({res_tag}) — IUAC Núcleo Oriente (SVBC Barcelona)"
+        hero_h1 = f"{version_label} — Banco de Imágenes {res_tag} · IUAC"
+        hero_sub = (
+            f"Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona · "
+            f"{raw_count} renders 3D nativos 4K UHD (Blender 4.5.9 LTS · AgX · Texturas 4K · 256/384/512 spp) "
+            f"+ {sky_count} aperturas cielo"
+        )
+        stat_3d_label = "3D 4K AgX"
+        stat_fmt_val = "4K 16:9" if max_w >= 3840 else "16:9"
+        filter_3d_label = f"Solo 3D 4K ({l4_count})"
+        btn_final_label = version_label
+        btn_raw_label = "3D Puro 4K"
+        btn_compare_label = "3D vs Final"
+        btn_compare_v1_label = "v1.0 vs v2.0"
+        m_btn_final = version_label
+        m_btn_raw = "3D Puro"
+        m_btn_compare = "3D vs Final"
+        m_btn_compare_v1 = "v1 vs v2"
+        card_tag_3d = "3D 4K AgX"
+        card_tag_sky = "Apertura Cielo"
+        compare_left_tag = "◀ 3D Puro 4K (AgX)"
+        compare_right_tag = "Final (4K AgX) ▶"
+        compare_v1_left_tag = "◀ Storyboard v1.0"
+        compare_v1_right_tag = f"{version_label} (4K AgX) ▶"
+        footer_pipeline = (
+            "Pipeline: Escena Maestra 3D SVBC + IUAC → Blender 4.5.9 LTS "
+            "(AgX · Texturas 4K · 256/384/512 spp · OpenImageDenoise GPU) → "
+            "Entregable interactivo 4K offline (apertura 1.1–1.4: cielo puro)."
+        )
+        print_note = f"{version_label} · 4K"
+    else:
+        page_title = "Storyboard Técnico IUAC — Núcleo Oriente (SVBC Barcelona)"
+        hero_h1 = "Storyboard Técnico y Banco de Imágenes — IUAC"
+        hero_sub = (
+            "Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona · "
+            "Renders verídicos 3D (10_MAESTRO_REALISMO_L4.blend · Colab T4) + Mejoramiento IA Nano Banana (Antes / Después)"
+        )
+        stat_3d_label = "3D L4 + IA"
+        stat_fmt_val = "16:9"
+        filter_3d_label = f"Solo 3D L4 + IA ({l4_count})"
+        btn_final_label = "Final IA"
+        btn_raw_label = "Render 3D L4"
+        btn_compare_label = "Antes / Después"
+        btn_compare_v1_label = "v1.0 vs v2.0"
+        m_btn_final = "Final IA"
+        m_btn_raw = "3D L4"
+        m_btn_compare = "Comparar"
+        m_btn_compare_v1 = "v1 vs v2"
+        card_tag_3d = "3D L4 + Nano Banana"
+        card_tag_sky = "Nano Banana · Apertura"
+        compare_left_tag = "◀ Render 3D L4 (10_MAESTRO)"
+        compare_right_tag = "Final IA (Nano Banana) ▶"
+        compare_v1_left_tag = "◀ Storyboard v1.0"
+        compare_v1_right_tag = "Storyboard 2.0 ▶"
+        footer_pipeline = (
+            "Pipeline: <code>10_MAESTRO_REALISMO_L4.blend</code> (solo lectura) → "
+            "Colab GPU T4 (<code>Blender 4.5.9 + AgX + OIDN</code>) → Mejoramiento IA Nano Banana 16:9 → "
+            "HTML interactivo Antes/Después offline (apertura 1.1–1.4: Nano Banana)."
+        )
+        print_note = ""
+
     payload_json = json.dumps(
         {
             "scenes": SCENES_CATALOG,
             "continuity": CONTINUITY_MAP,
             "tomas": TOMAS_META,
-            "shots": SHOTS,
+            "shots": eff_shots,
+            "ui": {
+                "is_v2": is_v2,
+                "has_v1": bool(has_v1),
+                "version_label": version_label,
+                "card_tag_3d": card_tag_3d,
+                "card_tag_sky": card_tag_sky,
+                "compare_left_tag": compare_left_tag,
+                "compare_right_tag": compare_right_tag,
+                "compare_v1_left_tag": compare_v1_left_tag,
+                "compare_v1_right_tag": compare_v1_right_tag,
+                "print_note": print_note,
+            },
         },
         ensure_ascii=False,
     )
@@ -604,7 +745,7 @@ def generate_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Storyboard Técnico IUAC — Núcleo Oriente (SVBC Barcelona)</title>
+<title>{page_title}</title>
 <style>
   :root {{
     --bg: #07101f;
@@ -992,22 +1133,26 @@ def generate_html() -> str:
   .media-box img.layer-final {{
     z-index: 2;
   }}
-  .media-box .raw-wrap {{
+  .media-box .raw-wrap,
+  .media-box .v1-wrap {{
     position: absolute;
     inset: 0;
     z-index: 3;
     overflow: hidden;
     clip-path: inset(0 50% 0 0);
     pointer-events: none;
+    display: none;
   }}
-  .media-box .raw-wrap img {{
+  .media-box .raw-wrap img,
+  .media-box .v1-wrap img {{
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }}
-  .compare-handle {{
+  .compare-handle,
+  .compare-v1-handle {{
     position: absolute;
     top: 0;
     bottom: 0;
@@ -1037,7 +1182,8 @@ def generate_html() -> str:
     font-weight: 800;
     box-shadow: 0 4px 14px rgba(0,0,0,0.55);
   }}
-  .compare-input {{
+  .compare-input,
+  .compare-v1-input {{
     position: absolute;
     inset: 0;
     width: 100%;
@@ -1053,12 +1199,19 @@ def generate_html() -> str:
   .media-box.mode-compare.has-raw .compare-input {{
     display: block;
   }}
+  .media-box.mode-compare-v1.has-v1 .v1-wrap,
+  .media-box.mode-compare-v1.has-v1 .compare-v1-handle,
+  .media-box.mode-compare-v1.has-v1 .compare-v1-input {{
+    display: block;
+  }}
   .media-box.mode-compare.has-raw .layer-raw {{ display: none; }}
+  .media-box.mode-compare-v1.has-v1 .layer-raw {{ display: none; }}
   .media-box.mode-raw.has-raw .layer-final {{ display: none; }}
   .media-box.mode-raw.has-raw .raw-wrap {{ display: none; }}
   .media-box.mode-raw.has-raw .layer-raw {{ display: block; z-index: 2; }}
   .media-box.mode-final .layer-raw,
-  .media-box.mode-final .raw-wrap {{ display: none; }}
+  .media-box.mode-final .raw-wrap,
+  .media-box.mode-final .v1-wrap {{ display: none; }}
   .media-box.mode-final .layer-final {{ display: block; }}
 
   /* Floating media badges */
@@ -1089,7 +1242,8 @@ def generate_html() -> str:
   .badge.src-3d {{ background: rgba(16, 185, 129, 0.88); color: #042f2e; border-color: #34d399; }}
   .badge.src-nb {{ background: rgba(56, 189, 248, 0.88); color: #082f49; border-color: #7dd3fc; }}
 
-  .compare-tags {{
+  .compare-tags,
+  .compare-v1-tags {{
     position: absolute;
     bottom: 10px;
     left: 10px;
@@ -1100,6 +1254,7 @@ def generate_html() -> str:
     pointer-events: none;
   }}
   .media-box.mode-compare.has-raw .compare-tags {{ display: flex; }}
+  .media-box.mode-compare-v1.has-v1 .compare-v1-tags {{ display: flex; }}
 
   .zoom-btn {{
     position: absolute;
@@ -1115,7 +1270,8 @@ def generate_html() -> str:
     cursor: pointer;
   }}
   .zoom-btn:hover {{ background: #0284c7; }}
-  .media-box.mode-compare.has-raw .zoom-btn {{ bottom: 38px; }}
+  .media-box.mode-compare.has-raw .zoom-btn,
+  .media-box.mode-compare-v1.has-v1 .zoom-btn {{ bottom: 38px; }}
 
   /* Overlays preview */
   .overlay-layer {{
@@ -1372,7 +1528,7 @@ def generate_html() -> str:
     .prompt-box {{ background: #f8fafc !important; border-color: #cbd5e1 !important; }}
     .prompt-text {{ color: #334155 !important; font-size: 7pt; }}
     .prompt-head {{ color: #0369a1 !important; }}
-    .media-box .raw-wrap, .media-box .compare-handle, .media-box .compare-input, .media-box .compare-tags {{ display: none !important; }}
+    .media-box .raw-wrap, .media-box .v1-wrap, .media-box .compare-handle, .media-box .compare-v1-handle, .media-box .compare-input, .media-box .compare-v1-input, .media-box .compare-tags, .media-box .compare-v1-tags {{ display: none !important; }}
     .media-box .layer-final {{ display: block !important; }}
   }}
 </style>
@@ -1388,8 +1544,8 @@ def generate_html() -> str:
           <img src="img/logos/logo_inac_frente_estudio.png" alt="Logo INAC">
         </div>
         <div>
-          <h1>Storyboard Técnico y Banco de Imágenes — IUAC</h1>
-          <p class="subtitle">Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona · Renders verídicos 3D (10_MAESTRO_REALISMO_L4.blend · Colab T4) + Mejoramiento IA Nano Banana (Antes / Después)</p>
+          <h1>{hero_h1}</h1>
+          <p class="subtitle">{hero_sub}</p>
         </div>
       </div>
     </div>
@@ -1397,8 +1553,8 @@ def generate_html() -> str:
       <div class="stat"><strong>7</strong><span>Tomas</span></div>
       <div class="stat"><strong>{total_shots}</strong><span>Viñetas</span></div>
       <div class="stat"><strong>4:14</strong><span>Duración</span></div>
-      <div class="stat"><strong>{l4_count}</strong><span>3D L4 + IA</span></div>
-      <div class="stat"><strong>16:9</strong><span>Formato</span></div>
+      <div class="stat"><strong>{l4_count}</strong><span>{stat_3d_label}</span></div>
+      <div class="stat"><strong>{stat_fmt_val}</strong><span>Formato</span></div>
     </div>
   </div>
 
@@ -1422,12 +1578,13 @@ def generate_html() -> str:
       <button class="btn" data-filter="t5">T5</button>
       <button class="btn" data-filter="t6">T6</button>
       <button class="btn" data-filter="t7">T7</button>
-      <button class="btn" data-filter="l4">Solo 3D L4 + IA ({l4_count})</button>
+      <button class="btn" data-filter="l4">{filter_3d_label}</button>
     </div>
     <div class="btn-group">
-      <button class="btn active" id="modeFinalBtn" data-mode="final" style="{mode_btns_display}">Final IA</button>
-      <button class="btn" id="modeRawBtn" data-mode="raw" style="{mode_btns_display}">Render 3D L4</button>
-      <button class="btn" id="modeCompareBtn" data-mode="compare" style="{mode_btns_display}">Antes / Después</button>
+      <button class="btn active" id="modeFinalBtn" data-mode="final" style="{mode_btns_display}">{btn_final_label}</button>
+      <button class="btn" id="modeRawBtn" data-mode="raw" style="{mode_btns_display}">{btn_raw_label}</button>
+      <button class="btn" id="modeCompareBtn" data-mode="compare" style="{mode_btns_display}">{btn_compare_label}</button>
+      <button class="btn" id="modeCompareV1Btn" data-mode="compare-v1" style="{v1_btn_display}">{btn_compare_v1_label}</button>
       <button class="btn" id="overlayBtn">Overlays</button>
       <button class="btn gold" id="slideshowBtn">Presentación</button>
       <button class="btn" onclick="window.print()">Imprimir / PDF</button>
@@ -1476,7 +1633,7 @@ def generate_html() -> str:
 
 <footer>
   <span>IUAC Núcleo Oriente · Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona, Anzoátegui, Venezuela.</span>
-  <span>Pipeline: <code>10_MAESTRO_REALISMO_L4.blend</code> (solo lectura) → Colab GPU T4 (<code>Blender 4.5.9 + AgX + OIDN</code>) → Mejoramiento IA Nano Banana 16:9 → HTML interactivo Antes/Después offline (apertura 1.1–1.4: Nano Banana).</span>
+  <span>{footer_pipeline}</span>
 </footer>
 
 <div class="modal" id="modal">
@@ -1488,9 +1645,10 @@ def generate_html() -> str:
       <span class="badge" id="mSrc"></span>
     </div>
     <div class="btn-group">
-      <button class="btn" id="mModeFinal" style="{mode_btns_display}">Final IA</button>
-      <button class="btn" id="mModeRaw" style="{mode_btns_display}">3D L4</button>
-      <button class="btn" id="mModeCompare" style="{mode_btns_display}">Comparar</button>
+      <button class="btn" id="mModeFinal" style="{mode_btns_display}">{m_btn_final}</button>
+      <button class="btn" id="mModeRaw" style="{mode_btns_display}">{m_btn_raw}</button>
+      <button class="btn" id="mModeCompare" style="{mode_btns_display}">{m_btn_compare}</button>
+      <button class="btn" id="mModeCompareV1" style="{v1_btn_display}">{m_btn_compare_v1}</button>
       <button class="btn" id="mOverlays">Overlays</button>
       <button class="btn" id="mClose">Cerrar (Esc)</button>
     </div>
@@ -1563,18 +1721,33 @@ function overlayHtml(ov) {{
 function buildMediaInner(shot, mode, isModal = false) {{
   const finalSrc = `img/final/${{shot.id}}.jpg`;
   const rawSrc = `img/raw/${{shot.id}}_raw.jpg`;
-  const effMode = shot.has_raw ? mode : "final";
+  const v1Src = `img/v1/${{shot.id}}.jpg`;
+  const hasV1 = Boolean(DATA.ui && DATA.ui.has_v1);
+  const lazyAttr = isModal ? "" : ' loading="lazy"';
+  let effMode = mode;
+  if (effMode === "compare-v1" && !hasV1) effMode = "final";
+  if ((effMode === "raw" || effMode === "compare") && !shot.has_raw) effMode = "final";
+  const badgeTxt = shot.is_3d_l4 ? DATA.ui.card_tag_3d : DATA.ui.card_tag_sky;
   return `
-    <div class="media-box mode-${{effMode}} ${{shot.has_raw ? "has-raw" : ""}}" data-shot="${{shot.id}}" data-mode="${{effMode}}">
-      <img class="layer-final" src="${{finalSrc}}" alt="Viñeta ${{shot.code}} Final">
+    <div class="media-box mode-${{effMode}} ${{shot.has_raw ? "has-raw" : ""}} ${{hasV1 ? "has-v1" : ""}}" data-shot="${{shot.id}}" data-mode="${{effMode}}">
+      <img class="layer-final"${{lazyAttr}} src="${{finalSrc}}" alt="Viñeta ${{shot.code}} Final">
       ${{shot.has_raw ? `
-        <img class="layer-raw" src="${{rawSrc}}" alt="Viñeta ${{shot.code}} Render 3D">
-        <div class="raw-wrap"><img src="${{rawSrc}}" alt="Viñeta ${{shot.code}} Render 3D Comparar"></div>
+        <img class="layer-raw"${{lazyAttr}} src="${{rawSrc}}" alt="Viñeta ${{shot.code}} Render 3D">
+        <div class="raw-wrap"><img${{lazyAttr}} src="${{rawSrc}}" alt="Viñeta ${{shot.code}} Render 3D Comparar"></div>
         <div class="compare-handle"><div class="compare-knob">↔</div></div>
         <input class="compare-input" type="range" min="0" max="100" value="50" aria-label="Comparar Render 3D vs Final">
         <div class="compare-tags">
-          <span class="badge">◀ Render 3D L4 (10_MAESTRO)</span>
-          <span class="badge">Final IA (Nano Banana) ▶</span>
+          <span class="badge">${{escHtml(DATA.ui.compare_left_tag)}}</span>
+          <span class="badge">${{escHtml(DATA.ui.compare_right_tag)}}</span>
+        </div>
+      ` : ""}}
+      ${{hasV1 ? `
+        <div class="v1-wrap"><img${{lazyAttr}} src="${{v1Src}}" alt="Viñeta ${{shot.code}} Storyboard v1.0"></div>
+        <div class="compare-v1-handle"><div class="compare-knob">↔</div></div>
+        <input class="compare-v1-input" type="range" min="0" max="100" value="50" aria-label="Comparar v1.0 vs v2.0">
+        <div class="compare-v1-tags">
+          <span class="badge">${{escHtml(DATA.ui.compare_v1_left_tag)}}</span>
+          <span class="badge">${{escHtml(DATA.ui.compare_v1_right_tag)}}</span>
         </div>
       ` : ""}}
       <div class="m-badges">
@@ -1582,7 +1755,7 @@ function buildMediaInner(shot, mode, isModal = false) {{
           <span class="badge code">${{shot.code}}</span>
           <span class="badge">${{shot.time}}</span>
         </div>
-        <span class="badge ${{shot.is_3d_l4 ? "src-3d" : "src-nb"}}">${{shot.is_3d_l4 ? "3D L4 + Nano Banana" : "Nano Banana · Apertura"}}</span>
+        <span class="badge ${{shot.is_3d_l4 ? "src-3d" : "src-nb"}}">${{escHtml(badgeTxt)}}</span>
       </div>
       ${{isModal ? "" : `<button class="zoom-btn" data-open="${{shot.id}}">Ampliar</button>`}}
       ${{overlayHtml(shot.overlay)}}
@@ -1598,6 +1771,16 @@ function bindCompareSliders(scope) {{
       const rw = box.querySelector(".raw-wrap");
       const hd = box.querySelector(".compare-handle");
       if (rw) rw.style.clipPath = `inset(0 ${{100 - v}}% 0 0)`;
+      if (hd) hd.style.left = `${{v}}%`;
+    }});
+  }});
+  scope.querySelectorAll(".compare-v1-input").forEach(inp => {{
+    inp.addEventListener("input", () => {{
+      const box = inp.closest(".media-box");
+      const v = inp.value;
+      const vw = box.querySelector(".v1-wrap");
+      const hd = box.querySelector(".compare-v1-handle");
+      if (vw) vw.style.clipPath = `inset(0 ${{100 - v}}% 0 0)`;
       if (hd) hd.style.left = `${{v}}%`;
     }});
   }});
@@ -1666,11 +1849,11 @@ function renderTomas() {{
                   <h3 class="card-title">${{s.code}} — ${{escHtml(s.title)}}</h3>
                   <div class="card-meta">${{escHtml(s.source_note)}} · Lente ${{escHtml(s.lens)}} · [${{s.esc}}]</div>
                 </div>
-                ${{s.has_raw ? `
+                ${{(s.has_raw || (DATA.ui && DATA.ui.has_v1)) ? `
                   <div class="card-toggle" data-card-toggle="${{s.id}}">
                     <button data-cm="final" class="on">Final</button>
-                    <button data-cm="raw">3D</button>
-                    <button data-cm="compare">↔</button>
+                    ${{s.has_raw ? `<button data-cm="raw">3D</button><button data-cm="compare">↔</button>` : ""}}
+                    ${{(DATA.ui && DATA.ui.has_v1) ? `<button data-cm="compare-v1">v1↔v2</button>` : ""}}
                   </div>
                 ` : ""}}
               </div>
@@ -1698,7 +1881,7 @@ function renderTomas() {{
       const box = card.querySelector(".media-box");
       const m = btn.dataset.cm;
       wrap.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
-      box.classList.remove("mode-final", "mode-raw", "mode-compare");
+      box.classList.remove("mode-final", "mode-raw", "mode-compare", "mode-compare-v1");
       box.classList.add("mode-" + m);
       box.dataset.mode = m;
     }});
@@ -1736,16 +1919,21 @@ function applyGlobalMode(mode) {{
   document.getElementById("modeFinalBtn").classList.toggle("active", mode === "final");
   document.getElementById("modeRawBtn").classList.toggle("active", mode === "raw");
   document.getElementById("modeCompareBtn").classList.toggle("active", mode === "compare");
+  const cv1Btn = document.getElementById("modeCompareV1Btn");
+  if (cv1Btn) cv1Btn.classList.toggle("active", mode === "compare-v1");
+  const hasV1 = Boolean(DATA.ui && DATA.ui.has_v1);
   document.querySelectorAll(".shot-card").forEach(card => {{
     const hasRaw = card.dataset.raw === "1";
-    const eff = hasRaw ? mode : "final";
+    let eff = mode;
+    if (eff === "compare-v1" && !hasV1) eff = "final";
+    else if ((eff === "raw" || eff === "compare") && !hasRaw) eff = "final";
     const box = card.querySelector(".media-box");
-    box.classList.remove("mode-final", "mode-raw", "mode-compare");
+    box.classList.remove("mode-final", "mode-raw", "mode-compare", "mode-compare-v1");
     box.classList.add("mode-" + eff);
     box.dataset.mode = eff;
     const tog = card.querySelector(".card-toggle");
     if (tog) {{
-      tog.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.cm === mode));
+      tog.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.cm === eff));
     }}
   }});
 }}
@@ -1768,7 +1956,10 @@ function applyFilter(f) {{
 
 function renderModal() {{
   const s = DATA.shots[modalIdx];
-  const eff = s.has_raw ? modalMode : "final";
+  const hasV1 = Boolean(DATA.ui && DATA.ui.has_v1);
+  let eff = modalMode;
+  if (eff === "compare-v1" && !hasV1) eff = "final";
+  else if ((eff === "raw" || eff === "compare") && !s.has_raw) eff = "final";
   document.getElementById("mCode").textContent = s.code;
   document.getElementById("mTitle").textContent = s.title;
   document.getElementById("mTime").textContent = s.time;
@@ -1778,6 +1969,11 @@ function renderModal() {{
   document.getElementById("mModeFinal").classList.toggle("active", eff === "final");
   document.getElementById("mModeRaw").classList.toggle("active", eff === "raw");
   document.getElementById("mModeCompare").classList.toggle("active", eff === "compare");
+  const mcv1 = document.getElementById("mModeCompareV1");
+  if (mcv1) {{
+    mcv1.classList.toggle("active", eff === "compare-v1");
+    mcv1.disabled = !hasV1;
+  }}
   document.getElementById("mModeRaw").disabled = !s.has_raw;
   document.getElementById("mModeCompare").disabled = !s.has_raw;
   const frame = document.getElementById("mFrame");
@@ -1809,6 +2005,8 @@ document.querySelectorAll("#filterGroup .btn").forEach(b => b.addEventListener("
 document.getElementById("modeFinalBtn").addEventListener("click", () => applyGlobalMode("final"));
 document.getElementById("modeRawBtn").addEventListener("click", () => applyGlobalMode("raw"));
 document.getElementById("modeCompareBtn").addEventListener("click", () => applyGlobalMode("compare"));
+const _cv1Global = document.getElementById("modeCompareV1Btn");
+if (_cv1Global) _cv1Global.addEventListener("click", () => applyGlobalMode("compare-v1"));
 document.getElementById("overlayBtn").addEventListener("click", toggleOverlays);
 document.getElementById("mOverlays").addEventListener("click", toggleOverlays);
 document.getElementById("slideshowBtn").addEventListener("click", () => openModal(0));
@@ -1818,6 +2016,8 @@ document.getElementById("mNext").addEventListener("click", () => {{ modalIdx = (
 document.getElementById("mModeFinal").addEventListener("click", () => {{ modalMode = "final"; renderModal(); }});
 document.getElementById("mModeRaw").addEventListener("click", () => {{ modalMode = "raw"; renderModal(); }});
 document.getElementById("mModeCompare").addEventListener("click", () => {{ modalMode = "compare"; renderModal(); }});
+const _cv1Modal = document.getElementById("mModeCompareV1");
+if (_cv1Modal) _cv1Modal.addEventListener("click", () => {{ modalMode = "compare-v1"; renderModal(); }});
 
 document.addEventListener("keydown", e => {{
   if (!document.getElementById("modal").classList.contains("open")) return;
@@ -1827,8 +2027,13 @@ document.addEventListener("keydown", e => {{
   else if (e.key.toLowerCase() === "o") toggleOverlays();
   else if (e.key.toLowerCase() === "c") {{
     const s = DATA.shots[modalIdx];
-    if (!s.has_raw) return;
-    modalMode = modalMode === "final" ? "raw" : (modalMode === "raw" ? "compare" : "final");
+    const hasV1 = Boolean(DATA.ui && DATA.ui.has_v1);
+    const modes = ["final"];
+    if (s.has_raw) modes.push("raw", "compare");
+    if (hasV1) modes.push("compare-v1");
+    if (modes.length <= 1) return;
+    const cur = modes.indexOf(modalMode);
+    modalMode = modes[(cur + 1) % modes.length];
     renderModal();
   }}
 }});
@@ -1838,12 +2043,18 @@ document.addEventListener("keydown", e => {{
 """
 
 
-def verify_output() -> dict[str, Any]:
+def verify_output(
+    out_root: Path | None = None,
+    has_v1: bool = False,
+    version_label: str = "",
+) -> dict[str, Any]:
+    eff_out = out_root if out_root is not None else OUT_ROOT
     errors = []
     final_ok = 0
     raw_ok = 0
+    v1_ok = 0
     for s in SHOTS:
-        fp = OUT_ROOT / "img" / "final" / f"{s['id']}.jpg"
+        fp = eff_out / "img" / "final" / f"{s['id']}.jpg"
         if not fp.is_file():
             errors.append(f"Falta final: {fp.name}")
         else:
@@ -1859,7 +2070,7 @@ def verify_output() -> dict[str, Any]:
                 errors.append(f"Ratio no 16:9 ({ratio:.3f}): {fp.name}")
             final_ok += 1
         if s["has_raw"]:
-            rp = OUT_ROOT / "img" / "raw" / f"{s['id']}_raw.jpg"
+            rp = eff_out / "img" / "raw" / f"{s['id']}_raw.jpg"
             if not rp.is_file():
                 errors.append(f"Falta raw: {rp.name}")
             else:
@@ -1874,82 +2085,145 @@ def verify_output() -> dict[str, Any]:
                 if abs(ratio - (16.0 / 9.0)) > 0.04:
                     errors.append(f"Ratio raw no 16:9 ({ratio:.3f}): {rp.name}")
                 raw_ok += 1
+        if has_v1:
+            vp = eff_out / "img" / "v1" / f"{s['id']}.jpg"
+            if not vp.is_file():
+                errors.append(f"Falta v1: {vp.name}")
+            else:
+                sz = vp.stat().st_size
+                with Image.open(vp) as im:
+                    im.verify()
+                with Image.open(vp) as im:
+                    w, h = im.size
+                    ratio = w / float(h)
+                if sz < 20_000:
+                    errors.append(f"v1 muy pequeno ({sz}B): {vp.name}")
+                if abs(ratio - (16.0 / 9.0)) > 0.04:
+                    errors.append(f"Ratio v1 no 16:9 ({ratio:.3f}): {vp.name}")
+                v1_ok += 1
 
     logos_ok = 0
     for ln in ("logo_iuac_tight.png", "logo_inac_frente_estudio.png"):
-        lp = OUT_ROOT / "img" / "logos" / ln
+        lp = eff_out / "img" / "logos" / ln
         if lp.is_file() and lp.stat().st_size > 1000:
             logos_ok += 1
         else:
             errors.append(f"Falta logo: {ln}")
 
-    html_p = OUT_ROOT / "index.html"
-    fallback_p = OUT_ROOT / "index_v2.html"
-    html_ok = (html_p.is_file() and html_p.stat().st_size >= 10_000) or (
-        fallback_p.is_file() and fallback_p.stat().st_size >= 10_000
-    )
+    html_p = eff_out / "index.html"
+    fallback_p = eff_out / "index_v2.html"
+    active_html = html_p if (html_p.is_file() and html_p.stat().st_size >= 10_000) else fallback_p
+    html_ok = active_html.is_file() and active_html.stat().st_size >= 10_000
     if not html_ok:
         errors.append("index.html ausente o incompleto")
+    elif version_label:
+        html_txt = active_html.read_text(encoding="utf-8")
+        forbidden_hits = re.findall(r"L10|10_MAESTRO|11_MAESTRO|3D L4", html_txt)
+        if forbidden_hits:
+            errors.append(f"Codigos tecnicos prohibidos en HTML ({len(forbidden_hits)}): {sorted(set(forbidden_hits))}")
 
-    res = {
+    res: dict[str, Any] = {
         "final_ok": final_ok,
         "raw_ok": raw_ok,
         "logos_ok": logos_ok,
         "errors": errors,
         "ok": len(errors) == 0,
     }
+    if has_v1:
+        res["v1_ok"] = v1_ok
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return res
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--raw-dir", default=str(RAW_DIR))
+    ap.add_argument("--final-dir", default=str(FINAL_DIR))
+    ap.add_argument("--out-dir", default=str(OUT_ROOT))
+    ap.add_argument("--max-w", type=int, default=1280)
+    ap.add_argument("--jpg-quality", type=int, default=92)
+    ap.add_argument("--version-label", default="")
+    ap.add_argument("--compare-v1-dir", default="")
+    ap.add_argument("--report-json", default="")
     ap.add_argument("--verify-only", action="store_true")
     ap.add_argument("--backup-drive", action="store_true")
     ap.add_argument("--allow-partial", action="store_true")
     args = ap.parse_args()
 
+    raw_dir = Path(args.raw_dir)
+    final_dir = Path(args.final_dir)
+    out_root = Path(args.out_dir)
+    compare_v1_dir = Path(args.compare_v1_dir) if args.compare_v1_dir else None
+    has_v1 = bool(compare_v1_dir is not None)
+    report_json = Path(args.report_json) if args.report_json else None
+    version_label = str(args.version_label or "").strip()
+
     if args.verify_only:
-        res = verify_output()
+        res = verify_output(out_root=out_root, has_v1=has_v1, version_label=version_label)
         return 0 if res["ok"] else 1
 
-    (OUT_ROOT / "img" / "final").mkdir(parents=True, exist_ok=True)
-    (OUT_ROOT / "img" / "raw").mkdir(parents=True, exist_ok=True)
-    for stale_raw in (OUT_ROOT / "img" / "raw").glob("*_raw.jpg"):
+    runtime_shots = _build_runtime_shots(version_label=version_label, report_json=report_json)
+
+    (out_root / "img" / "final").mkdir(parents=True, exist_ok=True)
+    (out_root / "img" / "raw").mkdir(parents=True, exist_ok=True)
+    for stale_raw in (out_root / "img" / "raw").glob("*_raw.jpg"):
         stale_raw.unlink(missing_ok=True)
-    (OUT_ROOT / "img" / "logos").mkdir(parents=True, exist_ok=True)
+    (out_root / "img" / "logos").mkdir(parents=True, exist_ok=True)
+    if has_v1:
+        (out_root / "img" / "v1").mkdir(parents=True, exist_ok=True)
+        for stale_v1 in (out_root / "img" / "v1").glob("*.jpg"):
+            stale_v1.unlink(missing_ok=True)
 
     # Logos
     if LOGO_IUAC_SRC.is_file():
-        shutil.copy2(LOGO_IUAC_SRC, OUT_ROOT / "img" / "logos" / "logo_iuac_tight.png")
+        shutil.copy2(LOGO_IUAC_SRC, out_root / "img" / "logos" / "logo_iuac_tight.png")
     if LOGO_INAC_SRC.is_file():
-        shutil.copy2(LOGO_INAC_SRC, OUT_ROOT / "img" / "logos" / "logo_inac_frente_estudio.png")
+        shutil.copy2(LOGO_INAC_SRC, out_root / "img" / "logos" / "logo_inac_frente_estudio.png")
 
     # Exportar JPEGs optimizados
-    for s in SHOTS:
-        src_f = FINAL_DIR / f"{s['id']}.png"
-        dst_f = OUT_ROOT / "img" / "final" / f"{s['id']}.jpg"
+    raw_q = min(95, max(85, int(args.jpg_quality) - 2))
+    v1_max_w = min(1920, int(args.max_w))
+    for s in runtime_shots:
+        src_f = final_dir / f"{s['id']}.png"
+        dst_f = out_root / "img" / "final" / f"{s['id']}.jpg"
         if src_f.is_file():
-            info = _save_jpg(src_f, dst_f, max_w=1280, quality=92)
+            info = _save_jpg(src_f, dst_f, max_w=int(args.max_w), quality=int(args.jpg_quality))
             print(f"[HTML] final {s['id']}: {info}")
         elif not args.allow_partial:
             raise FileNotFoundError(f"Falta imagen final: {src_f}")
 
         if s["has_raw"]:
-            src_r = RAW_DIR / f"{s['id']}_raw.png"
-            dst_r = OUT_ROOT / "img" / "raw" / f"{s['id']}_raw.jpg"
+            src_r = raw_dir / f"{s['id']}_raw.png"
+            dst_r = out_root / "img" / "raw" / f"{s['id']}_raw.jpg"
             if src_r.is_file():
-                info = _save_jpg(src_r, dst_r, max_w=1280, quality=90)
+                info = _save_jpg(src_r, dst_r, max_w=int(args.max_w), quality=raw_q)
                 print(f"[HTML] raw   {s['id']}: {info}")
             elif not args.allow_partial:
                 raise FileNotFoundError(f"Falta render raw: {src_r}")
 
-    _build_final_contact_sheet()
+        if has_v1 and compare_v1_dir is not None:
+            src_v1 = compare_v1_dir / f"{s['id']}.png"
+            dst_v1 = out_root / "img" / "v1" / f"{s['id']}.jpg"
+            if src_v1.is_file():
+                info = _save_jpg(src_v1, dst_v1, max_w=v1_max_w, quality=90)
+                print(f"[HTML] v1    {s['id']}: {info}")
+            elif not args.allow_partial:
+                raise FileNotFoundError(f"Falta imagen v1: {src_v1}")
 
-    html_p = OUT_ROOT / "index.html"
-    fallback_html = OUT_ROOT / "index_v2.html"
-    tmp_html = OUT_ROOT / "index.html.tmp"
-    tmp_html.write_text(generate_html(), encoding="utf-8")
+    _build_final_contact_sheet(final_dir=final_dir, shots=runtime_shots, version_label=version_label)
+
+    html_p = out_root / "index.html"
+    fallback_html = out_root / "index_v2.html"
+    tmp_html = out_root / "index.html.tmp"
+    tmp_html.write_text(
+        generate_html(
+            shots=runtime_shots,
+            version_label=version_label,
+            has_v1=has_v1,
+            max_w=int(args.max_w),
+        ),
+        encoding="utf-8",
+    )
     used_fallback = False
     try:
         tmp_html.replace(html_p)
@@ -1960,22 +2234,23 @@ def main() -> int:
         used_fallback = True
         print(f"[HTML] AVISO: index.html bloqueado por navegador abierto; escrito en {fallback_html} ({fallback_html.stat().st_size / 1024:.1f} KB)")
 
-    res = verify_output()
+    res = verify_output(out_root=out_root, has_v1=has_v1, version_label=version_label)
     if not res["ok"] and not args.allow_partial:
         return 1
 
-    if args.backup_drive and DRIVE_BACKUP.parent.is_dir():
-        if DRIVE_BACKUP.exists():
-            shutil.rmtree(DRIVE_BACKUP)
-        shutil.copytree(OUT_ROOT, DRIVE_BACKUP, ignore=shutil.ignore_patterns("index.html.tmp"))
+    drive_dst = DRIVE_BACKUP.parent / out_root.name
+    if args.backup_drive and drive_dst.parent.is_dir():
+        if drive_dst.exists():
+            shutil.rmtree(drive_dst)
+        shutil.copytree(out_root, drive_dst, ignore=shutil.ignore_patterns("index.html.tmp"))
         if used_fallback or (
             fallback_html.is_file()
             and html_p.is_file()
             and fallback_html.stat().st_mtime > html_p.stat().st_mtime
         ):
-            shutil.copy2(fallback_html, DRIVE_BACKUP / "index.html")
-            (DRIVE_BACKUP / "index_v2.html").unlink(missing_ok=True)
-        print(f"[HTML] Respaldado en Google Drive: {DRIVE_BACKUP}")
+            shutil.copy2(fallback_html, drive_dst / "index.html")
+            (drive_dst / "index_v2.html").unlink(missing_ok=True)
+        print(f"[HTML] Respaldado en Google Drive: {drive_dst}")
 
     return 0
 

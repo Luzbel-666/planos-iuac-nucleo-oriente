@@ -1353,3 +1353,38 @@ def test_storyboard_2_0_colab_notebook_contract() -> None:
     assert "--repo-dir" in raw
     assert "runtime.unassign()" in raw
     assert not re.search(r'denoiser\s*=\s*["\']OPTIX["\']', raw, re.IGNORECASE)
+
+
+def test_build_storyboard_html_v2_clean_and_backward_compatible() -> None:
+    sb_dir = REPO_ROOT / "scripts" / "storyboard"
+    if str(sb_dir) not in sys.path:
+        sys.path.insert(0, str(sb_dir))
+    import build_storyboard_html  # noqa: E402
+
+    orig_note = build_storyboard_html.SHOTS[4]["source_note"]
+    v2_shots = build_storyboard_html._build_runtime_shots("Storyboard 2.0", None)
+    assert len(v2_shots) == 48
+    # Global SHOTS no debe mutarse
+    assert build_storyboard_html.SHOTS[4]["source_note"] == orig_note
+    by_id = {s["id"]: s for s in v2_shots}
+    assert by_id["v1_1"]["source_note"] == "Apertura Cielo · Nano Banana 16:9"
+    assert by_id["v2_2"]["source_note"] == "Blender 4.5.9 LTS · AgX · 4K · Texturas 4K · 256 spp"
+    assert by_id["v5_6"]["source_note"] == "Blender 4.5.9 LTS · AgX · 4K · Texturas 4K · 384 spp"
+    assert by_id["v6_4"]["source_note"] == "Blender 4.5.9 LTS · AgX · 4K · Texturas 4K · 512 spp"
+
+    html_v2 = build_storyboard_html.generate_html(
+        shots=v2_shots,
+        version_label="Storyboard 2.0",
+        has_v1=True,
+        max_w=3840,
+    )
+    assert "Storyboard 2.0" in html_v2
+    assert "compare-v1" in html_v2
+    assert "4K 16:9" in html_v2
+    assert 'loading="lazy"' in html_v2
+    assert not re.search(r"L10|10_MAESTRO|11_MAESTRO|3D L4", html_v2)
+
+    html_v1 = build_storyboard_html.generate_html()
+    assert "Storyboard Técnico y Banco de Imágenes — IUAC" in html_v1
+    assert "10_MAESTRO_REALISMO_L4.blend" in html_v1
+    assert 'id="modeCompareV1Btn" data-mode="compare-v1" style="display:none;"' in html_v1

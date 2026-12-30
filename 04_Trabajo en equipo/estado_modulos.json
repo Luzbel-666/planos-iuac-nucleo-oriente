@@ -1,5 +1,5 @@
 {
-  "ultima_actualizacion": "2026-12-29",
+  "ultima_actualizacion": "2026-12-30",
   "carpeta_drive_activa": "https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-",
   "carpeta_drive_archivada_2026_12_21": "https://drive.google.com/drive/folders/1D8zPVVr6UeqOEde79PSjfuVcqngWub9c",
   "modulos": {
@@ -358,6 +358,37 @@
       "rclone_oauth_pending_user_reconnect": true,
       "reporte_final": "04_Trabajo en equipo/00_Integracion_Final/reporte_optimizacion_flujo_v2.json",
       "notas": "Fases 0-6 ejecutadas 100% en local (0 CU). Export incremental verificado (2da pasada L10: reused=2359, new=0, 0.0 MB, missing=0, packed=0). Gate 0 PASS (6/6), Gate 2 8/8 PASS (28.32 s), Gate 3 24/26 nominal (packed=0, missing=0, exr32=0, subsurf>=2=0, 266.71 MB), Gate 3B 6/6 PASS (21 s, exposed=0.56%, intrusions=0, 97/97 Empties visibles), Gate 3.5 PASS (163.24 s con fallback automatico EEVEE -> CYCLES_CPU_FAST ante crash ig75icd64.dll). Pendiente reconexion OAuth interactiva de usuario: `rclone config reconnect gdrive_iuac:`."
+    },
+    "STORYBOARD_2_0": {
+      "nombre": "Storyboard 2.0 — 44/44 Renders 3D Nativos 4K UHD (AgX · 256/384/512 spp) + HTML Interactivo 2.0 y Renders Mejores",
+      "responsable": "Coordinación / Pool 6x Tesla T4",
+      "rama_git": "main",
+      "estado": "completado_validado_4k_agx",
+      "qa_aprobado": true,
+      "resolucion_3d": "3840x2160",
+      "total_vinetas": 48,
+      "tomas_3d_renderizadas": 44,
+      "tomas_apertura_cielo": 4,
+      "blender_render_version": "4.5.9 LTS",
+      "view_transform": "AgX",
+      "look": "AgX - Medium High Contrast",
+      "tex_limit": "OFF",
+      "denoiser": "OPENIMAGEDENOISE",
+      "backend_used": "OPTIX",
+      "tiers": {
+        "EXTERIOR_HERO_256": 14,
+        "INTERIOR_HERO_384": 20,
+        "INTERIOR_FLAGSHIP_512": 10
+      },
+      "max_ram_peak_mb": 9514.9,
+      "max_vram_peak_mb": 6347.6,
+      "total_render_seconds": 43188.76,
+      "magenta_pct_max": 0.0,
+      "gate4_failures": 0,
+      "reporte_json": "renders/storyboard_2_0/reporte_storyboard_2_0.json",
+      "html_entregable": "01_Entregables y Finales/Storyboard_2_0/index.html",
+      "renders_mejores_dir": "01_Entregables y Finales/Renders_Mejores/",
+      "notas": "Renderizado 100% en Pool colaborativo de 6x Colab Tesla T4 (0 fallos, 6/6 desconectadas automaticamente al drenar pending/). 15/15 portadas hero en Renders_Mejores/ (PNG 4K nativos sin perdida). Comparador interactivo v1.0 vs v2.0 y 3D Puro vs Final incluido en Storyboard_2_0/index.html (sin codigos tecnicos en entregables). Nota QA visual transparente: 41/44 tomas impecables (incluyendo v6_3 persianas a mitad, v6_4/v6_5/v6_6 proyectores 360 TWR y v6_7 atardecer); 3 tomas secundarias (v5_6 jamba blanca ~42% izquierda, v5_8 porton azul en sombra mean_luma=0.0987, v5_12 manchas oxido/envejecido existentes en pasillo Piso 2) quedan documentadas como candidatas opcionales a re-render selectivo rapido."
     }
   }
 }
