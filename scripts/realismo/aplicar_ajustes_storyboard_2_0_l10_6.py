@@ -1213,6 +1213,199 @@ def fix_v5_8_portico_lighting(root: bpy.types.Object) -> dict[str, Any]:
     return {"plafon_energy": 155.0, "pasaje_fill_energy": 120.0, "added_led": l_name}
 
 
+def fix_staircase_oneway_blue_mirror_glass() -> dict[str, Any]:
+    """Configura vidrio espejo azul unidireccional en los 19 ventanales de la escalera/torre."""
+    target_names = [
+        *(f"Torre_Vidrio_N{n}_P{p}" for n in (1, 2, 3) for p in (1, 2, 3, 4)),
+        *(f"Torre_Ventana_LatDerA_N{n}_Vidrio" for n in (1, 2, 3)),
+        *(f"Torre_Ventana_LatDerB_N{n}_Vidrio" for n in (1, 2, 3)),
+        "PA_Terr_Ventanal_3Panos_Vidrio",
+    ]
+
+    # 1. Material cara exterior: espejo azul arquitectonico opaco desde afuera, transparente desde atras (Backfacing)
+    mat_ext_name = "Vidrio_Espejo_Escalera_Ext_L10_6"
+    mat_ext = bpy.data.materials.get(mat_ext_name) or bpy.data.materials.new(mat_ext_name)
+    mat_ext.use_nodes = True
+    nte = mat_ext.node_tree
+    nte.nodes.clear()
+    out_e = nte.nodes.new("ShaderNodeOutputMaterial")
+    out_e.location = (920, 0)
+    geom_e = nte.nodes.new("ShaderNodeNewGeometry")
+    geom_e.location = (-860, -140)
+    noise_e = nte.nodes.new("ShaderNodeTexNoise")
+    noise_e.location = (-640, -280)
+    noise_e.inputs["Scale"].default_value = 0.45
+    noise_e.inputs["Detail"].default_value = 1.5
+    bump_e = nte.nodes.new("ShaderNodeBump")
+    bump_e.location = (-400, -280)
+    bump_e.inputs["Strength"].default_value = 0.002
+    bump_e.inputs["Distance"].default_value = 0.01
+    nte.links.new(geom_e.outputs["Position"], noise_e.inputs["Vector"])
+    nte.links.new(noise_e.outputs["Fac"], bump_e.inputs["Height"])
+
+    lw_e = nte.nodes.new("ShaderNodeLayerWeight")
+    lw_e.location = (-640, 180)
+    lw_e.inputs["Blend"].default_value = 0.5
+    pow_e = nte.nodes.new("ShaderNodeMath")
+    pow_e.operation = "POWER"
+    pow_e.location = (-420, 180)
+    pow_e.inputs[1].default_value = 2.2
+    mr_e = nte.nodes.new("ShaderNodeMapRange")
+    mr_e.clamp = True
+    mr_e.location = (-200, 180)
+    mr_e.inputs["From Min"].default_value = 0.0
+    mr_e.inputs["From Max"].default_value = 1.0
+    mr_e.inputs["To Min"].default_value = 0.76
+    mr_e.inputs["To Max"].default_value = 0.98
+    nte.links.new(lw_e.outputs["Facing"], pow_e.inputs[0])
+    nte.links.new(pow_e.outputs["Value"], mr_e.inputs["Value"])
+
+    backing_e = nte.nodes.new("ShaderNodeBsdfPrincipled")
+    backing_e.location = (-120, -40)
+    _set_bsdf_input(backing_e, ("Base Color",), (0.010, 0.042, 0.078, 1.0))
+    _set_bsdf_input(backing_e, ("Metallic",), 0.25)
+    _set_bsdf_input(backing_e, ("Roughness",), 0.04)
+
+    glossy_e = nte.nodes.new("ShaderNodeBsdfGlossy")
+    glossy_e.location = (-120, -320)
+    glossy_e.inputs["Color"].default_value = (0.42, 0.78, 0.96, 1.0)
+    glossy_e.inputs["Roughness"].default_value = 0.012
+    nte.links.new(bump_e.outputs["Normal"], glossy_e.inputs["Normal"])
+
+    mix_mir = nte.nodes.new("ShaderNodeMixShader")
+    mix_mir.location = (220, -60)
+    nte.links.new(mr_e.outputs["Result"], mix_mir.inputs[0])
+    nte.links.new(backing_e.outputs["BSDF"], mix_mir.inputs[1])
+    nte.links.new(glossy_e.outputs["BSDF"], mix_mir.inputs[2])
+
+    tr_back_e = nte.nodes.new("ShaderNodeBsdfTransparent")
+    tr_back_e.location = (220, -280)
+    tr_back_e.inputs["Color"].default_value = (0.96, 0.98, 1.0, 1.0)
+    mix_back_e = nte.nodes.new("ShaderNodeMixShader")
+    mix_back_e.location = (460, -40)
+    nte.links.new(geom_e.outputs["Backfacing"], mix_back_e.inputs[0])
+    nte.links.new(mix_mir.outputs["Shader"], mix_back_e.inputs[1])
+    nte.links.new(tr_back_e.outputs["BSDF"], mix_back_e.inputs[2])
+
+    lp_e = nte.nodes.new("ShaderNodeLightPath")
+    lp_e.location = (220, 220)
+    tr_sun_e = nte.nodes.new("ShaderNodeBsdfTransparent")
+    tr_sun_e.location = (460, -260)
+    tr_sun_e.inputs["Color"].default_value = (0.28, 0.76, 1.0, 1.0)
+    mix_sun_e = nte.nodes.new("ShaderNodeMixShader")
+    mix_sun_e.location = (700, 0)
+    nte.links.new(lp_e.outputs["Is Shadow Ray"], mix_sun_e.inputs[0])
+    nte.links.new(mix_back_e.outputs["Shader"], mix_sun_e.inputs[1])
+    nte.links.new(tr_sun_e.outputs["BSDF"], mix_sun_e.inputs[2])
+    nte.links.new(mix_sun_e.outputs["Shader"], out_e.inputs["Surface"])
+
+    # 2. Material cara interior: vista clara azulada hacia afuera + paso limpio en sombra/backfacing
+    mat_int_name = "Vidrio_Espejo_Escalera_Int_L10_6"
+    mat_int = bpy.data.materials.get(mat_int_name) or bpy.data.materials.new(mat_int_name)
+    mat_int.use_nodes = True
+    nti = mat_int.node_tree
+    nti.nodes.clear()
+    out_i = nti.nodes.new("ShaderNodeOutputMaterial")
+    out_i.location = (900, 0)
+    geom_i = nti.nodes.new("ShaderNodeNewGeometry")
+    geom_i.location = (-860, -140)
+    noise_i = nti.nodes.new("ShaderNodeTexNoise")
+    noise_i.location = (-640, -280)
+    noise_i.inputs["Scale"].default_value = 0.45
+    noise_i.inputs["Detail"].default_value = 1.5
+    bump_i = nti.nodes.new("ShaderNodeBump")
+    bump_i.location = (-400, -280)
+    bump_i.inputs["Strength"].default_value = 0.002
+    bump_i.inputs["Distance"].default_value = 0.01
+    nti.links.new(geom_i.outputs["Position"], noise_i.inputs["Vector"])
+    nti.links.new(noise_i.outputs["Fac"], bump_i.inputs["Height"])
+
+    lw_i = nti.nodes.new("ShaderNodeLayerWeight")
+    lw_i.location = (-640, 180)
+    lw_i.inputs["Blend"].default_value = 0.5
+    pow_i = nti.nodes.new("ShaderNodeMath")
+    pow_i.operation = "POWER"
+    pow_i.location = (-420, 180)
+    pow_i.inputs[1].default_value = 3.0
+    mr_i = nti.nodes.new("ShaderNodeMapRange")
+    mr_i.clamp = True
+    mr_i.location = (-200, 180)
+    mr_i.inputs["From Min"].default_value = 0.0
+    mr_i.inputs["From Max"].default_value = 1.0
+    mr_i.inputs["To Min"].default_value = 0.05
+    mr_i.inputs["To Max"].default_value = 0.30
+    nti.links.new(lw_i.outputs["Facing"], pow_i.inputs[0])
+    nti.links.new(pow_i.outputs["Value"], mr_i.inputs["Value"])
+
+    tr_view_i = nti.nodes.new("ShaderNodeBsdfTransparent")
+    tr_view_i.location = (-120, -40)
+    tr_view_i.inputs["Color"].default_value = (0.22, 0.74, 0.98, 1.0)
+    glossy_i = nti.nodes.new("ShaderNodeBsdfGlossy")
+    glossy_i.location = (-120, -280)
+    glossy_i.inputs["Color"].default_value = (0.50, 0.86, 1.0, 1.0)
+    glossy_i.inputs["Roughness"].default_value = 0.025
+    nti.links.new(bump_i.outputs["Normal"], glossy_i.inputs["Normal"])
+
+    mix_view_i = nti.nodes.new("ShaderNodeMixShader")
+    mix_view_i.location = (220, -60)
+    nti.links.new(mr_i.outputs["Result"], mix_view_i.inputs[0])
+    nti.links.new(tr_view_i.outputs["BSDF"], mix_view_i.inputs[1])
+    nti.links.new(glossy_i.outputs["BSDF"], mix_view_i.inputs[2])
+
+    lp_i = nti.nodes.new("ShaderNodeLightPath")
+    lp_i.location = (0, 260)
+    pass_or_i = nti.nodes.new("ShaderNodeMath")
+    pass_or_i.operation = "MAXIMUM"
+    pass_or_i.location = (260, 220)
+    nti.links.new(lp_i.outputs["Is Shadow Ray"], pass_or_i.inputs[0])
+    nti.links.new(geom_i.outputs["Backfacing"], pass_or_i.inputs[1])
+
+    tr_pass_i = nti.nodes.new("ShaderNodeBsdfTransparent")
+    tr_pass_i.location = (260, -280)
+    tr_pass_i.inputs["Color"].default_value = (0.94, 0.98, 1.0, 1.0)
+    mix_out_i = nti.nodes.new("ShaderNodeMixShader")
+    mix_out_i.location = (600, 0)
+    nti.links.new(pass_or_i.outputs["Value"], mix_out_i.inputs[0])
+    nti.links.new(mix_view_i.outputs["Shader"], mix_out_i.inputs[1])
+    nti.links.new(tr_pass_i.outputs["BSDF"], mix_out_i.inputs[2])
+    nti.links.new(mix_out_i.outputs["Shader"], out_i.inputs["Surface"])
+
+    # 3. Reemplazar slots unicamente en los 19 objetos objetivo
+    updated_objs = []
+    missing_objs = []
+    ext_slots = 0
+    int_slots = 0
+    for nm in target_names:
+        ob = bpy.data.objects.get(nm)
+        if ob is None or ob.type != "MESH" or ob.data is None:
+            missing_objs.append(nm)
+            continue
+        touched = False
+        for slot in ob.material_slots:
+            m = slot.material
+            if m is None:
+                continue
+            if m.name in ("Vidrio_Reflectivo_Azul_Oscuro", mat_ext_name):
+                slot.material = mat_ext
+                ext_slots += 1
+                touched = True
+            elif m.name in ("Vidrio_Azul_Interior_Translucido", mat_int_name):
+                slot.material = mat_int
+                int_slots += 1
+                touched = True
+        if touched:
+            updated_objs.append(nm)
+
+    return {
+        "updated_objects": len(updated_objs),
+        "missing_objects": missing_objs,
+        "ext_slots": ext_slots,
+        "int_slots": int_slots,
+        "mat_ext": mat_ext_name,
+        "mat_int": mat_int_name,
+    }
+
+
 def fix_global_exterior_lighting() -> dict[str, Any]:
     """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
@@ -1272,6 +1465,7 @@ def main() -> int:
     report["fixes"]["img22_v5_6_ceiling_hole"] = fix_v5_6_ceiling_hole(root)
     report["fixes"]["img23_v5_7_reception_glass"] = fix_v5_7_reception_glass()
     report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
+    report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
 
     # Verificar imagenes sin empaquetar validas (sin rutas /tmp huerfanas)

@@ -31,7 +31,7 @@ CURRENT_JSON = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t
 GOLDEN_EXR = REPO_ROOT / "escenas" / "assets" / "textures_4k_hero" / "hdris" / "evening_road_01_puresky_4k_half16_zip.exr"
 
 BATCHES: dict[str, dict[str, Any]] = {
-    "exterior_day": {"shots": ["v1_5", "v2_2", "v2_4", "v4_3"]},
+    "exterior_day": {"shots": ["v1_5", "v2_2", "v2_4", "v2_5", "v4_3"]},
     "staircase_fpv": {"shots": ["v2_6", "v2_7", "v5_8", "v5_9"]},
     "planta_alta": {"shots": ["v3_2", "v3_3", "v3_4", "v3_6", "v5_10", "v5_11"]},
     "pb_02b": {"shots": ["v5_6"]},
@@ -231,6 +231,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v1_5": {"loc": bw(15.0, -45.0, 620.0), "tgt": bw(15.0, 30.0, 0.0), "lens": 28.0, "exp": -0.22},
         "v2_2": {"loc": bw(-44.0, -78.0, 28.0), "tgt": bw(4.0, 8.0, 5.0), "lens": 28.0, "exp": -0.22},
         "v2_4": {"loc": bw(90.0, -10.0, 28.0), "tgt": bw(-8.0, 12.0, 5.0), "lens": 26.0, "exp": -0.22},
+        "v2_5": {"loc": bw(4.5, -16.5, 2.3), "tgt": bw(-1.8, -1.0, 2.6), "lens": 20.0, "exp": -0.22},
         "v4_3": {"loc": bw(-22.0, 74.0, 22.0), "tgt": bw(16.0, 18.0, 4.5), "lens": 24.0, "exp": -0.22},
         "v2_6": {"loc": bw(-2.05, 1.35, 1.55), "tgt": bw(-3.15, -3.40, 2.85), "lens": 18.0, "exp": 0.10},
         "v2_7": {"loc": bw(-4.74, -2.05, 3.88), "tgt": bw(-4.74, 4.48, 5.75), "lens": 20.0, "exp": 0.10},
