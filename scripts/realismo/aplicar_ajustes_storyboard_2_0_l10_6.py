@@ -483,8 +483,8 @@ def fix_v2_6_curved_stair_soffit(root: bpy.types.Object) -> dict[str, Any]:
     return {"hidden_boxy": removed_hidden, "created": [name_soffit, "PB_HallEsc_Tramo2_Viga_Real_L10_6"]}
 
 
-def fix_v2_7_iuac_plaque(root: bpy.types.Object) -> dict[str, Any]:
-    """Img 7 (v2_7): Crea cartel institucional IUAC enmarcado centrado sobre Int3A_Puerta_Doble_Blanca."""
+def fix_v2_7_iuac_plaque(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Img 7 (v2_7): Crea cartel institucional IUAC y sella brecha z=4.19..4.30 en muro Oeste."""
     col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
     sign_img_p = TEX_L10_6 / "iuac_cartel_entrada_pa_2k.png"
     img = _load_image(sign_img_p, "sRGB", pack=False)
@@ -547,7 +547,37 @@ def fix_v2_7_iuac_plaque(root: bpy.types.Object) -> dict[str, Any]:
     ob_p.parent = root
     ob_p.matrix_parent_inverse = Matrix.Identity(4)
     ob_p.matrix_basis = Matrix.Identity(4)
-    return {"sign_img": str(sign_img_p), "frame_z": [z0, z1]}
+
+    # Sellar brecha vertical de 11 cm (z=4.19..4.30) entre PB_HallEsc_MuroO_PB_Blanco e Int2_Torre_Muro_Oeste_Sup_*
+    muro_o_pb = bpy.data.objects.get("PB_HallEsc_MuroO_PB_Blanco")
+    wall_gap_closed_verts = 0
+    if muro_o_pb is not None:
+        wall_gap_closed_verts = _set_mesh_local_z_extremes(muro_o_pb, R, R_inv, new_max_z=4.300, tol=0.05)
+
+    # Raycast de verificacion desde camara v2_7 ignorando cajas volumetricas LD2_Vol
+    saved_vol = []
+    for o in bpy.data.objects:
+        if "LD2_Vol" in o.name:
+            saved_vol.append((o, o.hide_viewport, o.hide_render))
+            o.hide_viewport = True
+            o.hide_render = True
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    cam_o = R @ Vector((-4.74, -2.05, 3.88))
+    ray_d = (R @ Vector((-5.80, 0.30, 4.24)) - cam_o).normalized()
+    hit_c, _loc_c, _nrm_c, _fi_c, ob_c, _m_c = bpy.context.scene.ray_cast(deps, cam_o, ray_d, distance=10.0)
+    corner_hit = ob_c.name if hit_c and ob_c is not None else None
+    for o, hv, hr in saved_vol:
+        o.hide_viewport = hv
+        o.hide_render = hr
+    bpy.context.view_layer.update()
+
+    return {
+        "sign_img": str(sign_img_p),
+        "frame_z": [z0, z1],
+        "wall_gap_closed_verts": wall_gap_closed_verts,
+        "v2_7_corner_ray_hit": corner_hit,
+    }
 
 
 def fix_classrooms_eco_lighting() -> dict[str, Any]:
@@ -1455,7 +1485,7 @@ def main() -> int:
     report["fixes"]["img1_2_v5_9_floor_wainscot"] = fix_v5_9_floor_and_wainscot(root, R, R_inv)
     report["fixes"]["img5_v2_4_east_roof_hole"] = fix_v2_4_east_roof_hole(root)
     report["fixes"]["img6_v2_6_stair_soffit"] = fix_v2_6_curved_stair_soffit(root)
-    report["fixes"]["img7_v2_7_iuac_plaque"] = fix_v2_7_iuac_plaque(root)
+    report["fixes"]["img7_v2_7_iuac_plaque"] = fix_v2_7_iuac_plaque(root, R, R_inv)
     report["fixes"]["img3_8_16_17_classrooms"] = fix_classrooms_eco_lighting()
     report["fixes"]["img9_v5_12_no_rust"] = fix_v5_12_remove_wall_rust()
     report["fixes"]["img15_v4_3_roof_4k"] = fix_v4_3_roof_membrane_4k()
