@@ -1124,3 +1124,232 @@ def test_repair_node_group_named_attr_links_rewires_disabled_vector_to_int() -> 
     # Segunda pasada: idempotente (0 cambios)
     ch2 = gn_fix.repair_node_group_named_attr_links(ng)
     assert ch2 == []
+
+
+# ---------------------------------------------------------------------------
+# Tests Storyboard 2.0 (4K, tiers 256/384/512, Pool 6x T4 y notebook)
+# ---------------------------------------------------------------------------
+def test_storyboard_2_0_presets_and_44_shot_tiers() -> None:
+    ext = set(render_profile.STORYBOARD_2_0_EXTERIOR_256)
+    int_h = set(render_profile.STORYBOARD_2_0_INTERIOR_384)
+    flag = set(render_profile.STORYBOARD_2_0_FLAGSHIP_512)
+    assert len(ext) == 14
+    assert len(int_h) == 20
+    assert len(flag) == 10
+    assert ext.isdisjoint(int_h) and ext.isdisjoint(flag) and int_h.isdisjoint(flag)
+    all_44 = ext | int_h | flag
+    assert len(all_44) == 44
+
+    # Presets en PRESETS_T4
+    p256 = render_profile.PRESETS_T4["EXTERIOR_HERO_256"]
+    p384 = render_profile.PRESETS_T4["INTERIOR_HERO_384"]
+    p512 = render_profile.PRESETS_T4["INTERIOR_FLAGSHIP_512"]
+    assert (p256["samples"], p256["adaptive_threshold"], p256["adaptive_min_samples"]) == (256, 0.008, 48)
+    assert (p384["samples"], p384["adaptive_threshold"], p384["adaptive_min_samples"]) == (384, 0.006, 48)
+    assert (p512["samples"], p512["adaptive_threshold"], p512["adaptive_min_samples"]) == (512, 0.005, 64)
+    assert p256["texture_limit"] == p384["texture_limit"] == p512["texture_limit"] == "OFF"
+    assert p256["denoiser"] == p384["denoiser"] == p512["denoiser"] == "OPENIMAGEDENOISE"
+    assert render_profile.PRESETS_T4["HERO_4K_STILL"]["samples"] == 128
+
+    assert render_profile.resolve_storyboard_quality("v2_2", "storyboard_2_0")["samples"] == 256
+    assert render_profile.resolve_storyboard_quality("v5_6", "storyboard_2_0")["samples"] == 384
+    assert render_profile.resolve_storyboard_quality("v6_4", "storyboard_2_0")["samples"] == 512
+    assert render_profile.resolve_storyboard_quality("v6_4", "qa_128")["samples"] == 128
+
+    # Paridad 1:1 con render_storyboard_l4_t4.py y build_storyboard_html.py
+    sb_dir = REPO_ROOT / "scripts" / "storyboard"
+    if str(sb_dir) not in sys.path:
+        sys.path.insert(0, str(sb_dir))
+    import build_storyboard_html  # noqa: E402
+    import render_storyboard_l4_t4  # noqa: E402
+
+    assert set(render_storyboard_l4_t4.SHOT_ORDER) == all_44
+    assert len(render_storyboard_l4_t4.SHOT_ORDER) == 44
+    assert set(render_storyboard_l4_t4.SHOT_TO_ZONE.keys()) == all_44
+    html_raw_ids = {s["id"] for s in build_storyboard_html.SHOTS if s.get("has_raw")}
+    assert html_raw_ids == all_44
+
+
+def test_pool_manager_enqueue_and_merge_storyboard(tmp_path: Path) -> None:
+    colab_dir = REPO_ROOT / "colab"
+    if str(colab_dir) not in sys.path:
+        sys.path.insert(0, str(colab_dir))
+    import pool_t4_manager  # noqa: E402
+
+    # Crear CURRENT.json simulado en tmp_path
+    cur_p = tmp_path / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "CURRENT.json"
+    cur_p.parent.mkdir(parents=True)
+    cur_p.write_text(json.dumps({"blend_rel": "escenas/trabajo/00_realismo/render_pkg_t4/releases/TEST_UNPACKED.blend"}), encoding="utf-8")
+
+    ns_enq = SimpleNamespace(
+        project_root=str(tmp_path),
+        stage_dir="",
+        blend_rel="auto",
+        quality_tier="storyboard_2_0",
+        res="3840x2160",
+        hero_4k_shots="",
+        out_rel_dir="renders/storyboard_2_0/3d_puro",
+        shots="ALL_44",
+        priority=10,
+        max_retries=2,
+        ttl_s=900,
+    )
+    assert pool_t4_manager.cmd_enqueue_storyboard(ns_enq) == 0
+
+    pend_dir = tmp_path / "renders" / "trabajo" / "_pool_t4" / "pending"
+    job_files = sorted(pend_dir.glob("*.json"))
+    assert len(job_files) == 44
+    jobs = sorted((json.loads(p.read_text(encoding="utf-8")) for p in job_files), key=lambda j: j["priority"])
+    assert jobs[0]["shot"] == "v2_6"
+    assert jobs[1]["shot"] == "v2_2"
+    assert {j["shot"] for j in jobs[:6]} == {"v2_6", "v2_2", "v3_1", "v2_5", "v3_4", "v7_2"}
+    assert all(j["kind"] == "storyboard_shot" for j in jobs)
+    assert all(j["res"] == "3840x2160" for j in jobs)
+    assert all(j["tex_limit"] == "OFF" for j in jobs)
+    assert all(j["ttl_s"] == 900 for j in jobs)
+    assert all(j["expected_file"] == f"{j['shot']}_raw.png" for j in jobs)
+    assert sum(1 for j in jobs if j["samples"] == 256) == 14
+    assert sum(1 for j in jobs if j["samples"] == 384) == 20
+    assert sum(1 for j in jobs if j["samples"] == 512) == 10
+
+    # Probar merge-storyboard
+    out_3d = tmp_path / "renders" / "storyboard_2_0" / "3d_puro"
+    out_3d.mkdir(parents=True)
+    for sid in ("v1_5", "v2_6"):
+        (out_3d / f"shot_{sid}.json").write_text(json.dumps({
+            "blend": "TEST_UNPACKED.blend",
+            "shots": [{
+                "id": sid,
+                "zone": pool_t4_manager.STORYBOARD_SHOT_TO_ZONE[sid],
+                "preset": "EXTERIOR_HERO_256" if sid == "v1_5" else "INTERIOR_FLAGSHIP_512",
+                "blender_version": "4.5.9 LTS",
+                "view_transform": "AgX",
+                "tex_limit": "OFF",
+                "denoiser": "OPENIMAGEDENOISE",
+                "magenta_pct": 0.0,
+                "ok": True,
+                "status": "OK",
+                "seconds": 120.5,
+                "ram_peak_mb": 7200.0,
+                "vram_peak_mb": 5900.0,
+                "worker_id": "t4_01",
+            }],
+        }), encoding="utf-8")
+    ns_merge = SimpleNamespace(
+        project_root=str(tmp_path),
+        out_rel_dir="renders/storyboard_2_0/3d_puro",
+        out_dir="",
+        report_out="",
+    )
+    assert pool_t4_manager.cmd_merge_storyboard(ns_merge) == 0
+    rep = json.loads((tmp_path / "renders" / "storyboard_2_0" / "reporte_storyboard_2_0.json").read_text(encoding="utf-8"))
+    assert rep["total_shots"] == 2
+    assert rep["ok_count"] == 2
+    assert rep["expected_total"] == 44
+    assert len(rep["missing_shots"]) == 42
+    assert rep["gate4_failures"] == []
+    assert rep["max_ram_peak_mb"] == 7200.0
+    assert rep["max_vram_peak_mb"] == 5900.0
+
+
+def test_pool_worker_storyboard_shot_dispatch_and_repo_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    colab_dir = REPO_ROOT / "colab"
+    if str(colab_dir) not in sys.path:
+        sys.path.insert(0, str(colab_dir))
+    import pool_t4_worker  # noqa: E402
+
+    fake_repo = tmp_path / "repo"
+    sb_py = fake_repo / "scripts" / "storyboard" / "render_storyboard_l4_t4.py"
+    sb_py.parent.mkdir(parents=True)
+    sb_py.write_text("# stub\n", encoding="utf-8")
+
+    fake_blend = tmp_path / "local.blend"
+    fake_blend.write_bytes(b"BLD")
+    fake_hdri = tmp_path / "golden.exr"
+    fake_hdri.write_bytes(b"EXR")
+
+    captured_cmds: list[list[str]] = []
+
+    class _FakePopen:
+        def __init__(self, cmd, stdout=None, stderr=None, text=True, bufsize=1):
+            captured_cmds.append(list(cmd))
+            out_idx = cmd.index("--out-dir") + 1
+            rep_idx = cmd.index("--report-name") + 1
+            out_dir = Path(cmd[out_idx])
+            out_dir.mkdir(parents=True, exist_ok=True)
+            img_p = out_dir / "v6_4_raw.png"
+            Image.new("RGB", (128, 72), (100, 125, 150)).save(img_p)
+            # Agrandar >10KB para _verify_png_quick
+            if img_p.stat().st_size <= 10_240:
+                import numpy as np
+
+                rng = np.random.default_rng(7)
+                arr = rng.integers(70, 180, size=(128, 72, 3), dtype=np.uint8)
+                Image.fromarray(arr).save(img_p)
+            (out_dir / cmd[rep_idx]).write_text(json.dumps({
+                "shots": [{
+                    "id": "v6_4",
+                    "zone": "twr_transition",
+                    "preset": "INTERIOR_FLAGSHIP_512",
+                    "samples": 512,
+                    "ram_peak_mb": 7400.0,
+                    "status": "OK",
+                    "ok": True,
+                }]
+            }), encoding="utf-8")
+            self.stdout = iter(["Mem:120.0M (Peak 8100.5M) | Peak:6200.2M\n"])
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(pool_t4_worker, "_is_gpu_healthy", lambda: True)
+    monkeypatch.setattr(pool_t4_worker, "ensure_local_blend", lambda *a, **kw: fake_blend)
+    monkeypatch.setattr(pool_t4_worker, "ensure_local_tex4k", lambda *a, **kw: None)
+    monkeypatch.setattr(pool_t4_worker.subprocess, "Popen", _FakePopen)
+    monkeypatch.setattr(pool_t4_worker, "_ACTIVE_REPO_DIR", fake_repo)
+
+    job = {
+        "job_id": "sb2_12_v6_4",
+        "kind": "storyboard_shot",
+        "shot": "v6_4",
+        "zone": "twr_transition",
+        "quality_tier": "storyboard_2_0",
+        "preset": "INTERIOR_FLAGSHIP_512",
+        "samples": 512,
+        "adaptive_threshold": 0.005,
+        "adaptive_min_samples": 64,
+        "res": "3840x2160",
+        "tex_limit": "OFF",
+        "blend_rel": "auto",
+        "out_rel_dir": "renders/storyboard_2_0/3d_puro",
+        "expected_file": "v6_4_raw.png",
+        "report_file": "shot_v6_4.json",
+    }
+    res = pool_t4_worker.run_storyboard_shot(tmp_path, job, fake_hdri, repo_dir=fake_repo, worker_id="t4_02")
+    assert res["kind"] == "storyboard_shot"
+    assert res["shot"] == "v6_4"
+    assert res["vram_peak_mb"] == 6200.2
+    assert captured_cmds
+    cmd = captured_cmds[0]
+    for flag in ("--in-blender", "--prune-excluded", "--frustum-cull", "--enable-b45-lookdev", "--output-suffix", "_raw", "--tex-limit", "OFF"):
+        assert flag in cmd
+    assert str(sb_py) in cmd
+    exists, out_p = pool_t4_worker.storyboard_output_exists(tmp_path, job)
+    assert exists is True
+    assert out_p.name == "v6_4_raw.png"
+    assert (tmp_path / "renders" / "storyboard_2_0" / "3d_puro" / "shot_v6_4.json").is_file()
+
+
+def test_storyboard_2_0_colab_notebook_contract() -> None:
+    nb_path = REPO_ROOT / "colab" / "storyboard_2_0_pool_6xT4.ipynb"
+    assert nb_path.is_file()
+    raw = nb_path.read_text(encoding="utf-8")
+    nb = json.loads(raw)
+    assert len(nb["cells"]) == 3
+    assert "4.5.9" in raw
+    assert "AgX" in raw
+    assert "OPENIMAGEDENOISE" in raw
+    assert "planos-iuac-nucleo-oriente.git" in raw
+    assert "--repo-dir" in raw
+    assert "runtime.unassign()" in raw
+    assert not re.search(r'denoiser\s*=\s*["\']OPTIX["\']', raw, re.IGNORECASE)

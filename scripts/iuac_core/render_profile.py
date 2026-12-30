@@ -91,7 +91,107 @@ PRESETS_T4: dict[str, dict[str, Any]] = {
         "denoiser": DENOISER,
         "use_animated_seed": True,
     },
+    "EXTERIOR_HERO_256": {
+        "samples": 256,
+        "use_adaptive_sampling": True,
+        "adaptive_threshold": 0.008,
+        "adaptive_min_samples": 48,
+        "pixel_filter_type": "BLACKMAN_HARRIS",
+        "filter_width": 1.00,
+        "sample_clamp_direct": 0.0,
+        "sample_clamp_indirect": 10.0,
+        "caustics_reflective": False,
+        "caustics_refractive": False,
+        "blur_glossy": 0.5,
+        "transparent_max_bounces": 16,
+        "exterior_bounces": (10, 4, 5, 8, 0),
+        "interior_bounces": (12, 6, 6, 10, 0),
+        "texture_limit": "OFF",
+        "denoiser": DENOISER,
+        "use_animated_seed": True,
+    },
+    "INTERIOR_HERO_384": {
+        "samples": 384,
+        "use_adaptive_sampling": True,
+        "adaptive_threshold": 0.006,
+        "adaptive_min_samples": 48,
+        "pixel_filter_type": "BLACKMAN_HARRIS",
+        "filter_width": 1.00,
+        "sample_clamp_direct": 0.0,
+        "sample_clamp_indirect": 10.0,
+        "caustics_reflective": False,
+        "caustics_refractive": False,
+        "blur_glossy": 0.5,
+        "transparent_max_bounces": 16,
+        "exterior_bounces": (10, 4, 5, 8, 0),
+        "interior_bounces": (12, 6, 6, 10, 0),
+        "texture_limit": "OFF",
+        "denoiser": DENOISER,
+        "use_animated_seed": True,
+    },
+    "INTERIOR_FLAGSHIP_512": {
+        "samples": 512,
+        "use_adaptive_sampling": True,
+        "adaptive_threshold": 0.005,
+        "adaptive_min_samples": 64,
+        "pixel_filter_type": "BLACKMAN_HARRIS",
+        "filter_width": 1.00,
+        "sample_clamp_direct": 0.0,
+        "sample_clamp_indirect": 10.0,
+        "caustics_reflective": False,
+        "caustics_refractive": False,
+        "blur_glossy": 0.5,
+        "transparent_max_bounces": 16,
+        "exterior_bounces": (10, 4, 5, 8, 0),
+        "interior_bounces": (12, 6, 6, 10, 0),
+        "texture_limit": "OFF",
+        "denoiser": DENOISER,
+        "use_animated_seed": True,
+    },
 }
+
+# Tiers oficiales Storyboard 2.0 (14 + 20 + 10 = 44 tomas 3D)
+STORYBOARD_2_0_EXTERIOR_256: tuple[str, ...] = (
+    "v1_5", "v2_1", "v2_2", "v2_3", "v2_4", "v2_5",
+    "v4_2", "v4_3", "v6_7",
+    "v7_1", "v7_2", "v7_3", "v7_4", "v7_5",
+)
+STORYBOARD_2_0_INTERIOR_384: tuple[str, ...] = (
+    "v2_7", "v2_8",
+    "v3_2", "v3_3", "v3_5", "v3_6",
+    "v5_1", "v5_3", "v5_5", "v5_6", "v5_7", "v5_8", "v5_9", "v5_10", "v5_11", "v5_12", "v5_13",
+    "v6_2", "v6_3", "v6_6",
+)
+STORYBOARD_2_0_FLAGSHIP_512: tuple[str, ...] = (
+    "v2_6", "v3_1", "v3_4", "v3_7", "v4_1", "v5_2", "v5_4", "v6_1", "v6_4", "v6_5",
+)
+STORYBOARD_2_0_SHOT_TIERS: dict[str, str] = {
+    **{sid: "EXTERIOR_HERO_256" for sid in STORYBOARD_2_0_EXTERIOR_256},
+    **{sid: "INTERIOR_HERO_384" for sid in STORYBOARD_2_0_INTERIOR_384},
+    **{sid: "INTERIOR_FLAGSHIP_512" for sid in STORYBOARD_2_0_FLAGSHIP_512},
+}
+
+
+def resolve_storyboard_quality(shot_id: str, quality_tier: str = "storyboard_2_0") -> dict[str, Any]:
+    """Resuelve preset, samples y adaptive sampling para una toma del Storyboard."""
+    tier_norm = str(quality_tier or "storyboard_2_0").strip().lower()
+    sid_norm = str(shot_id or "").strip().lower()
+    if tier_norm == "qa_128":
+        preset_name = "HERO_4K_STILL"
+    elif tier_norm in ("storyboard_2_0", "auto"):
+        preset_name = STORYBOARD_2_0_SHOT_TIERS.get(sid_norm, "EXTERIOR_HERO_256")
+    else:
+        raise ValueError(
+            f"quality_tier desconocido: {quality_tier!r}. Validos: 'auto', 'qa_128', 'storyboard_2_0'."
+        )
+    cfg = PRESETS_T4[preset_name]
+    return {
+        "preset": preset_name,
+        "samples": int(cfg["samples"]),
+        "adaptive_threshold": float(cfg["adaptive_threshold"]),
+        "adaptive_min_samples": int(cfg["adaptive_min_samples"]),
+        "quality_tier": tier_norm,
+    }
 
 
 def normalize_tex_limit(value: str | None) -> str:
@@ -307,7 +407,7 @@ def apply_render_profile(
     if hasattr(target_scene.cycles, "adaptive_min_samples"):
         target_scene.cycles.adaptive_min_samples = min(eff_samples, max(1, eff_min_spp))
 
-    is_interior = str(zone_type).lower().startswith("int") or str(zone_type).lower() in ("pb_02b", "planta_alta", "staircase_pa", "staircase_fpv", "app_m5", "twr_sim", "twr_real_golden", "comedor")
+    is_interior = str(zone_type).lower().startswith("int") or str(zone_type).lower() in ("pb_02b", "planta_alta", "staircase_pa", "staircase_fpv", "app_m5", "twr_transition", "twr_sim", "twr_real_golden", "comedor")
     if pcfg is not None:
         mb, db, gb, tb, vb = pcfg["interior_bounces"] if is_interior else pcfg["exterior_bounces"]
         target_scene.cycles.max_bounces = int(max_bounces) if max_bounces is not None else mb
@@ -569,6 +669,11 @@ __all__ = [
     "FORBIDDEN_DENOISERS",
     "LOSSLESS_T4_RETRY_LADDER",
     "PRESETS_T4",
+    "STORYBOARD_2_0_EXTERIOR_256",
+    "STORYBOARD_2_0_INTERIOR_384",
+    "STORYBOARD_2_0_FLAGSHIP_512",
+    "STORYBOARD_2_0_SHOT_TIERS",
+    "resolve_storyboard_quality",
     "normalize_tex_limit",
     "get_system_ram_gb",
     "classify_t4_failure",

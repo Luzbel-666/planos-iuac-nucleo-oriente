@@ -6,14 +6,16 @@ Administrador de la cola compartida `_pool_t4/` para GPUs T4 gratuitas en Google
 Solo librería estándar de Python 3.10+.
 
 Subcomandos:
-  enqueue-pilot   Encola tomas individuales del piloto (P1..P5, P4B, QA07, etc.)
-  enqueue-video   Encola bloques de frames para render de video reanudable
-  status          Muestra el estado en vivo de trabajos, workers y T4_HANDOFF_NEEDED.json
-  check-handoff   Inspecciona T4_HANDOFF_NEEDED.json diferenciando SWAP_NEW_T4 vs ESCALATE_HIGHER_RAM_GPU
-  merge-pilot     Combina pilot_shot_*.json en pilot_l4_report.json
-  requeue-failed  Re-encola trabajos en failed/ devolviéndolos a pending/
-  stop            Crea STOP_POOL.flag para parada limpia de todos los workers
-  resume          Elimina STOP_POOL.flag
+  enqueue-pilot      Encola tomas individuales del piloto (P1..P5, P4B, QA07, etc.)
+  enqueue-storyboard Encola las 44 tomas 3D del Storyboard 2.0 (256/384/512 spp, 4K por defecto)
+  enqueue-video      Encola bloques de frames para render de video reanudable
+  status             Muestra el estado en vivo de trabajos, workers y T4_HANDOFF_NEEDED.json
+  check-handoff      Inspecciona T4_HANDOFF_NEEDED.json diferenciando SWAP_NEW_T4 vs ESCALATE_HIGHER_RAM_GPU
+  merge-pilot        Combina pilot_shot_*.json en pilot_l4_report.json
+  merge-storyboard   Combina shot_v*.json en reporte_storyboard_2_0.json
+  requeue-failed     Re-encola trabajos en failed/ devolviéndolos a pending/
+  stop               Crea STOP_POOL.flag para parada limpia de todos los workers
+  resume             Elimina STOP_POOL.flag
 """
 from __future__ import annotations
 
@@ -42,6 +44,76 @@ PILOT_EXPECTED_FILES: dict[str, str] = {
     "C4": "C4_v4_1_recepcion_pb_2k.png",
     "C5": "C5_v2_5_fachada_4k_stress.png",
 }
+
+STORYBOARD_SHOT_ORDER: list[str] = [
+    "v1_5",
+    "v2_1", "v2_2", "v2_3", "v2_4", "v2_5", "v4_2", "v4_3",
+    "v2_6", "v2_7", "v2_8", "v5_8", "v5_9",
+    "v3_1", "v3_2", "v3_3", "v3_4", "v3_5", "v3_6", "v5_10", "v5_11",
+    "v3_7", "v4_1", "v5_1", "v5_2", "v5_3", "v5_4", "v5_5", "v5_6", "v5_7",
+    "v5_12", "v5_13", "v6_1", "v6_2",
+    "v6_3", "v6_4",
+    "v6_5", "v6_6",
+    "v6_7",
+    "v7_1", "v7_2", "v7_3", "v7_4", "v7_5",
+]
+
+STORYBOARD_SHOT_TO_ZONE: dict[str, str] = {
+    "v1_5": "exterior_day",
+    "v2_1": "exterior_day", "v2_2": "exterior_day", "v2_3": "exterior_day",
+    "v2_4": "exterior_day", "v2_5": "exterior_day", "v4_2": "exterior_day", "v4_3": "exterior_day",
+    "v2_6": "staircase_fpv", "v2_7": "staircase_fpv", "v2_8": "staircase_fpv",
+    "v5_8": "staircase_fpv", "v5_9": "staircase_fpv",
+    "v3_1": "planta_alta", "v3_2": "planta_alta", "v3_3": "planta_alta",
+    "v3_4": "planta_alta", "v3_5": "planta_alta", "v3_6": "planta_alta",
+    "v5_10": "planta_alta", "v5_11": "planta_alta",
+    "v3_7": "pb_02b", "v4_1": "pb_02b", "v5_1": "pb_02b",
+    "v5_2": "pb_02b", "v5_3": "pb_02b", "v5_4": "pb_02b",
+    "v5_5": "pb_02b", "v5_6": "pb_02b", "v5_7": "pb_02b",
+    "v5_12": "app_m5", "v5_13": "app_m5", "v6_1": "app_m5", "v6_2": "app_m5",
+    "v6_3": "twr_transition", "v6_4": "twr_transition",
+    "v6_5": "twr_sim", "v6_6": "twr_sim",
+    "v6_7": "twr_real_golden",
+    "v7_1": "exterior_golden", "v7_2": "exterior_golden", "v7_3": "exterior_golden",
+    "v7_4": "exterior_golden", "v7_5": "exterior_golden",
+}
+
+# Prioridad intercalada para balancear 6x T4 sin cola larga al final
+STORYBOARD_INTERLEAVED_ORDER: list[str] = [
+    # Ola 1 (6x T4): 3 interiores 512 spp + 3 exteriores 256 spp
+    "v2_6", "v2_2", "v3_1", "v2_5", "v3_4", "v7_2",
+    # Resto de interiores estrella 512 spp (7)
+    "v3_7", "v4_1", "v5_2", "v5_4", "v6_1", "v6_4", "v6_5",
+    # Interiores hero 384 spp (20)
+    "v2_7", "v2_8", "v3_2", "v3_3", "v3_5", "v3_6",
+    "v5_1", "v5_3", "v5_5", "v5_6", "v5_7", "v5_8", "v5_9", "v5_10", "v5_11", "v5_12", "v5_13",
+    "v6_2", "v6_3", "v6_6",
+    # Resto de exteriores hero 256 spp (11)
+    "v1_5", "v2_1", "v2_3", "v2_4", "v4_2", "v4_3", "v6_7",
+    "v7_1", "v7_3", "v7_4", "v7_5",
+]
+
+STORYBOARD_TIER_MAP: dict[str, tuple[str, int, float, int]] = {
+    **{sid: ("EXTERIOR_HERO_256", 256, 0.008, 48) for sid in (
+        "v1_5", "v2_1", "v2_2", "v2_3", "v2_4", "v2_5", "v4_2", "v4_3", "v6_7",
+        "v7_1", "v7_2", "v7_3", "v7_4", "v7_5",
+    )},
+    **{sid: ("INTERIOR_HERO_384", 384, 0.006, 48) for sid in (
+        "v2_7", "v2_8", "v3_2", "v3_3", "v3_5", "v3_6",
+        "v5_1", "v5_3", "v5_5", "v5_6", "v5_7", "v5_8", "v5_9", "v5_10", "v5_11", "v5_12", "v5_13",
+        "v6_2", "v6_3", "v6_6",
+    )},
+    **{sid: ("INTERIOR_FLAGSHIP_512", 512, 0.005, 64) for sid in (
+        "v2_6", "v3_1", "v3_4", "v3_7", "v4_1", "v5_2", "v5_4", "v6_1", "v6_4", "v6_5",
+    )},
+}
+
+
+def _resolve_sb_tier(shot_id: str, quality_tier: str) -> tuple[str, int, float, int]:
+    qt = str(quality_tier or "storyboard_2_0").strip().lower()
+    if qt == "qa_128":
+        return ("HERO_4K_STILL", 128, 0.010, 32)
+    return STORYBOARD_TIER_MAP.get(shot_id.lower(), ("EXTERIOR_HERO_256", 256, 0.008, 48))
 
 
 def utc_now_iso() -> str:
@@ -156,6 +228,142 @@ def cmd_enqueue_pilot(args: argparse.Namespace) -> int:
     print(f"[MANAGER] Encolados {len(created)} trabajos pilot_shot en {target_dir} (spp={eff_spp}, tex={eff_tex}, blend={eff_blend_rel}):")
     for nm in created:
         print(f"  - {nm}")
+    return 0
+
+
+def cmd_enqueue_storyboard(args: argparse.Namespace) -> int:
+    proj_root = Path(args.project_root)
+    target_dir = Path(args.stage_dir) if args.stage_dir else pool_dirs(proj_root)["pending"]
+    target_dir.mkdir(parents=True, exist_ok=True)
+    eff_blend_rel = _resolve_blend_rel(proj_root, args.blend_rel)
+    raw_shots = str(args.shots or "ALL_44").strip()
+    if raw_shots.upper() in ("ALL", "ALL_44"):
+        shots = list(STORYBOARD_INTERLEAVED_ORDER)
+    else:
+        wanted = {s.strip().lower() for s in raw_shots.split(",") if s.strip()}
+        shots = [sid for sid in STORYBOARD_INTERLEAVED_ORDER if sid in wanted]
+        for s in raw_shots.split(","):
+            sl = s.strip().lower()
+            if sl and sl not in shots:
+                if sl not in STORYBOARD_SHOT_TO_ZONE:
+                    raise ValueError(f"Shot Storyboard desconocido: {sl!r}")
+                shots.append(sl)
+    hero_4k = {s.strip().lower() for s in str(args.hero_4k_shots or "").split(",") if s.strip()}
+    eff_out_rel = str(args.out_rel_dir).replace("\\", "/")
+    created: list[str] = []
+    tier_counts: dict[str, int] = {}
+    for idx, sid in enumerate(shots, start=1):
+        preset, spp, thr, min_spp = _resolve_sb_tier(sid, args.quality_tier)
+        tier_counts[preset] = tier_counts.get(preset, 0) + 1
+        eff_res = "3840x2160" if sid in hero_4k else str(args.res)
+        jid = f"sb2_{idx:02d}_{sid}"
+        job = {
+            "job_id": jid,
+            "kind": "storyboard_shot",
+            "priority": int(args.priority) + idx,
+            "shot": sid,
+            "zone": STORYBOARD_SHOT_TO_ZONE[sid],
+            "quality_tier": str(args.quality_tier),
+            "preset": preset,
+            "samples": int(spp),
+            "spp": int(spp),
+            "adaptive_threshold": float(thr),
+            "adaptive_min_samples": int(min_spp),
+            "res": eff_res,
+            "tex_limit": "OFF",
+            "blend_rel": eff_blend_rel,
+            "out_rel_dir": eff_out_rel,
+            "expected_file": f"{sid}_raw.png",
+            "report_file": f"shot_{sid}.json",
+            "max_retries": int(args.max_retries),
+            "retries": 0,
+            "ttl_s": int(args.ttl_s),
+            "created_at_utc": utc_now_iso(),
+        }
+        out_p = target_dir / f"{jid}.json"
+        write_json(out_p, job)
+        created.append(out_p.name)
+    print(
+        f"[MANAGER] Encolados {len(created)} trabajos storyboard_shot en {target_dir} "
+        f"(tier={args.quality_tier}, res={args.res}, blend={eff_blend_rel}, counts={tier_counts})"
+    )
+    for nm in created[:10]:
+        print(f"  - {nm}")
+    if len(created) > 10:
+        print(f"  ... (+{len(created) - 10} mas)")
+    return 0
+
+
+def cmd_merge_storyboard(args: argparse.Namespace) -> int:
+    out_dir = Path(args.out_dir) if args.out_dir else Path(args.project_root) / Path(args.out_rel_dir)
+    if not out_dir.is_dir():
+        raise FileNotFoundError(f"No existe {out_dir}")
+    by_id: dict[str, dict[str, Any]] = {}
+    meta: dict[str, Any] = {}
+    for sp in sorted(out_dir.glob("shot_*.json")):
+        d = read_json(sp)
+        if not d:
+            continue
+        meta = {k: v for k, v in d.items() if k != "shots"}
+        for row in d.get("shots", []):
+            sid = str(row.get("id", "")).strip().lower()
+            if sid:
+                by_id[sid] = row
+    ordered = [by_id[sid] for sid in STORYBOARD_SHOT_ORDER if sid in by_id]
+    for sid in sorted(by_id.keys()):
+        if sid not in STORYBOARD_SHOT_ORDER:
+            ordered.append(by_id[sid])
+    missing = [sid for sid in STORYBOARD_SHOT_ORDER if sid not in by_id]
+    ok_count = sum(1 for r in ordered if r.get("status") == "OK" and bool(r.get("ok", True)))
+    fail_count = len(ordered) - ok_count
+    max_ram = max((float(r.get("ram_peak_mb", 0.0) or 0.0) for r in ordered), default=0.0)
+    max_vram = max((float(r.get("vram_peak_mb", r.get("vram_used_mb", 0.0)) or 0.0) for r in ordered), default=0.0)
+    total_sec = round(sum(float(r.get("seconds", 0.0) or 0.0) for r in ordered), 2)
+    by_worker: dict[str, int] = {}
+    by_tier: dict[str, int] = {}
+    gate4_failures: list[dict[str, Any]] = []
+    for r in ordered:
+        wk = str(r.get("worker_id") or "unknown")
+        by_worker[wk] = by_worker.get(wk, 0) + 1
+        pr = str(r.get("preset") or "UNKNOWN")
+        by_tier[pr] = by_tier.get(pr, 0) + 1
+        issues: list[str] = []
+        if not str(r.get("blender_version", "")).startswith("4.5"):
+            issues.append("blender_not_4_5")
+        if str(r.get("view_transform", "")) != "AgX":
+            issues.append("not_agx")
+        if str(r.get("tex_limit", "")).upper() not in ("OFF", "NONE"):
+            issues.append("tex_limit_not_off")
+        if str(r.get("denoiser", "")).upper() != "OPENIMAGEDENOISE":
+            issues.append("denoiser_not_oidn")
+        if float(r.get("magenta_pct", 0.0) or 0.0) > 0.0:
+            issues.append("magenta_nonzero")
+        if not bool(r.get("ok", r.get("status") == "OK")):
+            issues.append("png_not_ok")
+        if issues:
+            gate4_failures.append({"id": r.get("id"), "issues": issues})
+    merged = {
+        **meta,
+        "merged_at_utc": utc_now_iso(),
+        "total_shots": len(ordered),
+        "expected_total": len(STORYBOARD_SHOT_ORDER),
+        "ok_count": ok_count,
+        "failed_count": fail_count,
+        "missing_shots": missing,
+        "max_ram_peak_mb": round(max_ram, 1),
+        "max_vram_peak_mb": round(max_vram, 1),
+        "total_render_seconds": total_sec,
+        "by_worker": by_worker,
+        "by_tier": by_tier,
+        "gate4_failures": gate4_failures,
+        "shots": ordered,
+    }
+    dst = Path(args.report_out) if args.report_out else (out_dir.parent / "reporte_storyboard_2_0.json")
+    write_json(dst, merged)
+    print(
+        f"[MANAGER] Merged {len(ordered)}/{len(STORYBOARD_SHOT_ORDER)} storyboard shots "
+        f"(ok={ok_count}, fail={fail_count}, missing={len(missing)}, max_ram={max_ram:.1f}MB, max_vram={max_vram:.1f}MB) -> {dst}"
+    )
     return 0
 
 
@@ -341,6 +549,19 @@ def build_parser() -> argparse.ArgumentParser:
     ep.add_argument("--stage-dir", default="")
     ep.set_defaults(func=cmd_enqueue_pilot)
 
+    esb = sub.add_parser("enqueue-storyboard", help="Encola las 44 tomas 3D de Storyboard 2.0 (256/384/512 spp)")
+    esb.add_argument("--blend-rel", default="auto", help="'auto' resuelve releases/CURRENT.json.")
+    esb.add_argument("--quality-tier", default="storyboard_2_0", choices=["storyboard_2_0", "qa_128"])
+    esb.add_argument("--res", default="3840x2160")
+    esb.add_argument("--hero-4k-shots", default="", help="Lista opcional para forzar 3840x2160 si --res < 4K.")
+    esb.add_argument("--out-rel-dir", default="renders/storyboard_2_0/3d_puro")
+    esb.add_argument("--shots", default="ALL_44")
+    esb.add_argument("--priority", type=int, default=10)
+    esb.add_argument("--max-retries", type=int, default=2)
+    esb.add_argument("--ttl-s", type=int, default=900)
+    esb.add_argument("--stage-dir", default="")
+    esb.set_defaults(func=cmd_enqueue_storyboard)
+
     ev = sub.add_parser("enqueue-video", help="Encola bloques de frames para video")
     ev.add_argument("--preset", default="VIDEO1_INSTITUCIONAL")
     ev.add_argument("--frame-start", type=int, required=True)
@@ -369,6 +590,12 @@ def build_parser() -> argparse.ArgumentParser:
     mp.add_argument("--out-rel-dir", default="renders/trabajo/00_realismo_qa/piloto_l4_v3/iter_1")
     mp.add_argument("--out-dir", default="")
     mp.set_defaults(func=cmd_merge_pilot)
+
+    msb = sub.add_parser("merge-storyboard", help="Consolida shot_*.json en reporte_storyboard_2_0.json")
+    msb.add_argument("--out-rel-dir", default="renders/storyboard_2_0/3d_puro")
+    msb.add_argument("--out-dir", default="")
+    msb.add_argument("--report-out", default="")
+    msb.set_defaults(func=cmd_merge_storyboard)
 
     rf = sub.add_parser("requeue-failed", help="Re-encola trabajos fallidos")
     rf.set_defaults(func=cmd_requeue_failed)

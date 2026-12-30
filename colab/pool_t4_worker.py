@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
 import socket
 import subprocess
@@ -75,6 +76,9 @@ LOSSLESS_RETRY_LADDER: tuple[tuple[str, int | None, bool], ...] = (
 
 DEFAULT_LOCK_TTL_S = 600
 HEARTBEAT_INTERVAL_S = 25
+_SYNCED_TEX4K_ROOTS: set[str] = set()
+_SYNCED_SHARED_FULL_ROOTS: set[str] = set()
+_ACTIVE_REPO_DIR: Path = REPO_STAGE_DIR
 
 
 class T4HandoffError(RuntimeError):
@@ -169,7 +173,7 @@ def _verify_png_quick(path: Path) -> bool:
     try:
         import importlib.util
 
-        rp = REPO_STAGE_DIR / "scripts" / "iuac_core" / "render_profile.py"
+        rp = _ACTIVE_REPO_DIR / "scripts" / "iuac_core" / "render_profile.py"
         if rp.is_file():
             spec = importlib.util.spec_from_file_location("_iuac_rp_chk", str(rp))
             if spec and spec.loader:
@@ -261,7 +265,18 @@ def ensure_blender45() -> None:
     print("[POOL] " + ver.stdout.splitlines()[0], flush=True)
 
 
-def ensure_golden_hdri() -> Path:
+def ensure_golden_hdri(tex4k_dir: Path | None = None) -> Path:
+    if tex4k_dir is not None:
+        for fn in (
+            "qwantani_late_afternoon_puresky_4k_half16_zip.exr",
+            "qwantani_late_afternoon_puresky_4k.exr",
+        ):
+            cand = tex4k_dir / "hdris" / fn
+            if cand.is_file() and cand.stat().st_size > 1_000_000:
+                return cand
+    cached_hero = POOL_CACHE_DIR / "textures_4k_hero" / "hdris" / "qwantani_late_afternoon_puresky_4k_half16_zip.exr"
+    if cached_hero.is_file() and cached_hero.stat().st_size > 1_000_000:
+        return cached_hero
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     if GOLDEN_HDRI_4K.is_file() and GOLDEN_HDRI_4K.stat().st_size > 1_000_000:
         return GOLDEN_HDRI_4K
@@ -323,6 +338,10 @@ def sync_code_from_drive(project_root: Path) -> None:
             [project_root / "colab" / "colab_video_render.py"],
             REPO_STAGE_DIR / "colab" / "colab_video_render.py",
         ),
+        (
+            [project_root / "scripts" / "storyboard" / "render_storyboard_l4_t4.py"],
+            REPO_STAGE_DIR / "scripts" / "storyboard" / "render_storyboard_l4_t4.py",
+        ),
     ]
     for sources, dst in mapping:
         src = next((s for s in sources if s.is_file()), None)
@@ -379,9 +398,13 @@ def ensure_local_tex4k(project_root: Path) -> Path | None:
     if not src.is_dir():
         return None
     dst = POOL_CACHE_DIR / "textures_4k_hero"
+    key = f"{src.resolve()}->{dst.resolve()}"
+    if key in _SYNCED_TEX4K_ROOTS and (dst / "manifest_4k_hero.json").is_file():
+        return dst
     n = _sync_dir_incremental(src, dst)
     if n:
         print(f"[POOL] textures_4k_hero sincronizado incrementalmente ({n} archivos).", flush=True)
+    _SYNCED_TEX4K_ROOTS.add(key)
     return dst
 
 
@@ -392,7 +415,14 @@ def ensure_local_blend(
     view_layer: str | None = None,
     selective_vl_sync: bool = False,
 ) -> Path:
-    src = project_root / Path(blend_rel)
+    eff_rel = str(blend_rel or "").strip()
+    if eff_rel.lower() == "auto":
+        cur_p = project_root / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "CURRENT.json"
+        cur_data = safe_read_json(cur_p) or {}
+        if not cur_data.get("blend_rel"):
+            raise FileNotFoundError(f"No se pudo resolver CURRENT.json en {cur_p}")
+        eff_rel = str(cur_data["blend_rel"]).replace("\\", "/")
+    src = project_root / Path(eff_rel)
     if not src.is_file():
         raise FileNotFoundError(f"No existe el blend en Drive: {src}")
     POOL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -414,7 +444,13 @@ def ensure_local_blend(
             vl_map = manifest_data.get("view_layer_files") or {}
             if isinstance(vl_map, dict) and view_layer in vl_map:
                 allowed = {str(x) for x in vl_map[view_layer]}
-        n_tex = _sync_dir_incremental(shared_src, shared_dst, allowed_rel_files=allowed)
+        s_key = f"{shared_src.resolve()}->{shared_dst.resolve()}"
+        if allowed is None and s_key in _SYNCED_SHARED_FULL_ROOTS and shared_dst.is_dir():
+            n_tex = 0
+        else:
+            n_tex = _sync_dir_incremental(shared_src, shared_dst, allowed_rel_files=allowed)
+            if allowed is None:
+                _SYNCED_SHARED_FULL_ROOTS.add(s_key)
         if n_tex:
             scope = f"VL={view_layer} selectivo" if allowed is not None else "completo"
             print(f"[POOL] tex_base_shared sincronizado ({n_tex} archivos, {scope}).", flush=True)
@@ -569,6 +605,23 @@ def pilot_output_exists(project_root: Path, job: dict[str, Any]) -> tuple[bool, 
     return _verify_png_quick(out_p), out_p
 
 
+def storyboard_output_exists(project_root: Path, job: dict[str, Any]) -> tuple[bool, Path]:
+    sid = str(job["shot"]).strip().lower()
+    out_dir = project_root / Path(job["out_rel_dir"])
+    fname = str(job.get("expected_file") or f"{sid}_raw.png")
+    rep_name = str(job.get("report_file") or f"shot_{sid}.json")
+    out_p = out_dir / fname
+    rep_p = out_dir / rep_name
+    return (_verify_png_quick(out_p) and rep_p.is_file() and rep_p.stat().st_size > 20), out_p
+
+
+def _copy_atomic(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_suffix(dst.suffix + ".part")
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+
+
 def try_claim_job(claimed_dir: Path, job_id: str, worker_id: str, ttl_s: int) -> tuple[Path | None, dict[str, Any] | None]:
     existing = list(claimed_dir.glob(f"{job_id}.*.lock"))
     now_dt = utc_now()
@@ -634,7 +687,7 @@ def run_pilot_shot(
         selective_vl_sync=bool(job.get("selective_vl_sync", False)),
     )
     tex4k_dir = ensure_local_tex4k(project_root)
-    render_script = REPO_STAGE_DIR / "scripts" / "realismo" / "render_piloto_l4.py"
+    render_script = _ACTIVE_REPO_DIR / "scripts" / "realismo" / "render_piloto_l4.py"
     if not render_script.is_file():
         raise FileNotFoundError(f"Falta render_piloto_l4.py en {render_script}")
 
@@ -738,6 +791,196 @@ def run_pilot_shot(
     }
 
 
+def run_storyboard_shot(
+    project_root: Path,
+    job: dict[str, Any],
+    golden_hdri: Path,
+    *,
+    repo_dir: Path | None = None,
+    worker_id: str = "t4_worker",
+) -> dict[str, Any]:
+    sid = str(job["shot"]).strip().lower()
+    zone = str(job.get("zone") or "").strip().lower()
+    q_tier = str(job.get("quality_tier") or "storyboard_2_0").strip().lower()
+    spp = int(job.get("samples") or job.get("spp") or 256)
+    thr = float(job.get("adaptive_threshold") or 0.008)
+    min_spp = int(job.get("adaptive_min_samples") or 48)
+    res = str(job.get("res") or "3840x2160")
+    tex_limit = str(job.get("tex_limit") or "OFF").upper()
+    if tex_limit in ("", "NONE", "0"):
+        tex_limit = "OFF"
+    blend_rel = str(job.get("blend_rel") or "auto")
+    out_drive = project_root / Path(job["out_rel_dir"])
+    out_drive.mkdir(parents=True, exist_ok=True)
+    expected_png = str(job.get("expected_file") or f"{sid}_raw.png")
+    shot_rep = str(job.get("report_file") or f"shot_{sid}.json")
+
+    if not _is_gpu_healthy():
+        raise T4HandoffError(
+            f"GPU perdida antes de iniciar storyboard_shot {sid}",
+            action="SWAP_NEW_T4",
+            reason="GPU_LOST",
+        )
+
+    eff_repo = Path(repo_dir) if repo_dir is not None else _ACTIVE_REPO_DIR
+    sb_script = eff_repo / "scripts" / "storyboard" / "render_storyboard_l4_t4.py"
+    if not sb_script.is_file():
+        raise FileNotFoundError(f"Falta render_storyboard_l4_t4.py en {sb_script}")
+
+    local_blend = ensure_local_blend(project_root, blend_rel)
+    tex4k_dir = ensure_local_tex4k(project_root)
+    eff_golden = ensure_golden_hdri(tex4k_dir) if (tex4k_dir is not None and not golden_hdri.is_file()) else golden_hdri
+
+    out_local = Path(f"/content/pool_work/{job['job_id']}")
+    shutil.rmtree(out_local, ignore_errors=True)
+    out_local.mkdir(parents=True, exist_ok=True)
+
+    re_gpu_peak = re.compile(r"Peak:([0-9]+(?:\.[0-9]+)?)M")
+    re_mem_peak = re.compile(r"\(Peak ([0-9]+(?:\.[0-9]+)?)M\)")
+    last_rc = -1
+    used_backend = "OPTIX"
+    used_tile = 0
+    cycles_vram_peak_mb = 0.0
+    cycles_mem_peak_mb = 0.0
+    t0 = time.time()
+
+    for att_idx, (backend, tile_ov, use_fc) in enumerate(LOSSLESS_RETRY_LADDER):
+        if not _is_gpu_healthy():
+            raise T4HandoffError(
+                f"GPU perdida durante intento {att_idx + 1} en storyboard_shot {sid}",
+                action="SWAP_NEW_T4",
+                reason="GPU_LOST",
+            )
+        used_backend = backend
+        used_tile = int(tile_ov or 0)
+        cmd = [
+            str(B45_BIN), "-b", "--factory-startup",
+            str(local_blend),
+            "--python-exit-code", "1",
+            "--python", str(sb_script),
+            "--", "--in-blender",
+            "--blend", str(local_blend),
+            "--shots", sid,
+            "--quality-tier", q_tier,
+            "--spp", str(spp),
+            "--adaptive-threshold", str(thr),
+            "--adaptive-min-samples", str(min_spp),
+            "--res", res,
+            "--tex-limit", tex_limit,
+            "--backend", backend,
+            "--prune-excluded",
+            "--enable-b45-lookdev",
+            "--output-suffix", "_raw",
+            "--report-name", shot_rep,
+            "--out-dir", str(out_local),
+            "--golden-hdri", str(eff_golden),
+        ]
+        if zone:
+            cmd.extend(["--zone-override", zone])
+        if use_fc:
+            cmd.append("--frustum-cull")
+        else:
+            cmd.append("--no-frustum-cull")
+        if tile_ov is not None:
+            cmd.extend(["--tile-size", str(tile_ov)])
+        if tex4k_dir is not None and tex4k_dir.is_dir():
+            cmd.extend(["--tex4k-dir", str(tex4k_dir)])
+        print(
+            f"[POOL] Render storyboard_shot {sid} (zone={zone}, tier={q_tier}, spp={spp}, thr={thr}, "
+            f"res={res}, bk={backend}, tile={tile_ov or 'auto'}, fc={use_fc}, tex={tex_limit}) "
+            f"intento {att_idx + 1}/{len(LOSSLESS_RETRY_LADDER)}",
+            flush=True,
+        )
+        cycles_vram_peak_mb = 0.0
+        cycles_mem_peak_mb = 0.0
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            for m in re_gpu_peak.finditer(line):
+                cycles_vram_peak_mb = max(cycles_vram_peak_mb, float(m.group(1)))
+            for m in re_mem_peak.finditer(line):
+                cycles_mem_peak_mb = max(cycles_mem_peak_mb, float(m.group(1)))
+        last_rc = int(proc.wait())
+        if last_rc == 0:
+            break
+        if not _is_gpu_healthy():
+            raise T4HandoffError(
+                f"GPU perdida tras rc={last_rc} en storyboard_shot {sid}",
+                action="SWAP_NEW_T4",
+                reason="GPU_LOST",
+            )
+        if att_idx + 1 < len(LOSSLESS_RETRY_LADDER):
+            nxt = LOSSLESS_RETRY_LADDER[att_idx + 1]
+            print(
+                f"[POOL] Reintento SIN PERDIDA {sid}: rc={last_rc} -> "
+                f"backend={nxt[0]} tile={nxt[1] or 'auto'} fc={nxt[2]}",
+                flush=True,
+            )
+
+    if last_rc != 0:
+        if last_rc in (-9, 137):
+            raise T4HandoffError(
+                f"OOM fisico persistente en storyboard_shot {sid} tras escalera sin perdida (rc={last_rc})",
+                action="ESCALATE_HIGHER_RAM_GPU",
+                reason="HARDWARE_RAM_EXCEEDED",
+                ram_peak_mb=cycles_mem_peak_mb or None,
+                top_heavy=[],
+            )
+        raise RuntimeError(f"storyboard_shot {sid} falló con rc={last_rc} (backend={used_backend}, tex={tex_limit})")
+
+    rep_path = out_local / shot_rep
+    rep_data = safe_read_json(rep_path) or {}
+    shots_info = rep_data.get("shots", [])
+    shot_meta = dict(shots_info[0]) if shots_info else {}
+    if cycles_vram_peak_mb > 0.0:
+        shot_meta["vram_peak_mb"] = round(cycles_vram_peak_mb, 1)
+        shot_meta["vram_used_mb"] = round(cycles_vram_peak_mb, 1)
+    if cycles_mem_peak_mb > 0.0:
+        shot_meta["cycles_mem_peak_mb"] = round(cycles_mem_peak_mb, 1)
+    shot_meta["backend_used"] = used_backend
+    shot_meta["tile_size_override"] = used_tile
+    shot_meta["worker_id"] = worker_id
+    if shots_info:
+        rep_data["shots"] = [shot_meta]
+    else:
+        rep_data["shots"] = [shot_meta]
+    safe_write_json(rep_path, rep_data)
+
+    status = str(shot_meta.get("status", "UNKNOWN"))
+    if status in ("BLACK_FRAME_ALERT", "MAGENTA_TEXTURE_ALERT"):
+        raise RuntimeError(f"QA post-render falló en {sid}: {status} {shot_meta}")
+
+    png_local = out_local / expected_png
+    if not _verify_png_quick(png_local):
+        raise RuntimeError(f"PNG inválido o corrupto en storyboard_shot {sid}: {png_local}")
+
+    copied: list[str] = []
+    for fname in (expected_png, shot_rep):
+        fp = out_local / fname
+        if fp.is_file() and fp.stat().st_size > 0:
+            _copy_atomic(fp, out_drive / fname)
+            copied.append(fname)
+
+    shutil.rmtree(out_local, ignore_errors=True)
+    return {
+        "kind": "storyboard_shot",
+        "shot": sid,
+        "zone": zone,
+        "preset": str(shot_meta.get("preset") or job.get("preset") or ""),
+        "backend_used": used_backend,
+        "tile_size_override": used_tile,
+        "tex_limit_used": tex_limit,
+        "samples": int(shot_meta.get("samples") or spp),
+        "res": res,
+        "ram_peak_mb": shot_meta.get("ram_peak_mb"),
+        "vram_peak_mb": shot_meta.get("vram_peak_mb"),
+        "elapsed_s": round(time.time() - t0, 2),
+        "copied_files": copied,
+        "shot_meta": shot_meta,
+    }
+
+
 def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
     blend_rel = str(job["blend_rel"])
     out_drive = project_root / Path(job["out_rel_dir"])
@@ -755,7 +998,7 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
         selective_vl_sync=bool(job.get("selective_vl_sync", False)),
     )
     tex4k_dir = ensure_local_tex4k(project_root)
-    video_script = REPO_STAGE_DIR / "colab" / "colab_video_render.py"
+    video_script = _ACTIVE_REPO_DIR / "colab" / "colab_video_render.py"
     if not video_script.is_file():
         raise FileNotFoundError(f"Falta colab_video_render.py en {video_script}")
 
@@ -838,8 +1081,10 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
+    global _ACTIVE_REPO_DIR
     ap = argparse.ArgumentParser(description="Worker para pool de T4 gratuitas en Google Drive.")
     ap.add_argument("--project-root", required=True)
+    ap.add_argument("--repo-dir", default="", help="Repo GitHub clonado local (evita sync_code_from_drive).")
     ap.add_argument("--worker-id", default="auto")
     ap.add_argument("--poll-seconds", type=int, default=10)
     ap.add_argument("--max-idle-minutes", type=float, default=8.0)
@@ -865,8 +1110,13 @@ def main() -> int:
     host_ram_gb = _host_ram_gb()
     clear_handoff_if_satisfied(pool_root, host_ram_gb)
     ensure_blender45()
-    golden_hdri = ensure_golden_hdri()
-    sync_code_from_drive(project_root)
+    if args.repo_dir and (Path(args.repo_dir) / "scripts" / "storyboard" / "render_storyboard_l4_t4.py").is_file():
+        _ACTIVE_REPO_DIR = Path(args.repo_dir).resolve()
+        print(f"[POOL] Usando repo GitHub local: {_ACTIVE_REPO_DIR} (omitiendo sync_code_from_drive)", flush=True)
+    else:
+        _ACTIVE_REPO_DIR = REPO_STAGE_DIR
+        sync_code_from_drive(project_root)
+    golden_hdri = ensure_golden_hdri(project_root / "escenas" / "assets" / "textures_4k_hero")
 
     worker_file = workers_dir / f"{worker_id}.json"
     w_state: dict[str, Any] = {
@@ -952,6 +1202,19 @@ def main() -> int:
                             result = {"skipped_existing": True, "file": out_p.name}
                         else:
                             result = run_pilot_shot(project_root, job, golden_hdri)
+                    elif kind == "storyboard_shot":
+                        exists, out_p = storyboard_output_exists(project_root, job)
+                        if exists:
+                            print(f"[POOL] Omitido {job_id} (ya existe {out_p.name})", flush=True)
+                            result = {"skipped_existing": True, "file": out_p.name}
+                        else:
+                            result = run_storyboard_shot(
+                                project_root,
+                                job,
+                                golden_hdri,
+                                repo_dir=_ACTIVE_REPO_DIR,
+                                worker_id=worker_id,
+                            )
                     elif kind == "video_chunk":
                         result = run_video_chunk(project_root, job)
                     else:
@@ -993,10 +1256,14 @@ def main() -> int:
                         completed_items=completed_list,
                         pending_items=pending_list,
                         last_error=str(hf),
-                        resume_command=f"python colab/pool_t4_worker.py --project-root '{project_root}' --require-gpu",
+                        resume_command=f"python colab/pool_t4_worker.py --project-root '{project_root}' --repo-dir '{_ACTIVE_REPO_DIR}' --require-gpu",
                         ram_peak_mb=hf.ram_peak_mb,
                         top_heavy_objects_textures=hf.top_heavy,
                     )
+                    if hf.action == "ESCALATE_HIGHER_RAM_GPU":
+                        hb.update_state(state="idle", current_job=None, last_error=str(hf))
+                        print(alert_msg + " — continuando con el resto de la cola T4.", flush=True)
+                        continue
                     hb.update_state(state="exhausted_needs_new_t4", current_job=None, last_error=str(hf))
                     print(alert_msg, flush=True)
                     return 2
