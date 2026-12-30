@@ -1527,6 +1527,109 @@ def fix_staircase_oneway_blue_mirror_glass() -> dict[str, Any]:
     }
 
 
+def fix_reception_portal_floor_line(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Elimina Z-fighting coplanar de 10 cm (y=4.84..4.94, z=0.0) entre Mesh_5 y PB_PP_Piso_1x1m."""
+    ob = bpy.data.objects.get("Mesh_5")
+    if ob is None or ob.type != "MESH" or ob.data is None:
+        return {"status": "missing_Mesh_5"}
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+
+    me = ob.data
+    mw = ob.matrix_world.copy()
+    mw_inv = mw.inverted_safe()
+    target_y = 4.840
+    moved_dy: dict[int, float] = {}
+    for v in me.vertices:
+        pl = R_inv @ (mw @ v.co)
+        if pl.y >= 4.90:
+            moved_dy[v.index] = target_y - pl.y
+            pl.y = target_y
+            v.co = mw_inv @ (R @ pl)
+
+    moved_uv_loops = 0
+    if moved_dy and me.uv_layers.active is not None:
+        uv_data = me.uv_layers.active.data
+        for lp in me.loops:
+            dy = moved_dy.get(lp.vertex_index)
+            if dy is not None:
+                uv_data[lp.index].uv.y += dy
+                moved_uv_loops += 1
+
+    if moved_dy:
+        me.update()
+    bpy.context.view_layer.update()
+    new_max_y = _local_bbox(ob, R_inv)[3]
+
+    # Verificacion por raycast oblicuo desde rec_01 sobre el umbral (x=9.0, y=4.78..5.02)
+    saved_vol = []
+    saved_vl = bpy.context.window.view_layer if bpy.context.window else None
+    vl_changed = False
+    hits: list[dict[str, Any]] = []
+    misses = 0
+    transitions = 0
+    try:
+        for o in bpy.data.objects:
+            if "LD2_Vol" in o.name:
+                saved_vol.append((o, o.hide_viewport))
+                o.hide_viewport = True
+
+        target_vl = bpy.data.scenes[0].view_layers.get("VL_Interior_PB_Ala_Este")
+        cur_vl = bpy.context.view_layer
+        if (
+            target_vl is not None
+            and bpy.context.window is not None
+            and (ob.name not in cur_vl.objects or "PB_PP_Piso_1x1m" not in cur_vl.objects)
+        ):
+            bpy.context.window.view_layer = target_vl
+            vl_changed = True
+
+        bpy.context.view_layer.update()
+        deps = bpy.context.evaluated_depsgraph_get()
+        cam_w = R @ Vector((11.65, 1.05, 1.62))
+        prev_name: str | None = None
+        for i in range(25):
+            yt = 4.78 + i * 0.01
+            tgt_w = R @ Vector((9.0, yt, -0.002))
+            d = (tgt_w - cam_w).normalized()
+            ok, loc, _nrm, _fi, hit_ob, _m = bpy.context.scene.ray_cast(deps, cam_w, d, distance=15.0)
+            if not ok or hit_ob is None:
+                misses += 1
+                hits.append({"yt": round(yt, 2), "hit": None})
+                prev_name = None
+            else:
+                lp = R_inv @ loc
+                hn = hit_ob.name
+                hits.append({"yt": round(yt, 2), "hit": hn, "ly": round(lp.y, 4), "lz": round(lp.z, 5)})
+                if prev_name is not None and hn != prev_name:
+                    transitions += 1
+                prev_name = hn
+    finally:
+        if vl_changed and saved_vl is not None and bpy.context.window is not None:
+            bpy.context.window.view_layer = saved_vl
+        for o, hv in saved_vol:
+            o.hide_viewport = hv
+        bpy.context.view_layer.update()
+
+    # Resumen compacto de segmentos contiguos
+    summary: list[dict[str, Any]] = []
+    for h in hits:
+        if not summary or summary[-1]["hit"] != h["hit"]:
+            summary.append({"hit": h["hit"], "yt_start": h["yt"], "yt_end": h["yt"], "count": 1})
+        else:
+            summary[-1]["yt_end"] = h["yt"]
+            summary[-1]["count"] += 1
+
+    return {
+        "moved_verts": len(moved_dy),
+        "moved_uv_loops": moved_uv_loops,
+        "mesh5_max_y": round(new_max_y, 4),
+        "ray_transitions": transitions,
+        "ray_misses": misses,
+        "ray_hits_summary": summary,
+    }
+
+
 def fix_global_exterior_lighting() -> dict[str, Any]:
     """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
@@ -1587,6 +1690,7 @@ def main() -> int:
     report["fixes"]["img23_v5_7_reception_glass"] = fix_v5_7_reception_glass()
     report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
     report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()
+    report["fixes"]["reception_portal_floor_line"] = fix_reception_portal_floor_line(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
 
     # Verificar imagenes sin empaquetar validas (sin rutas /tmp huerfanas)
