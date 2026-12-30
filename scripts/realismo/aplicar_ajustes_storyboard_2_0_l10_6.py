@@ -1638,6 +1638,27 @@ def fix_reception_portal_floor_line(root: bpy.types.Object, R: Matrix, R_inv: Ma
     }
 
 
+def fix_reception_portal_white_jambs(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Oculta PB_RecP_Portal_Zocalo_Negro y baja el marco blanco hasta z=0.0 (fiel a IMG_5708.DNG)."""
+    zoc = bpy.data.objects.get("PB_RecP_Portal_Zocalo_Negro")
+    if zoc is not None:
+        zoc.hide_viewport = True
+        zoc.hide_render = True
+
+    marco = bpy.data.objects.get("PB_RecP_Portal_Marco_Blanco")
+    if marco is None or marco.type != "MESH" or marco.data is None:
+        return {"zocalo_negro_hidden": zoc is not None, "marco_extended_verts": 0, "marco_z_range": None}
+
+    extended = _set_mesh_local_z_extremes(marco, R, R_inv, new_min_z=0.000, tol=0.02)
+    bpy.context.view_layer.update()
+    bb = _local_bbox(marco, R_inv)
+    return {
+        "zocalo_negro_hidden": zoc is not None,
+        "marco_extended_verts": extended,
+        "marco_z_range": [round(bb[4], 4), round(bb[5], 4)],
+    }
+
+
 def fix_pb_zona1_bench_blenderkit(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
     """Reemplaza PB_PP_Banca4_Negra_Z1 por Waiting Chair 4 Seater (BlenderKit) y limpia saliente Mesh_33."""
     if not BENCH_4SEAT_ASSET.is_file():
@@ -1860,6 +1881,7 @@ def main() -> int:
     report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
     report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()
     report["fixes"]["reception_portal_floor_line"] = fix_reception_portal_floor_line(root, R, R_inv)
+    report["fixes"]["reception_portal_white_jambs"] = fix_reception_portal_white_jambs(root, R, R_inv)
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
 
