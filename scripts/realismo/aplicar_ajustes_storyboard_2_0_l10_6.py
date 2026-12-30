@@ -951,33 +951,120 @@ def fix_v1_5_apron_and_terrain() -> dict[str, Any]:
 
 
 def fix_v5_11_porthole_and_handrail(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
-    """Img 20 (v5_11): Quita luz cuadrada en ojo de buey y une barandilla continua Int6_Esc_Pasamanos."""
+    """Img 20 (v5_11): Ilumina cubo ojo de buey con plafon LED real en Int6_Esc_Descanso_P2 y une pasamanos."""
     fixed_lights = []
-    for nm, new_loc_local in (
-        ("Int6_OjoBuey_Luz_Bounce", (-0.18, 24.82, 6.90)),
-        ("Int6_OjoBuey_Sup_Bounce", (-0.18, 24.82, 9.85)),
+    inward_local = Vector((-1.0, 0.0, -0.15)).normalized()
+    for nm, new_loc_local, sz, en, sp_deg in (
+        ("Int6_OjoBuey_Luz_Bounce", (-0.26, 24.82, 6.90), 0.65, 38.0, 110.0),
+        ("Int6_OjoBuey_Sup_Bounce", (-0.18, 24.82, 9.85), 0.56, 24.0, 95.0),
     ):
         lo = bpy.data.objects.get(nm)
         if lo and lo.type == "LIGHT":
             lo.data.type = "AREA"
             lo.data.shape = "DISK"
-            lo.data.size = 0.56
-            lo.data.energy = 16.0
+            lo.data.size = sz
+            lo.data.energy = en
             lo.data.color = (0.94, 0.97, 1.0)
             if hasattr(lo.data, "spread"):
-                lo.data.spread = math.radians(58.0)
+                lo.data.spread = math.radians(sp_deg)
             if lo.parent is None:
                 lo.location = R @ Vector(new_loc_local)
+                aim_dir = (R.to_3x3() @ inward_local).normalized()
+            elif lo.parent == root:
+                lo.location = new_loc_local
+                aim_dir = inward_local
             else:
                 lo.location = new_loc_local
+                aim_dir = inward_local
+            lo.rotation_euler = aim_dir.to_track_quat("-Z", "Y").to_euler()
             if hasattr(lo, "visible_camera"):
                 lo.visible_camera = False
             if hasattr(lo, "visible_glossy"):
                 lo.visible_glossy = False
             fixed_lights.append(nm)
 
-    # Crear codos/uniones continuas del pasamanos Int6_Esc_Pasamanos (endpoints medidos en local)
+    # Crear luminaria LED circular empotrada real en la cara inferior de Int6_Esc_Descanso_P2 (z=7.880)
     col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
+    for old_nm in (
+        "Int6_LED_Descanso_E_Aro_L10_6",
+        "Int6_LED_Descanso_E_Foco_L10_6",
+        "Int6_LED_Descanso_E_Luz_L10_6",
+    ):
+        old_ob = bpy.data.objects.get(old_nm)
+        if old_ob is not None:
+            old_dt = old_ob.data
+            bpy.data.objects.remove(old_ob, do_unlink=True)
+            if old_dt and old_dt.users == 0:
+                if isinstance(old_dt, bpy.types.Mesh):
+                    bpy.data.meshes.remove(old_dt)
+                elif isinstance(old_dt, bpy.types.Light):
+                    bpy.data.lights.remove(old_dt)
+
+    mat_aro = bpy.data.materials.get("Int_Marco_Aluminio_Cartel_L10_6") or bpy.data.materials.get("Int_Pared_Blanca_Satin")
+    mat_led = bpy.data.materials.get("Int_LED_Techo_Emisivo_L10_6") or bpy.data.materials.new("Int_LED_Techo_Emisivo_L10_6")
+    mat_led.use_nodes = True
+    bs_led = next(n for n in mat_led.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs_led, ("Base Color",), (1.0, 0.98, 0.94, 1.0))
+    _set_bsdf_input(bs_led, ("Emission Color", "Emission"), (1.0, 0.97, 0.92, 1.0))
+    _set_bsdf_input(bs_led, ("Emission Strength",), 7.5)
+
+    cx_led, cy_led = -0.68, 24.65
+    # Aro exterior (radius=0.145, z=7.862..7.880)
+    bm_a = bmesh.new()
+    bmesh.ops.create_cone(
+        bm_a, cap_ends=True, cap_tris=False, segments=32,
+        radius1=0.145, radius2=0.145, depth=0.018,
+        matrix=Matrix.Translation((cx_led, cy_led, 7.871)),
+    )
+    bmesh.ops.bevel(bm_a, geom=list(bm_a.edges), offset=0.002, segments=2, affect="EDGES", clamp_overlap=True)
+    me_a = bpy.data.meshes.new("Int6_LED_Descanso_E_Aro_L10_6_Mesh")
+    bm_a.to_mesh(me_a)
+    bm_a.free()
+    if mat_aro is not None:
+        me_a.materials.append(mat_aro)
+    ob_a = bpy.data.objects.new("Int6_LED_Descanso_E_Aro_L10_6", me_a)
+    col.objects.link(ob_a)
+    ob_a.parent = root
+    ob_a.matrix_parent_inverse = Matrix.Identity(4)
+    ob_a.matrix_basis = Matrix.Identity(4)
+
+    # Difusor LED circular (radius=0.115, z=7.858..7.874)
+    bm_f = bmesh.new()
+    bmesh.ops.create_cone(
+        bm_f, cap_ends=True, cap_tris=False, segments=32,
+        radius1=0.115, radius2=0.115, depth=0.016,
+        matrix=Matrix.Translation((cx_led, cy_led, 7.866)),
+    )
+    me_f = bpy.data.meshes.new("Int6_LED_Descanso_E_Foco_L10_6_Mesh")
+    bm_f.to_mesh(me_f)
+    bm_f.free()
+    me_f.materials.append(mat_led)
+    ob_f = bpy.data.objects.new("Int6_LED_Descanso_E_Foco_L10_6", me_f)
+    col.objects.link(ob_f)
+    ob_f.parent = root
+    ob_f.matrix_parent_inverse = Matrix.Identity(4)
+    ob_f.matrix_basis = Matrix.Identity(4)
+
+    # Luz AREA descendente bajo el difusor
+    ld_e = bpy.data.lights.new("Int6_LED_Descanso_E_Luz_L10_6", type="AREA")
+    ld_e.shape = "DISK"
+    ld_e.size = 0.34
+    ld_e.energy = 95.0
+    ld_e.color = (1.0, 0.97, 0.92)
+    if hasattr(ld_e, "spread"):
+        ld_e.spread = math.radians(125.0)
+    lo_e = bpy.data.objects.new("Int6_LED_Descanso_E_Luz_L10_6", ld_e)
+    col.objects.link(lo_e)
+    lo_e.parent = root
+    lo_e.matrix_parent_inverse = Matrix.Identity(4)
+    lo_e.location = (cx_led, cy_led, 7.845)
+    lo_e.rotation_euler = (0.0, 0.0, 0.0)
+    if hasattr(lo_e, "visible_camera"):
+        lo_e.visible_camera = False
+    if hasattr(lo_e, "visible_glossy"):
+        lo_e.visible_glossy = False
+
+    # Crear codos/uniones continuas del pasamanos Int6_Esc_Pasamanos (endpoints medidos en local)
     mat_m = bpy.data.materials.get("Int_Metal_Oscuro")
     name_join = "Int6_Esc_Pasamanos_Uniones_L10_6"
     old = bpy.data.objects.get(name_join)
@@ -1017,7 +1104,11 @@ def fix_v5_11_porthole_and_handrail(root: bpy.types.Object, R: Matrix, R_inv: Ma
     ob_j.parent = root
     ob_j.matrix_parent_inverse = Matrix.Identity(4)
     ob_j.matrix_basis = Matrix.Identity(4)
-    return {"fixed_lights": fixed_lights, "handrail_joints": name_join}
+    return {
+        "fixed_lights": fixed_lights,
+        "added_ceiling_led": "Int6_LED_Descanso_E_Luz_L10_6",
+        "handrail_joints": name_join,
+    }
 
 
 def fix_v6_1_instructor_monitor_support(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
