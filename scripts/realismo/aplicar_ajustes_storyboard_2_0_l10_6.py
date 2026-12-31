@@ -1043,90 +1043,504 @@ def fix_v4_3_roof_membrane_4k() -> dict[str, Any]:
     return {"updated": mat.name, "mode": "box_world_4m_calibrated_oxide_red"}
 
 
-def fix_v1_5_apron_and_terrain() -> dict[str, Any]:
-    """Img 18 y 19 (v1_5): Apron a asphalt_02 4K limpio y terrenos a PBR Poly Haven sin manchas camo."""
-    out = {}
-    asph_dir = HERO_DIR / "ext_vialidad_asfalto"
-    mat_apron = bpy.data.materials.get("Mat_INT_FINAL_Apron_Central_Weathered")
-    if mat_apron and (asph_dir / "diff.jpg").is_file():
-        img_d = _load_image(asph_dir / "diff.jpg", "sRGB", pack=False)
-        img_n = _load_image(asph_dir / "nor_gl.jpg", "Non-Color", pack=False)
-        img_r = _load_image(asph_dir / "rough.jpg", "Non-Color", pack=False)
-        img_a = _load_image(asph_dir / "ao.jpg", "Non-Color", pack=False)
+def fix_v1_5_apron_and_terrain(R_inv: Matrix | None = None) -> dict[str, Any]:
+    """Img 18 y 19 (v1_5): Zonas Rojas -> Zona Azul (z19 + tierra seca PBR) y Zona Morada -> asphalt_02 4K."""
+    out: dict[str, Any] = {}
+    if R_inv is None:
+        root_ob = bpy.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
+        assert root_ob is not None, "Falta INT_FINAL_Edificio_IUAC_Root"
+        R_inv = root_ob.matrix_world.inverted_safe()
 
-        mat_apron.use_nodes = True
-        nt = mat_apron.node_tree
-        nt.nodes.clear()
-        o = nt.nodes.new("ShaderNodeOutputMaterial")
-        o.location = (920, 0)
-        bs = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        bs.location = (600, 0)
+    # 1. Zona Roja 1 — Ocultar Suelo_Sabana_Noroeste_TWY para que aflore M4_Terreno_Ortofoto_IUAC_z19
+    #    y bajar su vegetacion -0.021 m en Z mundo (-0.065 -> -0.086) de forma idempotente.
+    sabana = bpy.data.objects.get("Suelo_Sabana_Noroeste_TWY")
+    sabana_hidden = False
+    if sabana is not None:
+        sabana.hide_viewport = True
+        sabana.hide_render = True
+        sabana_hidden = True
+    veg_shifted: dict[str, float] = {}
+    for vname in ("Vegetacion_Sabana_NO_TWY", "Vegetacion_Sabana_NO_TWY_Alta"):
+        vo = bpy.data.objects.get(vname)
+        if vo is None:
+            continue
+        if vo.parent is None:
+            if abs(float(vo.location.z)) < 0.005:
+                vo.location.z -= 0.021
+            veg_shifted[vname] = round(float(vo.location.z), 4)
+        else:
+            if abs(float(vo.matrix_world.translation.z)) < 0.005:
+                vo.matrix_world.translation.z -= 0.021
+            veg_shifted[vname] = round(float(vo.matrix_world.translation.z), 4)
+    out["sabana_nw_hidden"] = sabana_hidden
+    out["vegetacion_sabana_z_shifted"] = veg_shifted
 
-        geom = nt.nodes.new("ShaderNodeNewGeometry")
-        geom.location = (-1080, 0)
-        m1 = nt.nodes.new("ShaderNodeMapping")
-        m1.location = (-860, 220)
-        m1.inputs["Scale"].default_value = (0.14, 0.14, 0.14)
-        nt.links.new(geom.outputs["Position"], m1.inputs["Vector"])
-        m2 = nt.nodes.new("ShaderNodeMapping")
-        m2.location = (-860, -140)
-        m2.inputs["Scale"].default_value = (0.055, 0.055, 0.055)
-        m2.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(37.0))
-        nt.links.new(geom.outputs["Position"], m2.inputs["Vector"])
+    # 2. Zona Roja 2 — Mantener visible Suelo_Terroso_Hangares_Oeste y reconstruir Mat_Suelo_Terroso_PolyHaven_SVBC
+    #    igualando color, grano y acabado seco marron-ocre de Zona Azul (Mat_M4_Terreno_IUAC_z18/z19_PBR),
+    #    conservando edge_alpha y usando nombres de imagen empacados compatibles con Swap 4K.
+    lot_este = bpy.data.objects.get("Suelo_Terroso_Hangares_Oeste")
+    if lot_este is not None:
+        lot_este.hide_viewport = False
+        lot_este.hide_render = False
+    out["lot_este_kept_visible"] = lot_este is not None
 
-        d1 = nt.nodes.new("ShaderNodeTexImage"); d1.image = img_d; d1.location = (-580, 320)
-        d2 = nt.nodes.new("ShaderNodeTexImage"); d2.image = img_d; d2.location = (-580, 60)
-        r1 = nt.nodes.new("ShaderNodeTexImage"); r1.image = img_r; r1.location = (-580, -200)
-        a1 = nt.nodes.new("ShaderNodeTexImage"); a1.image = img_a; a1.location = (-580, -440)
-        n1 = nt.nodes.new("ShaderNodeTexImage"); n1.image = img_n; n1.location = (-580, -680)
-        nt.links.new(m1.outputs["Vector"], d1.inputs["Vector"])
-        nt.links.new(m2.outputs["Vector"], d2.inputs["Vector"])
-        nt.links.new(m1.outputs["Vector"], r1.inputs["Vector"])
-        nt.links.new(m1.outputs["Vector"], a1.inputs["Vector"])
-        nt.links.new(m1.outputs["Vector"], n1.inputs["Vector"])
+    def _get_or_load_img(packed_name: str, fallback_disk: Path | None, colorspace: str) -> bpy.types.Image:
+        im = bpy.data.images.get(packed_name)
+        if im is not None:
+            try:
+                im.colorspace_settings.name = colorspace
+            except Exception:
+                pass
+            return im
+        if fallback_disk is not None and fallback_disk.is_file():
+            return _load_image(fallback_disk, colorspace, pack=False)
+        raise FileNotFoundError(f"Imagen no encontrada en blend ni disco: {packed_name}")
 
-        tn_mix = nt.nodes.new("ShaderNodeTexNoise")
-        tn_mix.location = (-580, 560)
-        tn_mix.inputs["Scale"].default_value = 0.045
-        tn_mix.inputs["Detail"].default_value = 4.0
-        nt.links.new(geom.outputs["Position"], tn_mix.inputs["Vector"])
-
-        mx_d = nt.nodes.new("ShaderNodeMix")
-        mx_d.data_type = "RGBA"
-        mx_d.blend_type = "MIX"
-        mx_d.location = (-220, 220)
-        nt.links.new(tn_mix.outputs["Fac"], mx_d.inputs[0])
-        nt.links.new(d1.outputs["Color"], mx_d.inputs[6])
-        nt.links.new(d2.outputs["Color"], mx_d.inputs[7])
-
-        hsv = nt.nodes.new("ShaderNodeHueSaturation")
-        hsv.location = (60, 220)
-        hsv.inputs["Saturation"].default_value = 0.85
-        hsv.inputs["Value"].default_value = 0.50
-        nt.links.new(mx_d.outputs[2], hsv.inputs["Color"])
-
-        mx_ao = nt.nodes.new("ShaderNodeMix")
-        mx_ao.data_type = "RGBA"
-        mx_ao.blend_type = "MULTIPLY"
-        mx_ao.location = (300, 220)
-        mx_ao.inputs[0].default_value = 0.55
-        nt.links.new(hsv.outputs["Color"], mx_ao.inputs[6])
-        nt.links.new(a1.outputs["Color"], mx_ao.inputs[7])
-        nt.links.new(mx_ao.outputs[2], bs.inputs["Base Color"])
-
-        nt.links.new(r1.outputs["Color"], bs.inputs["Roughness"])
-        nm = nt.nodes.new("ShaderNodeNormalMap")
-        nm.location = (220, -480)
-        nm.inputs["Strength"].default_value = 0.90
-        nt.links.new(n1.outputs["Color"], nm.inputs["Color"])
-        nt.links.new(nm.outputs["Normal"], bs.inputs["Normal"])
-        _set_bsdf_input(bs, ("Specular IOR Level", "Specular"), 0.42)
-        nt.links.new(bs.outputs["BSDF"], o.inputs["Surface"])
-        out["apron"] = "asphalt_02_4k_dual_scale"
-
-    # Terrenos (Img 19): eliminar ruido camo amarillo-verde/marron y usar PBR fino de grama seca + tierra sabana
     gr_dir = HERO_DIR / "ext_terreno_grama"
     su_dir = HERO_DIR / "ext_terreno_suelos"
+    mat_earth = bpy.data.materials.get("Mat_Suelo_Terroso_PolyHaven_SVBC")
+    if mat_earth is not None:
+        dirt_d = _get_or_load_img("dirt_aerial_02_diff_2k.jpg", None, "sRGB")
+        dirt_n = _get_or_load_img("dirt_aerial_02_nor_gl_2k.jpg", None, "Non-Color")
+        dirt_r = _get_or_load_img("dirt_aerial_02_rough_2k.jpg", None, "Non-Color")
+        sand_d = _get_or_load_img("coast_sand_05_diff_2k.jpg", None, "sRGB")
+        sand_n = _get_or_load_img("coast_sand_05_nor_gl_2k.jpg", None, "Non-Color")
+        sand_r = _get_or_load_img("coast_sand_05_rough_2k.jpg", None, "Non-Color")
+        forr_d = _get_or_load_img("forrest_ground_01_diff_2k.jpg", su_dir / "diff.jpg", "sRGB")
+        forr_n = _get_or_load_img("forrest_ground_01_nor_gl_2k.jpg", su_dir / "nor_gl.jpg", "Non-Color")
+        forr_r = _get_or_load_img("forrest_ground_01_rough_2k.jpg", su_dir / "rough.jpg", "Non-Color")
+        scrub_d = _get_or_load_img("aerial_grass_rock_diff_2k.jpg", gr_dir / "diff.jpg", "sRGB")
+        scrub_n = _get_or_load_img("aerial_grass_rock_nor_gl_2k.jpg", gr_dir / "nor_gl.jpg", "Non-Color")
+        scrub_r = _get_or_load_img("aerial_grass_rock_rough_2k.jpg", gr_dir / "rough.jpg", "Non-Color")
+
+        mat_earth.use_nodes = True
+        if hasattr(mat_earth, "blend_method"):
+            mat_earth.blend_method = "BLEND"
+        nt = mat_earth.node_tree
+        nt.nodes.clear()
+
+        out_nd = nt.nodes.new("ShaderNodeOutputMaterial")
+        out_nd.location = (1760, 0)
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.location = (1420, 0)
+        nt.links.new(bsdf.outputs["BSDF"], out_nd.inputs["Surface"])
+
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+        geom.location = (-1600, 0)
+
+        def _mk_map(name: str, scale: float, rot_deg: float, loc: tuple[float, float, float], y_off: float) -> bpy.types.Node:
+            mp = nt.nodes.new("ShaderNodeMapping")
+            mp.name = name
+            mp.location = (-1320, y_off)
+            mp.inputs["Location"].default_value = loc
+            mp.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(rot_deg))
+            mp.inputs["Scale"].default_value = (scale, scale, scale)
+            nt.links.new(geom.outputs["Position"], mp.inputs["Vector"])
+            return mp
+
+        def _mk_box_tex(name: str, img: bpy.types.Image, map_nd: bpy.types.Node, loc: tuple[float, float]) -> bpy.types.Node:
+            tx = nt.nodes.new("ShaderNodeTexImage")
+            tx.name = name
+            tx.image = img
+            tx.projection = "BOX"
+            tx.projection_blend = 0.25
+            tx.location = loc
+            nt.links.new(map_nd.outputs["Vector"], tx.inputs["Vector"])
+            return tx
+
+        def _mk_mix_rgba(name: str, loc: tuple[float, float], blend_type: str = "MIX", fac: float | None = None) -> bpy.types.Node:
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.name = name
+            mx.data_type = "RGBA"
+            mx.blend_type = blend_type
+            mx.clamp_factor = True
+            mx.location = loc
+            if fac is not None:
+                mx.inputs[0].default_value = fac
+            return mx
+
+        mp_da = _mk_map("Map_DirtA", 0.12, 0.0, (0.0, 0.0, 0.0), 560)
+        mp_db = _mk_map("Map_DirtB", 0.048, 37.0, (0.37, 0.61, 0.0), 160)
+        mp_sd = _mk_map("Map_Sand", 0.075, 33.0, (0.0, 0.0, 0.0), -260)
+        mp_fg = _mk_map("Map_Forrest", 0.14, -24.0, (0.0, 0.0, 0.0), -680)
+        mp_sc = _mk_map("Map_Scrub", 0.16, 61.0, (0.0, 0.0, 0.0), -1100)
+
+        t_da_d = _mk_box_tex("DirtA_Diff", dirt_d, mp_da, (-1040, 740))
+        t_da_r = _mk_box_tex("DirtA_Rough", dirt_r, mp_da, (-1040, 560))
+        t_da_n = _mk_box_tex("DirtA_Nor", dirt_n, mp_da, (-1040, 380))
+
+        t_db_d = _mk_box_tex("DirtB_Diff", dirt_d, mp_db, (-1040, 200))
+        t_db_r = _mk_box_tex("DirtB_Rough", dirt_r, mp_db, (-1040, 20))
+        t_db_n = _mk_box_tex("DirtB_Nor", dirt_n, mp_db, (-1040, -160))
+
+        t_sd_d = _mk_box_tex("Sand_Diff", sand_d, mp_sd, (-1040, -340))
+        t_sd_r = _mk_box_tex("Sand_Rough", sand_r, mp_sd, (-1040, -520))
+        t_sd_n = _mk_box_tex("Sand_Nor", sand_n, mp_sd, (-1040, -700))
+
+        t_fg_d = _mk_box_tex("Forrest_Diff", forr_d, mp_fg, (-1040, -880))
+        t_fg_r = _mk_box_tex("Forrest_Rough", forr_r, mp_fg, (-1040, -1060))
+        t_fg_n = _mk_box_tex("Forrest_Nor", forr_n, mp_fg, (-1040, -1240))
+
+        t_sc_d = _mk_box_tex("Scrub_Diff", scrub_d, mp_sc, (-1040, -1420))
+        _mk_box_tex("Scrub_Rough", scrub_r, mp_sc, (-1040, -1600))
+        _mk_box_tex("Scrub_Nor", scrub_n, mp_sc, (-1040, -1780))
+
+        # 1. Capa base dirt_aerial_02 doble escala rotada
+        n_dirt = nt.nodes.new("ShaderNodeTexNoise")
+        n_dirt.location = (-740, 920)
+        n_dirt.inputs["Scale"].default_value = 0.042
+        n_dirt.inputs["Detail"].default_value = 4.0
+        n_dirt.inputs["Roughness"].default_value = 0.55
+        nt.links.new(geom.outputs["Position"], n_dirt.inputs["Vector"])
+
+        mr_dirt = nt.nodes.new("ShaderNodeMapRange")
+        mr_dirt.clamp = True
+        mr_dirt.location = (-520, 920)
+        mr_dirt.inputs["From Min"].default_value = 0.28
+        mr_dirt.inputs["From Max"].default_value = 0.72
+        mr_dirt.inputs["To Min"].default_value = 0.0
+        mr_dirt.inputs["To Max"].default_value = 1.0
+        nt.links.new(n_dirt.outputs["Fac"], mr_dirt.inputs["Value"])
+
+        mx_d_d = _mk_mix_rgba("Mix_Dirt_Diff", (-300, 620))
+        mx_d_r = _mk_mix_rgba("Mix_Dirt_Rough", (-300, 380))
+        mx_d_n = _mk_mix_rgba("Mix_Dirt_Nor", (-300, 140))
+        for mx, a_nd, b_nd in (
+            (mx_d_d, t_da_d, t_db_d),
+            (mx_d_r, t_da_r, t_db_r),
+            (mx_d_n, t_da_n, t_db_n),
+        ):
+            nt.links.new(mr_dirt.outputs["Result"], mx.inputs[0])
+            nt.links.new(a_nd.outputs["Color"], mx.inputs[6])
+            nt.links.new(b_nd.outputs["Color"], mx.inputs[7])
+
+        # 2. Capa coast_sand_05 (~25%)
+        hsv_sd = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv_sd.name = "Sand_HSV"
+        hsv_sd.location = (-680, -340)
+        hsv_sd.inputs["Hue"].default_value = 0.495
+        hsv_sd.inputs["Saturation"].default_value = 0.90
+        hsv_sd.inputs["Value"].default_value = 1.55
+        nt.links.new(t_sd_d.outputs["Color"], hsv_sd.inputs["Color"])
+
+        n_sand = nt.nodes.new("ShaderNodeTexNoise")
+        n_sand.location = (-740, -140)
+        n_sand.inputs["Scale"].default_value = 0.032
+        n_sand.inputs["Detail"].default_value = 5.0
+        n_sand.inputs["Roughness"].default_value = 0.60
+        nt.links.new(geom.outputs["Position"], n_sand.inputs["Vector"])
+
+        mr_sand = nt.nodes.new("ShaderNodeMapRange")
+        mr_sand.clamp = True
+        mr_sand.location = (-520, -140)
+        mr_sand.inputs["From Min"].default_value = 0.25
+        mr_sand.inputs["From Max"].default_value = 0.75
+        mr_sand.inputs["To Min"].default_value = 0.10
+        mr_sand.inputs["To Max"].default_value = 0.42
+        nt.links.new(n_sand.outputs["Fac"], mr_sand.inputs["Value"])
+
+        mx_ds_d = _mk_mix_rgba("Mix_DirtSand_Diff", (-40, 560))
+        mx_ds_r = _mk_mix_rgba("Mix_DirtSand_Rough", (-40, 320))
+        mx_ds_n = _mk_mix_rgba("Mix_DirtSand_Nor", (-40, 80))
+        nt.links.new(mr_sand.outputs["Result"], mx_ds_d.inputs[0])
+        nt.links.new(mx_d_d.outputs[2], mx_ds_d.inputs[6])
+        nt.links.new(hsv_sd.outputs["Color"], mx_ds_d.inputs[7])
+        nt.links.new(mr_sand.outputs["Result"], mx_ds_r.inputs[0])
+        nt.links.new(mx_d_r.outputs[2], mx_ds_r.inputs[6])
+        nt.links.new(t_sd_r.outputs["Color"], mx_ds_r.inputs[7])
+        nt.links.new(mr_sand.outputs["Result"], mx_ds_n.inputs[0])
+        nt.links.new(mx_d_n.outputs[2], mx_ds_n.inputs[6])
+        nt.links.new(t_sd_n.outputs["Color"], mx_ds_n.inputs[7])
+
+        # 3. Capa forrest_ground_01 (~22%, calibrada a marron-ocre seco)
+        hsv_fg = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv_fg.name = "Forrest_HSV"
+        hsv_fg.location = (-680, -880)
+        hsv_fg.inputs["Hue"].default_value = 0.478
+        hsv_fg.inputs["Saturation"].default_value = 0.78
+        hsv_fg.inputs["Value"].default_value = 0.64
+        nt.links.new(t_fg_d.outputs["Color"], hsv_fg.inputs["Color"])
+
+        n_fg = nt.nodes.new("ShaderNodeTexNoise")
+        n_fg.location = (-740, -680)
+        n_fg.inputs["Scale"].default_value = 0.065
+        n_fg.inputs["Detail"].default_value = 6.0
+        n_fg.inputs["Roughness"].default_value = 0.62
+        nt.links.new(geom.outputs["Position"], n_fg.inputs["Vector"])
+
+        mr_fg = nt.nodes.new("ShaderNodeMapRange")
+        mr_fg.clamp = True
+        mr_fg.location = (-520, -680)
+        mr_fg.inputs["From Min"].default_value = 0.28
+        mr_fg.inputs["From Max"].default_value = 0.74
+        mr_fg.inputs["To Min"].default_value = 0.10
+        mr_fg.inputs["To Max"].default_value = 0.38
+        nt.links.new(n_fg.outputs["Fac"], mr_fg.inputs["Value"])
+
+        mx_f_d = _mk_mix_rgba("Mix_Forrest_Diff", (220, 520))
+        mx_f_r = _mk_mix_rgba("Mix_Forrest_Rough", (220, 280))
+        mx_f_n = _mk_mix_rgba("Mix_Forrest_Nor", (220, 40))
+        nt.links.new(mr_fg.outputs["Result"], mx_f_d.inputs[0])
+        nt.links.new(mx_ds_d.outputs[2], mx_f_d.inputs[6])
+        nt.links.new(hsv_fg.outputs["Color"], mx_f_d.inputs[7])
+        nt.links.new(mr_fg.outputs["Result"], mx_f_r.inputs[0])
+        nt.links.new(mx_ds_r.outputs[2], mx_f_r.inputs[6])
+        nt.links.new(t_fg_r.outputs["Color"], mx_f_r.inputs[7])
+        nt.links.new(mr_fg.outputs["Result"], mx_f_n.inputs[0])
+        nt.links.new(mx_ds_n.outputs[2], mx_f_n.inputs[6])
+        nt.links.new(t_fg_n.outputs["Color"], mx_f_n.inputs[7])
+
+        # 4. Aporte sutil y muy desaturado de aerial_grass_rock (~10-18%) solo en Diff
+        hsv_sc = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv_sc.name = "Scrub_HSV"
+        hsv_sc.location = (-680, -1420)
+        hsv_sc.inputs["Hue"].default_value = 0.476
+        hsv_sc.inputs["Saturation"].default_value = 0.42
+        hsv_sc.inputs["Value"].default_value = 0.82
+        nt.links.new(t_sc_d.outputs["Color"], hsv_sc.inputs["Color"])
+
+        n_sc = nt.nodes.new("ShaderNodeTexNoise")
+        n_sc.location = (-740, -1220)
+        n_sc.inputs["Scale"].default_value = 0.11
+        n_sc.inputs["Detail"].default_value = 7.0
+        n_sc.inputs["Roughness"].default_value = 0.65
+        nt.links.new(geom.outputs["Position"], n_sc.inputs["Vector"])
+
+        mr_sc = nt.nodes.new("ShaderNodeMapRange")
+        mr_sc.clamp = True
+        mr_sc.location = (-520, -1220)
+        mr_sc.inputs["From Min"].default_value = 0.32
+        mr_sc.inputs["From Max"].default_value = 0.75
+        mr_sc.inputs["To Min"].default_value = 0.04
+        mr_sc.inputs["To Max"].default_value = 0.20
+        nt.links.new(n_sc.outputs["Fac"], mr_sc.inputs["Value"])
+
+        mx_sc_d = _mk_mix_rgba("Mix_Scrub_Diff", (480, 480))
+        nt.links.new(mr_sc.outputs["Result"], mx_sc_d.inputs[0])
+        nt.links.new(mx_f_d.outputs[2], mx_sc_d.inputs[6])
+        nt.links.new(hsv_sc.outputs["Color"], mx_sc_d.inputs[7])
+
+        # 5. Calibracion maestra + variacion organica macro/meso
+        master_hsv = nt.nodes.new("ShaderNodeHueSaturation")
+        master_hsv.name = "IUAC_L10_6_Earth_MasterHSV"
+        master_hsv.location = (740, 480)
+        master_hsv.inputs["Hue"].default_value = 0.493
+        master_hsv.inputs["Saturation"].default_value = 1.22
+        master_hsv.inputs["Value"].default_value = 0.86
+        nt.links.new(mx_sc_d.outputs[2], master_hsv.inputs["Color"])
+
+        n_mac = nt.nodes.new("ShaderNodeTexNoise")
+        n_mac.location = (220, 840)
+        n_mac.inputs["Scale"].default_value = 0.045
+        n_mac.inputs["Detail"].default_value = 6.0
+        n_mac.inputs["Roughness"].default_value = 0.65
+        nt.links.new(geom.outputs["Position"], n_mac.inputs["Vector"])
+
+        n_mes = nt.nodes.new("ShaderNodeTexNoise")
+        n_mes.location = (220, 660)
+        n_mes.inputs["Scale"].default_value = 0.35
+        n_mes.inputs["Detail"].default_value = 8.0
+        n_mes.inputs["Roughness"].default_value = 0.70
+        nt.links.new(geom.outputs["Position"], n_mes.inputs["Vector"])
+
+        m_mac = nt.nodes.new("ShaderNodeMath")
+        m_mac.operation = "MULTIPLY"
+        m_mac.location = (440, 840)
+        m_mac.inputs[1].default_value = 0.6
+        nt.links.new(n_mac.outputs["Fac"], m_mac.inputs[0])
+
+        m_mes = nt.nodes.new("ShaderNodeMath")
+        m_mes.operation = "MULTIPLY"
+        m_mes.location = (440, 680)
+        m_mes.inputs[1].default_value = 0.4
+        nt.links.new(n_mes.outputs["Fac"], m_mes.inputs[0])
+
+        m_add = nt.nodes.new("ShaderNodeMath")
+        m_add.operation = "ADD"
+        m_add.location = (640, 760)
+        nt.links.new(m_mac.outputs["Value"], m_add.inputs[0])
+        nt.links.new(m_mes.outputs["Value"], m_add.inputs[1])
+
+        mr_var = nt.nodes.new("ShaderNodeMapRange")
+        mr_var.clamp = True
+        mr_var.location = (840, 760)
+        mr_var.inputs["From Min"].default_value = 0.25
+        mr_var.inputs["From Max"].default_value = 0.75
+        mr_var.inputs["To Min"].default_value = 0.80
+        mr_var.inputs["To Max"].default_value = 1.16
+        nt.links.new(m_add.outputs["Value"], mr_var.inputs["Value"])
+
+        mx_col = _mk_mix_rgba("Earth_MacroMul", (1100, 480), blend_type="MULTIPLY", fac=0.70)
+        nt.links.new(master_hsv.outputs["Color"], mx_col.inputs[6])
+        nt.links.new(mr_var.outputs["Result"], mx_col.inputs[7])
+        nt.links.new(mx_col.outputs[2], bsdf.inputs["Base Color"])
+
+        # 6. Roughness, Specular y Relieve
+        mr_r = nt.nodes.new("ShaderNodeMapRange")
+        mr_r.clamp = True
+        mr_r.location = (1080, 180)
+        mr_r.inputs["From Min"].default_value = 0.0
+        mr_r.inputs["From Max"].default_value = 1.0
+        mr_r.inputs["To Min"].default_value = 0.76
+        mr_r.inputs["To Max"].default_value = 0.96
+        nt.links.new(mx_f_r.outputs[2], mr_r.inputs["Value"])
+        nt.links.new(mr_r.outputs["Result"], bsdf.inputs["Roughness"])
+
+        _set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.12)
+
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.location = (560, -140)
+        nmap.inputs["Strength"].default_value = 0.95
+        nt.links.new(mx_f_n.outputs[2], nmap.inputs["Color"])
+
+        n_bm1 = nt.nodes.new("ShaderNodeTexNoise")
+        n_bm1.location = (560, -340)
+        n_bm1.inputs["Scale"].default_value = 0.35
+        n_bm1.inputs["Detail"].default_value = 8.0
+        nt.links.new(geom.outputs["Position"], n_bm1.inputs["Vector"])
+
+        bmp1 = nt.nodes.new("ShaderNodeBump")
+        bmp1.location = (840, -220)
+        bmp1.inputs["Strength"].default_value = 0.28
+        bmp1.inputs["Distance"].default_value = 0.08
+        nt.links.new(n_bm1.outputs["Fac"], bmp1.inputs["Height"])
+        nt.links.new(nmap.outputs["Normal"], bmp1.inputs["Normal"])
+
+        n_bm2 = nt.nodes.new("ShaderNodeTexNoise")
+        n_bm2.location = (840, -440)
+        n_bm2.inputs["Scale"].default_value = 2.4
+        n_bm2.inputs["Detail"].default_value = 8.0
+        nt.links.new(geom.outputs["Position"], n_bm2.inputs["Vector"])
+
+        bmp2 = nt.nodes.new("ShaderNodeBump")
+        bmp2.location = (1120, -220)
+        bmp2.inputs["Strength"].default_value = 0.18
+        bmp2.inputs["Distance"].default_value = 0.025
+        nt.links.new(n_bm2.outputs["Fac"], bmp2.inputs["Height"])
+        nt.links.new(bmp1.outputs["Normal"], bmp2.inputs["Normal"])
+        nt.links.new(bmp2.outputs["Normal"], bsdf.inputs["Normal"])
+
+        # 7. Bordes suaves edge_alpha -> Alpha
+        attr_ea = nt.nodes.new("ShaderNodeAttribute")
+        attr_ea.name = "Earth_EdgeAlpha"
+        attr_ea.attribute_name = "edge_alpha"
+        attr_ea.location = (1120, -440)
+        nt.links.new(attr_ea.outputs["Fac"], bsdf.inputs["Alpha"])
+
+        out["Mat_Suelo_Terroso_PolyHaven_SVBC"] = "world_space_dirt_sand_forrest_scrub_edge_alpha"
+
+    # 3. Zona Morada — Clonar Ext_Asfalto_Aeropuerto_PBR -> Mat_Apron_IUAC_Asfalto_PH4K
+    #    neutralizando unicamente la mascara local de estacionamiento de carros.
+    src_asph = bpy.data.materials.get("Ext_Asfalto_Aeropuerto_PBR")
+    assert src_asph is not None, "Falta Ext_Asfalto_Aeropuerto_PBR"
+    old_apron = bpy.data.materials.get("Mat_Apron_IUAC_Asfalto_PH4K")
+    if old_apron is not None:
+        bpy.data.materials.remove(old_apron, do_unlink=True)
+    mat_apron = src_asph.copy()
+    mat_apron.name = "Mat_Apron_IUAC_Asfalto_PH4K"
+    ap_nt = mat_apron.node_tree
+    neutralized_nodes: list[str] = []
+    for nname in (
+        "IUAC_L6_BleachMix",
+        "IUAC_L6_BleachRough",
+        "IUAC_L6_DustMix",
+        "IUAC_L6_DustRough",
+        "IUAC_L6_OilMul",
+        "IUAC_L6_OilRough",
+    ):
+        nd = ap_nt.nodes.get(nname)
+        if nd is not None:
+            for lk in list(nd.inputs[0].links):
+                ap_nt.links.remove(lk)
+            nd.inputs[0].default_value = 0.0
+            neutralized_nodes.append(nname)
+    removed_mask_nodes: list[str] = []
+    for nname in (
+        "IUAC_L6_ParkMask_Tex",
+        "IUAC_L6_ParkMask_Sub",
+        "IUAC_L6_ParkMask_Mul",
+        "IUAC_L6_ParkMask_Sep",
+    ):
+        nd = ap_nt.nodes.get(nname)
+        if nd is not None:
+            ap_nt.nodes.remove(nd)
+            removed_mask_nodes.append(nname)
+
+    # Banda central: INT_FINAL_Apron_Central_IUAC (Z_world = -0.032)
+    ob_center = bpy.data.objects.get("INT_FINAL_Apron_Central_IUAC")
+    assert ob_center is not None and ob_center.type == "MESH", "Falta INT_FINAL_Apron_Central_IUAC"
+    if len(ob_center.data.materials) == 0:
+        ob_center.data.materials.append(mat_apron)
+    else:
+        ob_center.data.materials[0] = mat_apron
+    for p in ob_center.data.polygons:
+        p.material_index = 0
+    ob_center.data.update()
+
+    # Bandas laterales Oeste y Este: SVBC_Plataformas_Aprons slot 0 en coords locales IUAC
+    aprons = bpy.data.objects.get("SVBC_Plataformas_Aprons")
+    assert aprons is not None and aprons.type == "MESH", "Falta SVBC_Plataformas_Aprons"
+    apron_slot_idx = -1
+    for i, sl_mat in enumerate(aprons.data.materials):
+        if sl_mat is mat_apron:
+            apron_slot_idx = i
+            break
+    if apron_slot_idx < 0:
+        aprons.data.materials.append(mat_apron)
+        apron_slot_idx = len(aprons.data.materials) - 1
+
+    ap_mw = aprons.matrix_world
+    reassigned_poly_indices: list[int] = []
+    remaining_slot0_count = 0
+    for p in aprons.data.polygons:
+        if p.material_index != 0:
+            continue
+        lvs = [R_inv @ (ap_mw @ aprons.data.vertices[vi].co) for vi in p.vertices]
+        if all(-195.0 <= lv.x <= 155.0 and 42.0 <= lv.y <= 132.0 for lv in lvs):
+            p.material_index = apron_slot_idx
+            reassigned_poly_indices.append(p.index)
+        else:
+            remaining_slot0_count += 1
+    aprons.data.update()
+    assert reassigned_poly_indices == list(range(225, 238)), (
+        f"Poligonos inesperados en SVBC_Plataformas_Aprons: {reassigned_poly_indices}"
+    )
+
+    # Auditoria de preservacion absoluta de demarcaciones
+    dem = bpy.data.objects.get("M4_Plataforma_Demarcacion_IUAC")
+    assert dem is not None and not dem.hide_render and not dem.hide_viewport, "M4_Plataforma_Demarcacion_IUAC ausente u oculto"
+    dem_slot0 = sum(1 for p in dem.data.polygons if p.material_index == 0)
+    dem_slot1 = sum(1 for p in dem.data.polygons if p.material_index == 1)
+    assert dem_slot0 == 332 and dem_slot1 == 31, f"Demarcacion alterada: slot0={dem_slot0}, slot1={dem_slot1}"
+    dem_min_wz = min((dem.matrix_world @ Vector(c)).z for c in dem.bound_box)
+    cen_max_wz = max((ob_center.matrix_world @ Vector(c)).z for c in ob_center.bound_box)
+    apr_max_wz = max((aprons.matrix_world @ Vector(c)).z for c in aprons.bound_box)
+    dem_clear = (dem_min_wz > cen_max_wz + 0.015) and (dem_min_wz > apr_max_wz + 0.015)
+    assert dem_clear, f"Demarcacion sin holgura sobre asfalto: dem={dem_min_wz:.4f}, cen={cen_max_wz:.4f}, apr={apr_max_wz:.4f}"
+
+    lin_rod = bpy.data.objects.get("SVBC_Lineas_Rodaje")
+    assert lin_rod is not None and not lin_rod.hide_render and not lin_rod.hide_viewport, "SVBC_Lineas_Rodaje ausente u oculto"
+    rod_min_wz = min((lin_rod.matrix_world @ Vector(c)).z for c in lin_rod.bound_box)
+    assert rod_min_wz > cen_max_wz + 0.010 and rod_min_wz > apr_max_wz + 0.010
+
+    out["apron"] = {
+        "material": mat_apron.name,
+        "neutralized_nodes": neutralized_nodes,
+        "removed_mask_nodes": removed_mask_nodes,
+        "apron_slot_idx": apron_slot_idx,
+        "reassigned_poly_indices": reassigned_poly_indices,
+        "reassigned_count": len(reassigned_poly_indices),
+        "remaining_slot0_count": remaining_slot0_count,
+        "demarcacion_slot0": dem_slot0,
+        "demarcacion_slot1": dem_slot1,
+        "demarcacion_min_wz": round(dem_min_wz, 4),
+        "lineas_rodaje_min_wz": round(rod_min_wz, 4),
+        "apron_central_max_wz": round(cen_max_wz, 4),
+        "svbc_aprons_max_wz": round(apr_max_wz, 4),
+        "demarcacion_clear_above_apron": dem_clear,
+    }
+
+    # Terrenos auxiliares (canal pantanoso y modulos tecnicos este)
     if (gr_dir / "diff.jpg").is_file() and (su_dir / "diff.jpg").is_file():
         gd = _load_image(gr_dir / "diff.jpg", "sRGB", pack=False)
         gr = _load_image(gr_dir / "rough.jpg", "Non-Color", pack=False)
@@ -3089,7 +3503,7 @@ def main() -> int:
     report["fixes"]["img3_8_16_17_classrooms"] = fix_classrooms_eco_lighting()
     report["fixes"]["img9_v5_12_no_rust"] = fix_v5_12_remove_wall_rust()
     report["fixes"]["img15_v4_3_roof_4k"] = fix_v4_3_roof_membrane_4k()
-    report["fixes"]["img18_19_v1_5_apron_terrain"] = fix_v1_5_apron_and_terrain()
+    report["fixes"]["img18_19_v1_5_apron_terrain"] = fix_v1_5_apron_and_terrain(R_inv)
     report["fixes"]["img20_v5_11_porthole_handrail"] = fix_v5_11_porthole_and_handrail(root, R, R_inv)
     report["fixes"]["img21_v6_1_monitor_support"] = fix_v6_1_instructor_monitor_support(root, R, R_inv)
     report["fixes"]["img22_v5_6_ceiling_hole"] = fix_v5_6_ceiling_hole(root)

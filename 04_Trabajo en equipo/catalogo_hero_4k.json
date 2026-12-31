@@ -142,7 +142,12 @@
       "polyhaven_slug": "asphalt_02",
       "polyhaven_alt_slugs": ["asphalt_04", "asphalt_03"],
       "ambientcg_fallback_id": "Asphalt033",
-      "materials": ["Ext_Asfalto_Aeropuerto_PBR", "Ext_Asfalto_Bahias_PBR", "M3_Asfalto_Vial_PBR"],
+      "materials": [
+        "Ext_Asfalto_Aeropuerto_PBR",
+        "Ext_Asfalto_Bahias_PBR",
+        "M3_Asfalto_Vial_PBR",
+        "Mat_Apron_IUAC_Asfalto_PH4K"
+      ],
       "image_prefixes": ["asphalt_02_", "asphalt_04_"],
       "nor_res": 4096,
       "maps": ["diff", "nor_gl", "rough", "ao"]
@@ -167,7 +172,7 @@
       "polyhaven_slug": "aerial_grass_rock",
       "polyhaven_alt_slugs": ["grass_ground", "sparse_grass"],
       "ambientcg_fallback_id": "Ground037",
-      "materials": ["M3_Grama_Silvestre"],
+      "materials": ["M3_Grama_Silvestre", "Mat_Suelo_Terroso_PolyHaven_SVBC"],
       "image_prefixes": ["grass_ground_", "aerial_grass_rock_"],
       "nor_res": 2048,
       "maps": ["diff", "nor_gl", "rough"],
