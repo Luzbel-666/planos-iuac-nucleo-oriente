@@ -1523,6 +1523,69 @@ def fix_v5_6_ceiling_hole(root: bpy.types.Object) -> dict[str, Any]:
     return {"created": 4, "collection": col.name}
 
 
+def fix_v5_1_corridor_end_led(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """v5_1: Oculta Mesh_1066 cortado por el muro del fondo (x=28.865) y cierra cenefa LED dentro del pasillo."""
+    m1066 = bpy.data.objects.get("Mesh_1066")
+    mesh_1066_hidden = False
+    if m1066 is not None:
+        m1066.hide_viewport = True
+        m1066.hide_render = True
+        mesh_1066_hidden = True
+
+    for nm in ("Mesh_1057", "Mesh_1058"):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None and ob.type == "MESH" and ob.data is not None:
+            if ob.data.users > 1:
+                ob.data = ob.data.copy()
+            mw = ob.matrix_world.copy()
+            mw_inv = mw.inverted_safe()
+            mod = False
+            for v in ob.data.vertices:
+                pl = R_inv @ (mw @ v.co)
+                if pl.x > 28.80:
+                    pl.x = 28.790
+                    v.co = mw_inv @ (R @ pl)
+                    mod = True
+            if mod:
+                ob.data.update()
+
+    m1060 = bpy.data.objects.get("Mesh_1060")
+    if m1060 is not None and m1060.type == "MESH" and m1060.data is not None:
+        if m1060.data.users > 1:
+            m1060.data = m1060.data.copy()
+        bb_0 = _local_bbox(m1060, R_inv)
+        dx = 28.765 - 0.5 * (bb_0[0] + bb_0[1])
+        mw = m1060.matrix_world.copy()
+        mw_inv = mw.inverted_safe()
+        for v in m1060.data.vertices:
+            pl = R_inv @ (mw @ v.co)
+            pl.x += dx
+            if pl.y < 15.105:
+                pl.y = 15.105
+            elif pl.y > 17.775:
+                pl.y = 17.775
+            v.co = mw_inv @ (R @ pl)
+        m1060.data.update()
+
+    bpy.context.view_layer.update()
+    bboxes: dict[str, list[float]] = {}
+    all_inside = True
+    for nm in ("Mesh_1057", "Mesh_1058", "Mesh_1060"):
+        ob = bpy.data.objects.get(nm)
+        if ob is None:
+            all_inside = False
+            continue
+        bb = [round(c, 4) for c in _local_bbox(ob, R_inv)]
+        bboxes[nm] = bb
+        if bb[1] > 28.795:
+            all_inside = False
+    return {
+        "mesh_1066_hidden": mesh_1066_hidden,
+        "bboxes": bboxes,
+        "all_inside_corridor": all_inside,
+    }
+
+
 def fix_v5_7_reception_glass() -> dict[str, Any]:
     """Img 23 (v5_7): Aclara tinte cian excesivo en vidrio de puertas de Recepcion PB."""
     tuned = []
@@ -2433,6 +2496,7 @@ def main() -> int:
     report["fixes"]["img20_v5_11_porthole_handrail"] = fix_v5_11_porthole_and_handrail(root, R, R_inv)
     report["fixes"]["img21_v6_1_monitor_support"] = fix_v6_1_instructor_monitor_support(root, R, R_inv)
     report["fixes"]["img22_v5_6_ceiling_hole"] = fix_v5_6_ceiling_hole(root)
+    report["fixes"]["v5_1_corridor_end_led"] = fix_v5_1_corridor_end_led(root, R, R_inv)
     report["fixes"]["img23_v5_7_reception_glass"] = fix_v5_7_reception_glass()
     report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
     report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()
