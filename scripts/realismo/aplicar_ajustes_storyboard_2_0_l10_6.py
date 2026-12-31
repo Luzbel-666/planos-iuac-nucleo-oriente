@@ -4062,6 +4062,464 @@ def fix_pb_zona1_bench_blenderkit(root: bpy.types.Object, R: Matrix, R_inv: Matr
     }
 
 
+def fix_se_cobertizo_rejas_l10_6(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Agrega minicobertizo azul SE con techo rojo, 2 puertas de reja con portacandado y empalme de cerca."""
+    imgs_before = len(bpy.data.images)
+    col = bpy.data.collections.get("Fachada_Este_34v_Modificada")
+    assert col is not None, "Falta coleccion Fachada_Este_34v_Modificada"
+
+    req_mats = {
+        "losa": "Ext_Acera_Concreto_Losas",
+        "muro": "Pared_Estuco_Azul_Aviacion",
+        "ec": "Entrecalle_Gris_Claro_2026",
+        "techo": "Membrana_Azotea_Rojo_Terracota_PBR",
+        "coping": "Concreto_Alero_Gris_Claro",
+        "galv": "Mat_Cerca_Airside_Acero_Galv",
+        "malla": "Mat_Cerca_Airside_Malla_Ciclon",
+        "puas": "Mat_Cerca_Airside_Alambre_Puas",
+        "zocalo": "Mat_Cerca_Airside_Zocalo_Concreto",
+        "acero": "Aluminio_Asta_Plata",
+    }
+    mats = {}
+    for key, mname in req_mats.items():
+        m = bpy.data.materials.get(mname)
+        assert m is not None, f"Material requerido ausente: {mname}"
+        mats[key] = m
+
+    # Material procedural del candado (sin texturas nuevas)
+    mat_laton_name = "Mat_Cobertizo_Candado_Laton_L10_6"
+    mat_laton = bpy.data.materials.get(mat_laton_name) or bpy.data.materials.new(mat_laton_name)
+    mat_laton.use_nodes = True
+    bs_lat = next(n for n in mat_laton.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs_lat, ("Base Color",), (0.72, 0.54, 0.18, 1.0))
+    _set_bsdf_input(bs_lat, ("Metallic",), 0.88)
+    _set_bsdf_input(bs_lat, ("Roughness",), 0.28)
+    _set_bsdf_input(bs_lat, ("Specular IOR Level", "Specular"), 0.55)
+
+    def _remove_obj(name: str) -> None:
+        old = bpy.data.objects.get(name)
+        if old is not None:
+            old_me = old.data
+            bpy.data.objects.remove(old, do_unlink=True)
+            if old_me and old_me.users == 0:
+                bpy.data.meshes.remove(old_me)
+
+    def _replace_mesh_obj(
+        name: str,
+        bm: bmesh.types.BMesh,
+        mat_list: list[bpy.types.Material],
+        recalc_normals: bool = False,
+    ) -> bpy.types.Object:
+        _remove_obj(name)
+        if recalc_normals:
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        me = bpy.data.meshes.new(f"{name}_Mesh")
+        bm.to_mesh(me)
+        bm.free()
+        for m in mat_list:
+            me.materials.append(m)
+        ob = bpy.data.objects.new(name, me)
+        col.objects.link(ob)
+        ob.parent = root
+        ob.matrix_parent_inverse = Matrix.Identity(4)
+        ob.matrix_basis = Matrix.Identity(4)
+        return ob
+
+    def _add_box_mat(
+        bm: bmesh.types.BMesh,
+        x0: float,
+        x1: float,
+        y0: float,
+        y1: float,
+        z0: float,
+        z1: float,
+        mat_idx: int = 0,
+        uv_scale_m: float | None = None,
+        bevel_offset: float = 0.0,
+        bevel_segments: int = 2,
+    ) -> None:
+        prev_faces = set(bm.faces)
+        prev_edges = set(bm.edges)
+        xa, xb = min(x0, x1), max(x0, x1)
+        ya, yb = min(y0, y1), max(y0, y1)
+        za, zb = min(z0, z1), max(z0, z1)
+        cx, cy, cz = 0.5 * (xa + xb), 0.5 * (ya + yb), 0.5 * (za + zb)
+        sx, sy, sz = max(1e-4, xb - xa), max(1e-4, yb - ya), max(1e-4, zb - za)
+        bmesh.ops.create_cube(
+            bm,
+            size=1.0,
+            matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0)),
+        )
+        new_edges = [e for e in bm.edges if e not in prev_edges]
+        if bevel_offset > 0.0:
+            bmesh.ops.bevel(
+                bm,
+                geom=new_edges,
+                offset=bevel_offset,
+                segments=bevel_segments,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+        new_faces = [f for f in bm.faces if f not in prev_faces]
+        uv_layer = bm.loops.layers.uv.verify() if uv_scale_m is not None else None
+        for f in new_faces:
+            f.material_index = mat_idx
+            if uv_layer is not None and uv_scale_m is not None:
+                f.normal_update()
+                n = f.normal
+                for lp in f.loops:
+                    co = lp.vert.co
+                    if abs(n.z) >= 0.7:
+                        lp[uv_layer].uv = (co.x / uv_scale_m, co.y / uv_scale_m)
+                    elif abs(n.x) >= 0.7:
+                        lp[uv_layer].uv = (co.y / uv_scale_m, co.z / uv_scale_m)
+                    else:
+                        lp[uv_layer].uv = (co.x / uv_scale_m, co.z / uv_scale_m)
+
+    def _add_tube_mat(
+        bm: bmesh.types.BMesh,
+        p0: tuple[float, float, float] | Vector,
+        p1: tuple[float, float, float] | Vector,
+        radius: float,
+        segs: int = 10,
+        mat_idx: int = 0,
+    ) -> None:
+        prev_faces = set(bm.faces)
+        _add_tube_segment(bm, Vector(p0), Vector(p1), radius, segs=segs)
+        for f in bm.faces:
+            if f not in prev_faces:
+                f.material_index = mat_idx
+
+    def _add_oriented_box_mat(
+        bm: bmesh.types.BMesh,
+        ax: float,
+        ay: float,
+        bx: float,
+        by: float,
+        half_w: float,
+        z0: float,
+        z1: float,
+        mat_idx: int = 0,
+    ) -> None:
+        dx, dy = bx - ax, by - ay
+        length = math.hypot(dx, dy)
+        if length < 1e-4:
+            return
+        nx, ny = -dy / length * half_w, dx / length * half_w
+        pts = [
+            (ax - nx, ay - ny, z0),
+            (ax + nx, ay + ny, z0),
+            (bx + nx, by + ny, z0),
+            (bx - nx, by - ny, z0),
+            (ax - nx, ay - ny, z1),
+            (ax + nx, ay + ny, z1),
+            (bx + nx, by + ny, z1),
+            (bx - nx, by - ny, z1),
+        ]
+        vs = [bm.verts.new(p) for p in pts]
+        for idx_f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            f = bm.faces.new([vs[k] for k in idx_f])
+            f.material_index = mat_idx
+
+    def _add_quad_uv_mat(
+        bm: bmesh.types.BMesh,
+        v_coords: list[tuple[float, float, float]],
+        uvs: list[tuple[float, float]],
+        mat_idx: int = 0,
+    ) -> None:
+        uv_layer = bm.loops.layers.uv.verify()
+        vs = [bm.verts.new(c) for c in v_coords]
+        f = bm.faces.new(vs)
+        f.material_index = mat_idx
+        for lp, uv in zip(f.loops, uvs):
+            lp[uv_layer].uv = uv
+
+    # 1. Limpieza puntual de vegetacion dentro de la huella del cobertizo
+    veg_cleared: dict[str, int] = {}
+    for vname in (
+        "Vegetacion_GramaVerde_3D_Oeste",
+        "Vegetacion_PastoSeco_3D_Oeste",
+        "Vegetacion_Transicion_Grama_Tierra",
+    ):
+        ob_v = bpy.data.objects.get(vname)
+        cleared = 0
+        if ob_v is not None and ob_v.type == "MESH" and ob_v.data is not None:
+            if ob_v.data.users > 1:
+                ob_v.data = ob_v.data.copy()
+            mw = ob_v.matrix_world.copy()
+            mw_inv = mw.inverted_safe()
+            for v in ob_v.data.vertices:
+                pl = R_inv @ (mw @ v.co)
+                if 30.25 <= pl.x <= 34.20 and -0.10 <= pl.y <= 6.55 and pl.z > -1.0:
+                    pl.z -= 2.0
+                    v.co = mw_inv @ (R @ pl)
+                    cleared += 1
+            if cleared:
+                ob_v.data.update()
+        veg_cleared[vname] = cleared
+
+    created_objs: list[bpy.types.Object] = []
+
+    # 2. Losa de piso / radier de concreto
+    ob_losa = _get_or_create_box(
+        "IUAC_SE_Cobertizo_Losa_Piso_L10_6",
+        30.352, 34.090, 0.000, 6.488, -0.220, 0.006,
+        mats["losa"], col, root, uv_scale_m=2.0,
+    )
+    enforce_up_z_normals(ob_losa, z_mid=-0.107)
+    created_objs.append(ob_losa)
+
+    # 3. Muros azules del cobertizo (caras Sur y Este, sin solapes de esquinas)
+    wall_specs = [
+        ("IUAC_SE_Cobertizo_Muro_S_O_L10_6", 30.351, 30.750, 0.000, 0.250, 0.006, 3.450),
+        ("IUAC_SE_Cobertizo_Muro_S_Dintel_L10_6", 30.750, 32.150, 0.000, 0.250, 2.450, 3.450),
+        ("IUAC_SE_Cobertizo_Muro_S_E_L10_6", 32.150, 33.840, 0.000, 0.250, 0.006, 3.450),
+        ("IUAC_SE_Cobertizo_Muro_E_S_L10_6", 33.840, 34.090, 0.000, 4.750, 0.006, 3.450),
+        ("IUAC_SE_Cobertizo_Muro_E_Dintel_L10_6", 33.840, 34.090, 4.750, 5.950, 2.450, 3.450),
+        ("IUAC_SE_Cobertizo_Muro_E_N_L10_6", 33.840, 34.090, 5.950, 6.489, 0.006, 3.450),
+    ]
+    for wname, x0, x1, y0, y1, z0, z1 in wall_specs:
+        ob_w = _get_or_create_box(wname, x0, x1, y0, y1, z0, z1, mats["muro"], col, root, uv_scale_m=4.0)
+        created_objs.append(ob_w)
+
+    # 4. Entrecalles horizontales blancas integradas (0.5 mm de despeje de cara de muro)
+    bm_ec = bmesh.new()
+    for bx in (
+        (30.366, 34.105, -0.015, -0.0005, 2.830, 2.870),
+        (30.366, 30.750, -0.015, -0.0005, 1.380, 1.420),
+        (32.150, 34.105, -0.015, -0.0005, 1.380, 1.420),
+        (34.0905, 34.105, 0.000, 6.474, 2.830, 2.870),
+        (34.0905, 34.105, 0.000, 4.750, 1.380, 1.420),
+        (34.0905, 34.105, 5.950, 6.474, 1.380, 1.420),
+    ):
+        _add_box_mat(bm_ec, *bx, mat_idx=0, uv_scale_m=2.0)
+    ob_ec = _replace_mesh_obj("IUAC_SE_Cobertizo_Entrecalles_L10_6", bm_ec, [mats["ec"]], recalc_normals=True)
+    created_objs.append(ob_ec)
+
+    # 5. Techo rojo empotrado detras de albardilla (cero coplanaridad con muros azules)
+    ob_techo = _get_or_create_box(
+        "IUAC_SE_Cobertizo_Techo_Rojo_L10_6",
+        30.352, 34.032, 0.058, 6.488, 3.340, 3.520,
+        mats["techo"], col, root, uv_scale_m=4.0,
+    )
+    enforce_up_z_normals(ob_techo, z_mid=3.430)
+    created_objs.append(ob_techo)
+
+    # 6. Remate / albardilla perimetral en L (caras Sur y Este)
+    bm_cp = bmesh.new()
+    _add_box_mat(bm_cp, 30.352, 34.110, -0.020, 0.060, 3.452, 3.540, mat_idx=0, uv_scale_m=2.0)
+    _add_box_mat(bm_cp, 34.030, 34.110, 0.060, 6.488, 3.452, 3.540, mat_idx=0, uv_scale_m=2.0)
+    ob_coping = _replace_mesh_obj("IUAC_SE_Cobertizo_Coping_L10_6", bm_cp, [mats["coping"]], recalc_normals=True)
+    enforce_up_z_normals(ob_coping, z_mid=3.496)
+    created_objs.append(ob_coping)
+
+    # 7. Dos puertas de reja metalica tipo cerca con portacandado y candado 3D
+    def _build_chainlink_gate(
+        name: str,
+        axis: str,
+        plane_c: float,
+        span0: float,
+        span1: float,
+        hinge_at_span0: bool,
+        out_sign: float,
+    ) -> bpy.types.Object:
+        bm = bmesh.new()
+        bm.loops.layers.uv.verify()
+
+        def _pt(s: float, d: float, z: float) -> tuple[float, float, float]:
+            if axis == "Y":
+                return (s, plane_c + d, z)
+            return (plane_c + d, s, z)
+
+        def _sbox(
+            s0: float,
+            s1: float,
+            d0: float,
+            d1: float,
+            z0: float,
+            z1: float,
+            mat_idx: int = 0,
+            bevel_offset: float = 0.0,
+        ) -> None:
+            if axis == "Y":
+                _add_box_mat(
+                    bm, s0, s1, plane_c + d0, plane_c + d1, z0, z1,
+                    mat_idx=mat_idx, bevel_offset=bevel_offset,
+                )
+            else:
+                _add_box_mat(
+                    bm, plane_c + d0, plane_c + d1, s0, s1, z0, z1,
+                    mat_idx=mat_idx, bevel_offset=bevel_offset,
+                )
+
+        # Marco fijo perimetral (4.5 x 4.5 cm, slot 0 acero galvanizado)
+        _sbox(span0 + 0.001, span0 + 0.046, -0.0225, 0.0225, 0.007, 2.449, mat_idx=0)
+        _sbox(span1 - 0.046, span1 - 0.001, -0.0225, 0.0225, 0.007, 2.449, mat_idx=0)
+        _sbox(span0 + 0.046, span1 - 0.046, -0.0225, 0.0225, 2.404, 2.449, mat_idx=0)
+
+        # Bastidor de hoja batiente (3.8 x 3.8 cm, holgura 1.2 cm)
+        sL, sR = span0 + 0.058, span1 - 0.058
+        zB, zT = 0.018, 2.392
+        _sbox(sL, sL + 0.038, -0.019, 0.019, zB, zT, mat_idx=0)
+        _sbox(sR - 0.038, sR, -0.019, 0.019, zB, zT, mat_idx=0)
+        _sbox(sL + 0.038, sR - 0.038, -0.019, 0.019, zB, zB + 0.038, mat_idx=0)
+        _sbox(sL + 0.038, sR - 0.038, -0.019, 0.019, zT - 0.038, zT, mat_idx=0)
+        _sbox(sL + 0.038, sR - 0.038, -0.019, 0.019, 1.201, 1.239, mat_idx=0)
+
+        # Riostra diagonal tubular en panel inferior (esquina inf bisagra -> intermedia cierre)
+        if hinge_at_span0:
+            diag_p0 = _pt(sL + 0.038, 0.0, 0.056)
+            diag_p1 = _pt(sR - 0.038, 0.0, 1.201)
+        else:
+            diag_p0 = _pt(sR - 0.038, 0.0, 0.056)
+            diag_p1 = _pt(sL + 0.038, 0.0, 1.201)
+        _add_tube_mat(bm, diag_p0, diag_p1, 0.016, segs=10, mat_idx=0)
+
+        # Malla ciclonica (1 solo quad centrado, UVs metricos 1:1, normal hacia out_sign)
+        ms0, ms1 = sL + 0.036, sR - 0.036
+        mz0, mz1 = zB + 0.036, zT - 0.036
+        mw_m, mh_m = ms1 - ms0, mz1 - mz0
+        _add_quad_uv_mat(
+            bm,
+            [_pt(ms0, 0.0, mz0), _pt(ms1, 0.0, mz0), _pt(ms1, 0.0, mz1), _pt(ms0, 0.0, mz1)],
+            [(0.0, 0.0), (mw_m, 0.0), (mw_m, mh_m), (0.0, mh_m)],
+            mat_idx=1,
+        )
+
+        # 3 bisagras cilindricas (O 2.2 cm x 9 cm) + aletas de soldadura
+        s_hinge = span0 + 0.052 if hinge_at_span0 else span1 - 0.052
+        d_hinge = out_sign * 0.024
+        for zh in (0.30, 1.22, 2.15):
+            _add_tube_mat(
+                bm, _pt(s_hinge, d_hinge, zh - 0.045), _pt(s_hinge, d_hinge, zh + 0.045),
+                0.011, segs=12, mat_idx=0,
+            )
+            _sbox(s_hinge - 0.018, s_hinge, out_sign * 0.016, out_sign * 0.024, zh - 0.014, zh + 0.014, mat_idx=0)
+            _sbox(s_hinge, s_hinge + 0.018, out_sign * 0.016, out_sign * 0.024, zh - 0.014, zh + 0.014, mat_idx=0)
+
+        # Arreglo portacandado + candado 3D a Z = 1.150 m en lado de cierre
+        s_gap = span1 - 0.052 if hinge_at_span0 else span0 + 0.052
+        # Dos pletinas/orejas enfrentadas (4.4 x 5.0 x 0.6 cm)
+        _sbox(s_gap - 0.012, s_gap - 0.006, out_sign * 0.020, out_sign * 0.064, 1.125, 1.175, mat_idx=0)
+        _sbox(s_gap + 0.006, s_gap + 0.012, out_sign * 0.020, out_sign * 0.064, 1.125, 1.175, mat_idx=0)
+        # Placas base soldadas al marco y bastidor
+        _sbox(s_gap - 0.026, s_gap - 0.006, out_sign * 0.019, out_sign * 0.026, 1.115, 1.185, mat_idx=0)
+        _sbox(s_gap + 0.006, s_gap + 0.026, out_sign * 0.019, out_sign * 0.026, 1.115, 1.185, mat_idx=0)
+        # Pasador cilindrico horizontal atravesando ambas orejas
+        _add_tube_mat(
+            bm, _pt(s_gap - 0.020, out_sign * 0.048, 1.150), _pt(s_gap + 0.020, out_sign * 0.048, 1.150),
+            0.005, segs=10, mat_idx=0,
+        )
+
+        # Candado 3D visible: cuerpo biselado de laton (slot 2) + arco U de acero (slot 3)
+        d_lock = out_sign * 0.056
+        _sbox(
+            s_gap - 0.0275, s_gap + 0.0275, d_lock - 0.011, d_lock + 0.011, 1.060, 1.105,
+            mat_idx=2, bevel_offset=0.003,
+        )
+        sh_pts = [
+            _pt(s_gap - 0.015, d_lock, 1.103),
+            _pt(s_gap - 0.015, d_lock, 1.142),
+        ]
+        n_arc = 8
+        for k in range(1, n_arc):
+            ang = math.pi - (math.pi * k / n_arc)
+            sh_pts.append(_pt(s_gap + 0.015 * math.cos(ang), d_lock, 1.142 + 0.016 * math.sin(ang)))
+        sh_pts.append(_pt(s_gap + 0.015, d_lock, 1.142))
+        sh_pts.append(_pt(s_gap + 0.015, d_lock, 1.103))
+        for i in range(len(sh_pts) - 1):
+            _add_tube_mat(bm, sh_pts[i], sh_pts[i + 1], 0.0045, segs=8, mat_idx=3)
+
+        return _replace_mesh_obj(
+            name,
+            bm,
+            [mats["galv"], mats["malla"], mat_laton, mats["acero"]],
+            recalc_normals=False,
+        )
+
+    ob_puerta_s = _build_chainlink_gate(
+        "IUAC_SE_Cobertizo_Puerta_S_L10_6", "Y", 0.080, 30.750, 32.150, True, -1.0,
+    )
+    ob_puerta_e = _build_chainlink_gate(
+        "IUAC_SE_Cobertizo_Puerta_E_L10_6", "X", 34.010, 4.750, 5.950, False, 1.0,
+    )
+    created_objs.extend([ob_puerta_s, ob_puerta_e])
+
+    # 8. Empalme de cierre de la cerca perimetral (cotas locales reales de Cerca_Perimetral_Hangares_*)
+    rail_zs_local = (0.260, 1.195, 2.170)
+    bm_fc = bmesh.new()
+    bm_fc.loops.layers.uv.verify()
+    for rz in rail_zs_local:
+        _add_tube_mat(bm_fc, (34.090, 3.468, rz), (34.755, 3.348, rz), 0.019, segs=10, mat_idx=0)
+    # Poste de anclaje al muro Este + brazo inclinado de puas
+    _add_tube_mat(bm_fc, (34.116, 3.463, -0.220), (34.116, 3.463, 2.245), 0.026, segs=10, mat_idx=0)
+    _add_tube_mat(bm_fc, (34.116, 3.463, 2.215), (34.174, 3.783, 2.570), 0.020, segs=8, mat_idx=0)
+    # Pano de malla ciclonica (1 solo quad, UV metrico 1:1)
+    fc_len = math.hypot(34.753 - 34.092, 3.348 - 3.468)
+    fc_h = 2.170 - (-0.025)
+    _add_quad_uv_mat(
+        bm_fc,
+        [(34.092, 3.468, -0.025), (34.753, 3.348, -0.025), (34.753, 3.348, 2.170), (34.092, 3.468, 2.170)],
+        [(0.0, 0.0), (fc_len, 0.0), (fc_len, fc_h), (0.0, fc_h)],
+        mat_idx=1,
+    )
+    # 3 hilos de alambre de puas conectados al milimetro con los extremos existentes
+    for p0, p1 in (
+        ((34.090, 3.574, 2.352), (34.774, 3.454, 2.352)),
+        ((34.090, 3.683, 2.463), (34.794, 3.563, 2.463)),
+        ((34.090, 3.788, 2.570), (34.813, 3.668, 2.570)),
+    ):
+        _add_tube_mat(bm_fc, p0, p1, 0.008, segs=6, mat_idx=2)
+    # Zocalo / cimiento de concreto (despejado -2 mm antes del brocal amarillo en X=34.730)
+    _add_oriented_box_mat(bm_fc, 34.092, 3.468, 34.728, 3.353, 0.10, -0.220, 0.020, mat_idx=3)
+
+    ob_cerca = _replace_mesh_obj(
+        "IUAC_SE_Cobertizo_Empalme_Cerca_L10_6",
+        bm_fc,
+        [mats["galv"], mats["malla"], mats["puas"], mats["zocalo"]],
+        recalc_normals=False,
+    )
+    created_objs.append(ob_cerca)
+
+    bpy.context.view_layer.update()
+    imgs_after = len(bpy.data.images)
+    assert imgs_after == imgs_before, f"Se agregaron {imgs_after - imgs_before} imagenes no permitidas"
+
+    # Metricas y despejes reales
+    bbs = [_local_bbox(o, R_inv) for o in created_objs]
+    union_bb = [
+        round(min(b[0] for b in bbs), 4),
+        round(max(b[1] for b in bbs), 4),
+        round(min(b[2] for b in bbs), 4),
+        round(max(b[3] for b in bbs), 4),
+        round(min(b[4] for b in bbs), 4),
+        round(max(b[5] for b in bbs), 4),
+    ]
+    ob_sal = bpy.data.objects.get("IUAC_Este_Saliente_Ventana")
+    ob_alero = bpy.data.objects.get("IUAC_Alero_Gris_Volado")
+    bb_techo = _local_bbox(ob_techo, R_inv)
+    bb_coping = _local_bbox(ob_coping, R_inv)
+    clr_sal = round(bb_techo[4] - _local_bbox(ob_sal, R_inv)[5], 4) if ob_sal else None
+    clr_alero_techo = round(_local_bbox(ob_alero, R_inv)[4] - bb_techo[5], 4) if ob_alero else None
+    clr_alero_coping = round(_local_bbox(ob_alero, R_inv)[4] - bb_coping[5], 4) if ob_alero else None
+
+    return {
+        "objects_created": [o.name for o in created_objs],
+        "objects_count": len(created_objs),
+        "collection": col.name,
+        "bbox_local": union_bb,
+        "clearance_saliente_ventana_m": clr_sal,
+        "clearance_alero_gris_techo_m": clr_alero_techo,
+        "clearance_alero_gris_coping_m": clr_alero_coping,
+        "veg_verts_cleared": veg_cleared,
+        "veg_verts_cleared_total": sum(veg_cleared.values()),
+        "fence_tie_in_local_rail_z": list(rail_zs_local),
+        "padlock_material": mat_laton_name,
+        "new_images": imgs_after - imgs_before,
+    }
+
+
 def fix_global_exterior_lighting() -> dict[str, Any]:
     """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
@@ -4132,6 +4590,7 @@ def main() -> int:
     report["fixes"]["reception_portal_white_jambs"] = fix_reception_portal_white_jambs(root, R, R_inv)
     report["fixes"]["reception_fire_cabinet_extinguisher"] = fix_reception_fire_cabinet_extinguisher(root, R, R_inv)
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
+    report["fixes"]["se_cobertizo_rejas_l10_6"] = fix_se_cobertizo_rejas_l10_6(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)
 
