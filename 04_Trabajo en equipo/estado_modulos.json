@@ -364,7 +364,7 @@
       "nombre": "Storyboard 2.0 — 44/44 Renders 3D Nativos 4K UHD (AgX · 256/384/512 spp) + HTML Interactivo 2.0 y Renders Mejores",
       "responsable": "Coordinación / Pool 6x Tesla T4",
       "rama_git": "main",
-      "estado": "listo_para_rerender_4k_l10_6",
+      "estado": "reemplazado_por_storyboard_3_0",
       "qa_aprobado": true,
       "resolucion_3d": "3840x2160",
       "total_vinetas": 48,
@@ -435,6 +435,55 @@
       "qa_aprobado": true,
       "notas": "Atiende las 25 anotaciones de usuario sobre contact_sheet_44_all.png + balance global exterior (Sol=5.30, sky/gi balanceados, exp exterior=-0.22). Corrige frustum_culling.py (view_layer.update + bbox real en EMPTY con instance_collection + tokens protegidos para LED/AC/mango/mobiliario/APP/TWR), encuadre/puertas 68 deg v5_9, zocalo gris 6.050 + rodapie recortado, v5_10 techo sellado + terrazo continuo, v5_6 techo sellado, v5_7 vidrio aclarado + exterior visible, v5_8 portico azul iluminado, v5_11 ojo de buey circular + pasamanos unido, v5_12 sin oxido ni reja ni placa flotante, v2_6 sofito inclinado + 1 viga real, v2_7 cartel IUAC, v2_4 techo Este sellado + arbol mango visible, v1_5 asfalto apron Val=0.50 + sabana calida Hue=0.472/Sat=0.56. Pre-check visual local auditado a resolucion high (sheet_A/B/C, v5_9, v5_10, v5_12, v6_1, mon2_back/side/top, v1_5, v4_3). Cola 4K lista en _pool_t4/pending/ para re-renderizar en 6x Colab Tesla T4 (Blender 4.5.9 LTS, AgX, 3840x2160, 256/384/512 spp).",
       "puertas_abiertas_door_rig_l10_6": "29 puertas riggeadas con metadatos 30 fps (23 EMPTY Hinge_* creados + 6 Puerta_w_* PB existentes, missing_child_objects=0, checked=2383 packed=0 missing=0). Correcciones clave: closed_deg=90.0 en Puerta_w_golf_e_0 y Puerta_w_sec_e_0; Hinge_PA_Terr_Puerta (v2_8) y Hinge_VestN_PuertaN (v5_9/v5_10) cerradas por defecto (start_open=False, initial_deg=0.0); VestN_Cartel_Prohibido, Int3B_Cartel_Bano y M2_Sim_Cajon_Puerta_Oeste emparentados a sus respectivas bisagras; Int5A_P12_Rodapie_N recortado fuera del vano x=[-5.78,-4.18] y M1_Empalme_INT5A_Delta_Pasillo reemplazado por Int5A_Marmol_Umbral_Escalon_L10_6 (terrazzo crema z=[4.454,4.618], eliminando la franja negra del umbral en v5_10/v5_9); close_hinges temporal restaurado en finally en v6_1 (Hinge_M5_PuertaD6) y v6_3..v6_6 (Hinge_TWR_Puerta). Raycast 44/44 PASS (blocked=0) y auditoria visual sheet_D_puertas_abiertas.png 16/16 PASS."
+    },
+    "STORYBOARD_3_0": {
+      "nombre": "Storyboard 3.0 — 44/44 Renders 3D Nativos 4K UHD (16x Tesla T4 · AgX · 256/384/512 spp) + 44 AI Enhancers Nano Banana + HTML Interactivo 3.0",
+      "responsable": "Coordinación / Pool 16x Tesla T4 + Nano Banana",
+      "rama_git": "main",
+      "estado": "completado",
+      "qa_aprobado": true,
+      "resolucion_3d": "3840x2160",
+      "resolucion_final_ia": "3840x2160",
+      "total_vinetas": 48,
+      "tomas_3d_renderizadas": 44,
+      "tomas_ai_enhanced": 44,
+      "tomas_apertura_cielo": 4,
+      "pool_workers_t4": 16,
+      "pool_workers_detenidos": "16/16 STOPPED",
+      "blender_render_version": "4.5.9 LTS",
+      "view_transform": "AgX",
+      "look": "AgX - Medium High Contrast",
+      "tex_limit": "OFF",
+      "denoiser": "OPENIMAGEDENOISE",
+      "backend_used": "OPTIX",
+      "tiers": {
+        "EXTERIOR_HERO_256": 14,
+        "INTERIOR_FLAGSHIP_512": 10,
+        "INTERIOR_HERO_384": 20
+      },
+      "max_ram_peak_mb": 10402.8,
+      "max_vram_peak_mb": 7005.4,
+      "total_render_seconds": 47040.95,
+      "magenta_pct_max": 0.0,
+      "gate4_failures": 0,
+      "ai_enhancer_backend": "Nano Banana (image-generator)",
+      "ai_enhancer_native_res": "1344x756 (16:9, escalado Lanczos a 3840x2160)",
+      "ai_enhancer_regenerated_shots": [
+        "v5_9"
+      ],
+      "qa_pareado_pass": "44/44",
+      "reporte_3d_json": "renders/storyboard_3_0/reporte_storyboard_3_0.json",
+      "reporte_ai_json": "renders/storyboard_3_0/reporte_ai_enhancers_3_0.json",
+      "contact_sheet_3d": "renders/storyboard_3_0/contact_sheet_3d_puro_44.png",
+      "qa_pareado_sheets": [
+        "renders/storyboard_3_0/qa_pareado_3d_vs_ia_p1.png",
+        "renders/storyboard_3_0/qa_pareado_3d_vs_ia_p2.png",
+        "renders/storyboard_3_0/qa_pareado_3d_vs_ia_p3.png",
+        "renders/storyboard_3_0/qa_pareado_3d_vs_ia_p4.png"
+      ],
+      "html_entregable": "01_Entregables y Finales/Storyboard_3_0/index.html",
+      "renders_mejores_dir": "01_Entregables y Finales/Renders_Mejores/",
+      "notas": "44/44 tomas 3D nativas 4K UHD renderizadas en Pool colaborativo 16x Tesla T4 (Blender 4.5.9 LTS, AgX, tex_limit=OFF, OPENIMAGEDENOISE GPU, OPTIX, 0 fallos, 16/16 desconectadas automaticamente via runtime.unassign()). 44/44 tomas pasadas por mejora fotorrealista img2img Nano Banana con anclaje arquitectonico 1:1, cero mar, puertas abiertas/cerradas intactas, personas unicamente en v3_4 y v5_9 regenerada (1 reintento) para corregir subtitulo 'Civil'. QA visual pareado 44/44 PASS en resolucion high. HTML Storyboard 3.0 verificado con --verify-only (final_ok=48, raw_ok=44, logos_ok=2, errors=[], 0 codigos internos). Renders_Mejores/ poblado con 15 portadas Final IA 4K + 15 contrapartes 3D Puro 4K en 3D_Puro_4K/, replicado a Google Drive. Carpeta temporal Storyboard_2_0/ eliminada."
     }
   }
 }

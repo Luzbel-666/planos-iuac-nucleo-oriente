@@ -1,6 +1,6 @@
 {
   "proyecto": "Planos IUAC — Núcleo Oriente (SVBC / Barcelona)",
-  "ultima_actualizacion": "2026-12-30",
+  "ultima_actualizacion": "2026-12-31",
   "carpeta_entregables_limpios": "01_Entregables y Finales/Escenas_3D_Nombres_Claros",
   "nota_seguridad": "Los códigos técnicos (M1..M6, INT_A, INT_B, INT_FINAL) se conservan intactos dentro de escenas/trabajo/ y scripts/ para no romper ningún agente ni script activo.",
   "regla_de_oro": "Siempre corrige en el módulo aislado (01..06). Los ensambles (07..09) se reconstruyen solos por script.",
@@ -198,16 +198,16 @@
       "cuando_editar_aqui": "Paquete derivado de solo lectura para render en Colab T4; regenerar con scripts/realismo/exportar_paquete_render_t4.py tras actualizar 10_MAESTRO_REALISMO_L8_OPT.blend."
     },
     {
-      "numero": "SB2",
-      "codigo_interno": "STORYBOARD_2_0",
-      "nombre_claro": "Storyboard 2.0 (HTML Interactivo 4K)",
-      "nombre_chat_sugerido": "Storyboard 2.0 (4K)",
+      "numero": "SB3",
+      "codigo_interno": "STORYBOARD_3_0",
+      "nombre_claro": "Storyboard 3.0 (HTML Interactivo 4K · 3D Puro vs Final IA)",
+      "nombre_chat_sugerido": "Storyboard 3.0 (4K · 3D vs IA)",
       "tipo": "entregable_interactivo_4k",
-      "archivo_limpio": "01_Entregables y Finales/Storyboard_2_0/index.html",
+      "archivo_limpio": "01_Entregables y Finales/Storyboard_3_0/index.html",
       "ruta_tecnica_blend": "escenas/trabajo/00_realismo/render_pkg_t4/releases/CURRENT.json",
-      "ruta_tecnica_renders": "renders/storyboard_2_0",
-      "que_contiene": "Storyboard interactivo offline en 4K UHD (48 viñetas: 4 aperturas cielo + 44 renders 3D nativos Blender 4.5.9 LTS · AgX · Texturas 4K · 256/384/512 spp), con comparador interactivo v1.0 vs v2.0, modo presentación, overlays de logos y vista impresión PDF.",
-      "cuando_editar_aqui": "Regenerar con scripts/storyboard/build_storyboard_html.py tras actualizar renders en renders/storyboard_2_0/."
+      "ruta_tecnica_renders": "renders/storyboard_3_0",
+      "que_contiene": "Storyboard interactivo offline en 4K UHD (48 viñetas: 4 aperturas cielo + 44 tomas 3D nativas Blender 4.5.9 LTS · AgX · 256/384/512 spp en 16× Tesla T4 + 44 mejoras fotorrealistas Nano Banana ancladas 1:1), con slider comparador 3D Puro 4K ↔ Final IA 4K, modo presentación, overlays de logos y vista impresión PDF.",
+      "cuando_editar_aqui": "Regenerar con scripts/storyboard/build_storyboard_html.py (--ai-enhanced) tras actualizar renders en renders/storyboard_3_0/."
     },
     {
       "numero": "RM4K",
@@ -217,9 +217,9 @@
       "tipo": "entregable_portadas_4k",
       "archivo_limpio": "01_Entregables y Finales/Renders_Mejores/",
       "ruta_tecnica_blend": "escenas/trabajo/00_realismo/render_pkg_t4/releases/CURRENT.json",
-      "ruta_tecnica_renders": "renders/storyboard_2_0/3d_puro",
-      "que_contiene": "Selección curada de 15 portadas hero en PNG 4K nativo (3840×2160) sin pérdida con nombres limpios en español: fachadas, aéreas SVBC, escalera curva, pasillo PA, recepción PB, informática, taller, simuladores APP y Torre de Control 360°.",
-      "cuando_editar_aqui": "Actualizar si se sustituye alguna toma hero en renders/storyboard_2_0/3d_puro/."
+      "ruta_tecnica_renders": "renders/storyboard_3_0/final",
+      "que_contiene": "Selección curada de 15 portadas hero en PNG 4K (3840×2160) con nombres limpios en español: versión Final IA 4K en la raíz y sus 15 contrapartes 3D Puro 4K nativas en la subcarpeta 3D_Puro_4K/ (fachadas, aéreas SVBC, escalera curva, pasillo PA, aula Charlie, recepción PB, segunda entrada, informática, taller, simuladores APP y Torre de Control 360°).",
+      "cuando_editar_aqui": "Actualizar si se sustituye alguna toma hero en renders/storyboard_3_0/{final,3d_puro}/."
     }
   ]
 }
