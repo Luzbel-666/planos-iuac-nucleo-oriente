@@ -4520,6 +4520,297 @@ def fix_se_cobertizo_rejas_l10_6(root: bpy.types.Object, R: Matrix, R_inv: Matri
     }
 
 
+def fix_pa1_alfa_bravo_windows_and_ceiling(
+    root: bpy.types.Object, R: Matrix, R_inv: Matrix
+) -> dict[str, Any]:
+    """Baja el antepecho de PA1/PA_Central a Z=5.270 m y alinea el cielo raso a 1.20x0.60 m en Alfa y Pasillo A/B."""
+    import statistics
+
+    imgs_before = len(bpy.data.images)
+    Z_NEW = 5.270
+    Z_SILL_BOT = 5.245
+    Z_VIDRIO_BOT = 5.310
+    Z_CURTAIN_BOT = 5.280
+    DESK_TOP_Z = 5.212
+
+    def _get_mesh_obj(name: str) -> tuple[bpy.types.Object, Matrix, Matrix]:
+        ob = bpy.data.objects.get(name)
+        assert ob is not None and ob.type == "MESH" and ob.data is not None, f"Falta malla: {name}"
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()
+        mw = ob.matrix_world.copy()
+        return ob, mw, mw.inverted_safe()
+
+    def _set_verts_z_where(name: str, pred: Any, target_z: float) -> int:
+        ob, mw, mw_inv = _get_mesh_obj(name)
+        changed = 0
+        for v in ob.data.vertices:
+            lp = R_inv @ (mw @ v.co)
+            if pred(lp.z) and abs(lp.z - target_z) > 1e-6:
+                lp.z = target_z
+                v.co = mw_inv @ (R @ lp)
+                changed += 1
+        if changed:
+            ob.data.update()
+        return changed
+
+    def _shift_all_verts_z_to_max(name: str, target_max_z: float) -> tuple[float, float]:
+        ob, mw, mw_inv = _get_mesh_obj(name)
+        lps = [R_inv @ (mw @ v.co) for v in ob.data.vertices]
+        cur_max = max(p.z for p in lps)
+        dz = target_max_z - cur_max
+        if abs(dz) > 1e-6:
+            for v, lp in zip(ob.data.vertices, lps):
+                lp.z += dz
+                v.co = mw_inv @ (R @ lp)
+            ob.data.update()
+        lps_after = [R_inv @ (mw @ v.co) for v in ob.data.vertices]
+        return (round(min(p.z for p in lps_after), 4), round(max(p.z for p in lps_after), 4))
+
+    def _apply_box_uv(bm: bmesh.types.BMesh, uv_scale_m: float) -> None:
+        uv_layer = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            f.normal_update()
+            n = f.normal
+            for lp in f.loops:
+                co = lp.vert.co
+                if abs(n.z) >= 0.7:
+                    lp[uv_layer].uv = (co.x / uv_scale_m, co.y / uv_scale_m)
+                elif abs(n.x) >= 0.7:
+                    lp[uv_layer].uv = (co.y / uv_scale_m, co.z / uv_scale_m)
+                else:
+                    lp[uv_layer].uv = (co.x / uv_scale_m, co.z / uv_scale_m)
+
+    def _add_box_root(bm: bmesh.types.BMesh, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> None:
+        cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+        sx, sy, sz = max(1e-4, x1 - x0), max(1e-4, y1 - y0), max(1e-4, z1 - z0)
+        bmesh.ops.create_cube(
+            bm,
+            size=1.0,
+            matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0)),
+        )
+
+    def _write_root_bm_to_obj(ob: bpy.types.Object, bm: bmesh.types.BMesh, uv_scale_m: float) -> None:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        _apply_box_uv(bm, uv_scale_m)
+        to_obj = (R_inv @ ob.matrix_world).inverted_safe()
+        bmesh.ops.transform(bm, matrix=to_obj, verts=bm.verts)
+        bm.normal_update()
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+
+    # 1.1 Interior — Alfa, Bravo y Pasillo A/B
+    win_bot_z: dict[str, float] = {}
+    ante_names = (
+        "Alfa_Muro_Sur_Ante_Win1",
+        "Alfa_Muro_Sur_Ante_Win2",
+        "PasAB_Muro_Sur_Ante_Win3",
+        "Bravo_Muro_Sur_Ante_Win4",
+        "Bravo_Muro_Sur_Ante_Win5",
+    )
+    for nm in ante_names:
+        _set_verts_z_where(nm, lambda z: z > 5.20, Z_NEW)
+        ob, mw, _ = _get_mesh_obj(nm)
+        win_bot_z[nm] = round(max((R_inv @ (mw @ v.co)).z for v in ob.data.vertices), 4)
+
+    sill_ranges: dict[str, list[float]] = {}
+    for nm in (
+        "Alfa_Win1_Derrame_Sill",
+        "Alfa_Win2_Derrame_Sill",
+        "PasAB_Win3_Derrame_Sill",
+        "Bravo_Derrame_Win4_Sill",
+        "Bravo_Derrame_Win5_Sill",
+    ):
+        z0, z1 = _shift_all_verts_z_to_max(nm, Z_NEW)
+        sill_ranges[nm] = [z0, z1]
+
+    for nm in (
+        "Alfa_Win1_Derrame_JambO",
+        "Alfa_Win1_Derrame_JambE",
+        "Alfa_Win2_Derrame_JambO",
+        "Alfa_Win2_Derrame_JambE",
+        "PasAB_Win3_Derrame_JambO",
+        "PasAB_Win3_Derrame_JambE",
+        "Bravo_Derrame_Win4_JambO",
+        "Bravo_Derrame_Win4_JambE",
+        "Bravo_Derrame_Win5_JambO",
+        "Bravo_Derrame_Win5_JambE",
+    ):
+        _set_verts_z_where(nm, lambda z: z < 5.50, Z_SILL_BOT)
+
+    curtains_z_bot: dict[str, float] = {}
+    for nm in (
+        "PA1_Alfa_Cortina_Sur_1",
+        "PA1_Alfa_Cortina_Sur_2",
+        "PA1_PasAB_Cortina_Sur",
+        "Bravo_Cortina_Sur_Win4",
+        "Bravo_Cortina_Sur_Win5",
+    ):
+        ob, mw, mw_inv = _get_mesh_obj(nm)
+        lps = [R_inv @ (mw @ v.co) for v in ob.data.vertices]
+        z_min = min(p.z for p in lps)
+        z_max = max(p.z for p in lps)
+        if abs(z_min - Z_CURTAIN_BOT) > 1e-6:
+            scale_z = (z_max - Z_CURTAIN_BOT) / max(z_max - z_min, 1e-4)
+            for v, lp in zip(ob.data.vertices, lps):
+                lp.z = z_max - (z_max - lp.z) * scale_z
+                v.co = mw_inv @ (R @ lp)
+            ob.data.update()
+        curtains_z_bot[nm] = round(min((R_inv @ (mw @ v.co)).z for v in ob.data.vertices), 4)
+
+    # 1.2 Exterior — Fachada Sur PA_Central
+    _set_verts_z_where("PA_Central_Base", lambda z: z > 5.00, Z_NEW)
+    ob_base, mw_base, _ = _get_mesh_obj("PA_Central_Base")
+    win_bot_z["PA_Central_Base"] = round(max((R_inv @ (mw_base @ v.co)).z for v in ob_base.data.vertices), 4)
+
+    for nm in (
+        "PA_Central_Pilar_1",
+        "PA_Central_Pilar_2",
+        "PA_Central_Pilar_3",
+        "PA_Central_Pilar_4",
+        "PA_Central_Pilar_5",
+        "PA_Central_Pilar_6",
+        "PA_Central_Lat_Oeste",
+        "PA_Central_Lat_Este",
+    ):
+        _set_verts_z_where(nm, lambda z: z < 5.60, Z_NEW)
+
+    for idx in range(1, 6):
+        mname = f"PA_Central_Ventana_{idx:02d}_Marco"
+        ob_m, mw_m, mw_m_inv = _get_mesh_obj(mname)
+        lps = [R_inv @ (mw_m @ v.co) for v in ob_m.data.vertices]
+        cur_zmin = min(p.z for p in lps)
+        dz = Z_NEW - cur_zmin
+        if abs(dz) > 1e-6:
+            for v, lp in zip(ob_m.data.vertices, lps):
+                if lp.z <= cur_zmin + 0.045:
+                    lp.z += dz
+                    v.co = mw_m_inv @ (R @ lp)
+            ob_m.data.update()
+        win_bot_z[mname] = round(min((R_inv @ (mw_m @ v.co)).z for v in ob_m.data.vertices), 4)
+
+        vname = f"PA_Central_Ventana_{idx:02d}_Vidrio"
+        _set_verts_z_where(vname, lambda z: z < 5.60, Z_VIDRIO_BOT)
+
+    marco_inf_z = list(_shift_all_verts_z_to_max("PA_Central_Marco_Relieve_Inf", Z_NEW))
+    _set_verts_z_where("PA_Central_Marco_Relieve_Izq", lambda z: z < 5.60, Z_NEW)
+    _set_verts_z_where("PA_Central_Marco_Relieve_Der", lambda z: z < 5.60, Z_NEW)
+
+    # Reconstruir PA_Central_Entrecalle_535 en 2 tramos laterales sobre muro ciego
+    ob_ec, mw_ec, _ = _get_mesh_obj("PA_Central_Entrecalle_535")
+    bm_ec = bmesh.new()
+    _add_box_root(bm_ec, -21.250, -20.250, -2.452, -2.438, 5.336, 5.364)
+    _add_box_root(bm_ec, -7.450, -6.180, -2.452, -2.438, 5.336, 5.364)
+    _write_root_bm_to_obj(ob_ec, bm_ec, uv_scale_m=2.0)
+    ec_xs = [(R_inv @ (mw_ec @ v.co)).x for v in ob_ec.data.vertices]
+    entrecalle_clear = not any(-20.249 < x < -7.451 for x in ec_xs)
+    assert entrecalle_clear, "PA_Central_Entrecalle_535 aun invade los vidrios"
+
+    # 2. Cielo raso modular (tile_x = 1.20 m, tile_y = 0.60 m)
+    def _rebuild_ceiling_grid(
+        name: str,
+        x0: float,
+        x1: float,
+        y0: float,
+        y1: float,
+        x_bars: list[float],
+        y_bars: list[float],
+    ) -> None:
+        ob_g, _, _ = _get_mesh_obj(name)
+        half_w = 0.012
+        bm = bmesh.new()
+        for bx in x_bars:
+            _add_box_root(bm, bx - half_w, bx + half_w, y0, y1, 7.130, 7.146)
+        for by in y_bars:
+            _add_box_root(bm, x0, x1, by - half_w, by + half_w, 7.132, 7.146)
+        _write_root_bm_to_obj(ob_g, bm, uv_scale_m=0.5)
+
+    def _measure_grid_steps(name: str) -> list[float]:
+        ob_g, mw_g, _ = _get_mesh_obj(name)
+        bm = bmesh.new()
+        bm.from_mesh(ob_g.data)
+        visited: set[bmesh.types.BMFace] = set()
+        xs_c: list[float] = []
+        ys_c: list[float] = []
+        for f in bm.faces:
+            if f in visited:
+                continue
+            stack = [f]
+            comp = []
+            visited.add(f)
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for e in cur.edges:
+                    for lf in e.link_faces:
+                        if lf not in visited:
+                            visited.add(lf)
+                            stack.append(lf)
+            lps = [R_inv @ (mw_g @ v.co) for cf in comp for v in cf.verts]
+            dx = max(p.x for p in lps) - min(p.x for p in lps)
+            dy = max(p.y for p in lps) - min(p.y for p in lps)
+            if dx < 0.08 and dy > 0.5:
+                xs_c.append(0.5 * (min(p.x for p in lps) + max(p.x for p in lps)))
+            elif dy < 0.08 and dx > 0.5:
+                ys_c.append(0.5 * (min(p.y for p in lps) + max(p.y for p in lps)))
+        bm.free()
+        xs_c.sort()
+        ys_c.sort()
+        sx = statistics.median([xs_c[i + 1] - xs_c[i] for i in range(len(xs_c) - 1)]) if len(xs_c) > 1 else 0.0
+        sy = statistics.median([ys_c[i + 1] - ys_c[i] for i in range(len(ys_c) - 1)]) if len(ys_c) > 1 else 0.0
+        return [round(sx, 4), round(sy, 4)]
+
+    y_bars_pa1 = [-1.930, -1.330, -0.730, -0.130, 0.470, 1.070, 1.670, 2.270]
+    _rebuild_ceiling_grid(
+        "Techo_Alfa_Grid",
+        -20.970, -15.130, -2.240, 2.580,
+        [-19.770, -18.570, -17.370, -16.170],
+        y_bars_pa1,
+    )
+    _rebuild_ceiling_grid(
+        "Techo_PasAB_Grid",
+        -15.070, -12.970, -2.240, 2.580,
+        [-14.620, -13.420],
+        y_bars_pa1,
+    )
+    ceiling_steps = {
+        "alfa": _measure_grid_steps("Techo_Alfa_Grid"),
+        "pasab": _measure_grid_steps("Techo_PasAB_Grid"),
+        "bravo": _measure_grid_steps("Techo_Bravo_Grid"),
+    }
+    for k, (sx, sy) in ceiling_steps.items():
+        assert abs(sx - 1.20) < 0.01 and abs(sy - 0.60) < 0.01, f"Paso de cielo raso invalido en {k}: {sx}x{sy}"
+
+    # 3. Verificacion de raycast a Z=5.320 hacia -Y (debe golpear cortina/vidrio, no muro)
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    ray_dir = (R.to_3x3() @ Vector((0.0, -1.0, 0.0))).normalized()
+    ray_checks = []
+    for wlbl, wx in (("Win1", -19.075), ("Win2", -16.525), ("Win4", -11.475), ("Win5", -8.725)):
+        origin = R @ Vector((wx, -1.50, 5.320))
+        hit, _loc, _nrm, _idx, h_ob, _hmw = bpy.context.scene.ray_cast(deps, origin, ray_dir, distance=2.0)
+        hname = h_ob.name if (hit and h_ob is not None) else ""
+        ok = bool(hit and ("Cortina" in hname or "Vidrio" in hname) and "PA_Central_Base" not in hname and "Ante" not in hname)
+        ray_checks.append({"win": wlbl, "hit_obj": hname, "ok": ok})
+        assert ok, f"Raycast Z=5.320 fallo en {wlbl}: hit={hname!r}"
+
+    imgs_after = len(bpy.data.images)
+    assert imgs_after == imgs_before, f"Se agregaron {imgs_after - imgs_before} imagenes no permitidas"
+
+    return {
+        "win_bot_z_alfa_bravo_pasab_ext": win_bot_z,
+        "sill_ranges_z": sill_ranges,
+        "clearance_above_desk_top_m": round(Z_NEW - DESK_TOP_Z, 4),
+        "curtains_z_bot": curtains_z_bot,
+        "marco_relieve_inf_z": marco_inf_z,
+        "entrecalle_535_clear_of_glass": entrecalle_clear,
+        "ceiling_steps_m": ceiling_steps,
+        "raycast_z532_check": ray_checks,
+        "new_images": imgs_after - imgs_before,
+    }
+
+
 def fix_global_exterior_lighting() -> dict[str, Any]:
     """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
@@ -4591,6 +4882,7 @@ def main() -> int:
     report["fixes"]["reception_fire_cabinet_extinguisher"] = fix_reception_fire_cabinet_extinguisher(root, R, R_inv)
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["se_cobertizo_rejas_l10_6"] = fix_se_cobertizo_rejas_l10_6(root, R, R_inv)
+    report["fixes"]["pa1_alfa_bravo_windows_and_ceiling"] = fix_pa1_alfa_bravo_windows_and_ceiling(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)
 
