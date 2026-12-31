@@ -22,6 +22,7 @@ from typing import Any
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import tessellate_polygon
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -682,6 +683,81 @@ def fix_v2_4_east_roof_hole(root: bpy.types.Object) -> dict[str, Any]:
         enforce_up_z_normals(ob, z_mid=0.5 * (z0 + z1))
         created.append(nm)
     return {"created_slabs": created}
+
+
+def fix_v2_4_patioac_murete_sur(R: Matrix, R_inv: Matrix) -> dict[str, Any]:
+    """Img v2_4: Recorta PatioAC_Murete_Sur y albardilla hasta Charlie (X=4.60) y cierra esquina SE sin solapes."""
+    def _remap_box_local(
+        ob: bpy.types.Object,
+        x_split: float, x_lo: float, x_hi: float,
+        y_split: float, y_lo: float, y_hi: float,
+        z_split: float, z_lo: float, z_hi: float,
+    ) -> list[list[float]]:
+        mw = ob.matrix_world
+        mw_inv = mw.inverted_safe()
+        for v in ob.data.vertices:
+            lp = R_inv @ (mw @ v.co)
+            lp.x = x_lo if lp.x < x_split else x_hi
+            lp.y = y_lo if lp.y < y_split else y_hi
+            lp.z = z_lo if lp.z < z_split else z_hi
+            v.co = mw_inv @ (R @ lp)
+        ob.data.update()
+        # Verificar normales exteriores validas (volumen positivo con signo)
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        if bm.calc_volume(signed=True) < 0.0:
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+        lvs = [R_inv @ (mw @ v.co) for v in ob.data.vertices]
+        return [
+            [round(min(v.x for v in lvs), 4), round(max(v.x for v in lvs), 4)],
+            [round(min(v.y for v in lvs), 4), round(max(v.y for v in lvs), 4)],
+            [round(min(v.z for v in lvs), 4), round(max(v.z for v in lvs), 4)],
+        ]
+
+    res: dict[str, Any] = {}
+    sur = bpy.data.objects.get("PatioAC_Murete_Sur")
+    assert sur is not None and sur.type == "MESH", "Falta PatioAC_Murete_Sur"
+    res["PatioAC_Murete_Sur"] = _remap_box_local(
+        sur,
+        2.9, 4.602, 5.648,
+        9.21, 8.402, 8.600,
+        4.4, 3.752, 5.078,
+    )
+
+    sur_alb = bpy.data.objects.get("PatioAC_Murete_Sur_Albardilla")
+    assert sur_alb is not None and sur_alb.type == "MESH", "Falta PatioAC_Murete_Sur_Albardilla"
+    res["PatioAC_Murete_Sur_Albardilla"] = _remap_box_local(
+        sur_alb,
+        2.9, 4.602, 5.618,
+        9.21, 8.380, 8.620,
+        5.13, 5.080, 5.180,
+    )
+
+    este = bpy.data.objects.get("PatioAC_Murete_Este")
+    assert este is not None and este.type == "MESH", "Falta PatioAC_Murete_Este"
+    mw_e = este.matrix_world
+    mw_e_inv = mw_e.inverted_safe()
+    shifted_e = 0
+    for v in este.data.vertices:
+        lp = R_inv @ (mw_e @ v.co)
+        if lp.y < 9.0:
+            lp.y = 8.402
+            v.co = mw_e_inv @ (R @ lp)
+            shifted_e += 1
+    este.data.update()
+    lvs_e = [R_inv @ (mw_e @ v.co) for v in este.data.vertices]
+    res["PatioAC_Murete_Este"] = {
+        "shifted_south_verts": shifted_e,
+        "local_bbox": [
+            [round(min(v.x for v in lvs_e), 4), round(max(v.x for v in lvs_e), 4)],
+            [round(min(v.y for v in lvs_e), 4), round(max(v.y for v in lvs_e), 4)],
+            [round(min(v.z for v in lvs_e), 4), round(max(v.z for v in lvs_e), 4)],
+        ],
+    }
+    return res
 
 
 def fix_v2_6_curved_stair_soffit(root: bpy.types.Object) -> dict[str, Any]:
@@ -1538,6 +1614,342 @@ def fix_v1_5_apron_and_terrain(R_inv: Matrix | None = None) -> dict[str, Any]:
         "apron_central_max_wz": round(cen_max_wz, 4),
         "svbc_aprons_max_wz": round(apr_max_wz, 4),
         "demarcacion_clear_above_apron": dem_clear,
+    }
+
+    # ------------------------------------------------------------------
+    # 4. Anotacion 1 (v1_5 Curva NE Hangares):
+    #    (a) Rellenar hueco exterior (lado concreto) en SVBC_Plataformas_Aprons slot 2 (-0.0547)
+    #    (b) Reconstruir Parche_Tierra_Curva_NE_Hangares interior como franja curva suave (-0.0750)
+    # ------------------------------------------------------------------
+    centerline_chain = [
+        (11.46, 295.88), (12.37, 301.52), (12.70, 306.82), (12.60, 312.00),
+        (12.08, 317.19), (11.13, 322.27), (9.60, 327.00), (7.42, 331.41),
+        (4.67, 335.46), (1.40, 338.80), (-2.35, 341.12), (-6.61, 342.72),
+        (-11.50, 344.20), (-17.12, 345.70), (-23.36, 347.09), (-30.00, 348.50),
+        (-37.88, 350.16),
+    ]
+    outer_chain = [
+        (-39.52, 354.15), (-39.62, 358.47), (-3.36, 350.20), (24.96, 343.79),
+        (23.29, 336.56), (20.60, 324.94), (16.65, 307.93), (15.96, 301.22),
+        (15.37, 295.57),
+    ]
+    poly_world_2d = outer_chain + centerline_chain
+    # Verificar que el poligono no sea auto-intersecante (solo aristas no adyacentes)
+    def _seg_intersect(p1, p2, p3, p4) -> bool:
+        def _ccw(a, b, c):
+            return (c[1] - a[1]) * (b[0] - a[0]) > (b[1] - a[1]) * (c[0] - a[0])
+        return (_ccw(p1, p3, p4) != _ccw(p2, p3, p4)) and (_ccw(p1, p2, p3) != _ccw(p1, p2, p4))
+
+    n_poly = len(poly_world_2d)
+    for i_e in range(n_poly):
+        a1, a2 = poly_world_2d[i_e], poly_world_2d[(i_e + 1) % n_poly]
+        for j_e in range(i_e + 2, n_poly):
+            if i_e == 0 and j_e == n_poly - 1:
+                continue
+            b1, b2 = poly_world_2d[j_e], poly_world_2d[(j_e + 1) % n_poly]
+            assert not _seg_intersect(a1, a2, b1, b2), (
+                f"Auto-interseccion en relleno concreto curva NE: aristas {i_e} ({a1}->{a2}) y {j_e} ({b1}->{b2})"
+            )
+
+    poly_vecs = [Vector((px, py, 0.0)) for px, py in poly_world_2d]
+    tris_idx = tessellate_polygon([poly_vecs])
+    assert len(tris_idx) > 0, "Fallo triangulacion del relleno de concreto curva NE"
+
+    apr_mw_inv = aprons.matrix_world.inverted_safe()
+    apr_rot = aprons.matrix_world.to_3x3()
+    z_conc_fill = -0.0547
+    bm_apr = bmesh.new()
+    bm_apr.from_mesh(aprons.data)
+    uv_lay_apr = bm_apr.loops.layers.uv.active or bm_apr.loops.layers.uv.verify()
+    bm_verts_fill = [
+        bm_apr.verts.new(apr_mw_inv @ Vector((px, py, z_conc_fill)))
+        for px, py in poly_world_2d
+    ]
+    conc_faces_added = 0
+    for i0, i1, i2 in tris_idx:
+        vs = [bm_verts_fill[i0], bm_verts_fill[i1], bm_verts_fill[i2]]
+        # Asegurar normal +Z en espacio mundo
+        wp0, wp1, wp2 = [aprons.matrix_world @ v.co for v in vs]
+        if (wp1 - wp0).cross(wp2 - wp0).z < 0.0:
+            vs = [vs[0], vs[2], vs[1]]
+        try:
+            f = bm_apr.faces.new(vs)
+        except ValueError:
+            continue
+        f.material_index = 2
+        f.normal_update()
+        if (apr_rot @ f.normal).z < 0.0:
+            f.normal_flip()
+        for lp in f.loops:
+            wp = aprons.matrix_world @ lp.vert.co
+            lp[uv_lay_apr].uv = (wp.x / 4.0, wp.y / 4.0)
+        conc_faces_added += 1
+    bm_apr.to_mesh(aprons.data)
+    bm_apr.free()
+    aprons.data.update()
+    apr_max_wz_post = max((aprons.matrix_world @ Vector(c)).z for c in aprons.bound_box)
+    assert apr_max_wz_post <= -0.052, f"SVBC_Plataformas_Aprons Z_max alterado: {apr_max_wz_post:.4f}"
+    assert dem_min_wz > apr_max_wz_post + 0.015, "Demarcacion perdio holgura tras relleno concreto"
+
+    # (b) Reconstruir Parche_Tierra_Curva_NE_Hangares siguiendo el centerline real de Via_Asfalto_Noroeste_Hangares
+    via_ne = bpy.data.objects.get("Via_Asfalto_Noroeste_Hangares")
+    assert via_ne is not None and via_ne.type == "MESH", "Falta Via_Asfalto_Noroeste_Hangares"
+    parche = bpy.data.objects.get("Parche_Tierra_Curva_NE_Hangares")
+    assert parche is not None and parche.type == "MESH", "Falta Parche_Tierra_Curva_NE_Hangares"
+
+    vmw = via_ne.matrix_world
+    vrot = vmw.to_3x3()
+    bm_v = bmesh.new()
+    bm_v.from_mesh(via_ne.data)
+    top_fs = [
+        f for f in bm_v.faces
+        if len(f.verts) == 4
+        and (vrot @ f.normal).z > 0.5
+        and (vmw @ f.calc_center_median()).z > -0.05
+    ]
+    top_fset = set(top_fs)
+    # Extraer aristas transversales (compartidas entre 2 caras superiores de la cinta vial)
+    # y aristas extremas de cada extremo del tramo wy >= 190
+    cross_segs: list[tuple[Vector, Vector, Vector]] = []
+    for e in bm_v.edges:
+        adj_top = [lf for lf in e.link_faces if lf in top_fset]
+        if len(adj_top) == 2:
+            p0 = vmw @ e.verts[0].co
+            p1 = vmw @ e.verts[1].co
+            mid = 0.5 * (p0 + p1)
+            if mid.y >= 190.0:
+                cross_segs.append((mid, p0, p1))
+    bm_v.free()
+    assert len(cross_segs) >= 15, f"Pocos anillos viales detectados en Via_Asfalto_Noroeste_Hangares: {len(cross_segs)}"
+
+    # Ordenar secuencialmente desde el extremo sur (menor Y) avanzando hacia el norte/NW
+    remaining = list(range(len(cross_segs)))
+    start_i = min(remaining, key=lambda idx: cross_segs[idx][0].y)
+    ordered_pts: list[Vector] = []
+    cur = start_i
+    remaining.remove(cur)
+    ordered_pts.append(Vector((cross_segs[cur][0].x, cross_segs[cur][0].y, 0.0)))
+    while remaining:
+        last_p = ordered_pts[-1]
+        nxt = min(remaining, key=lambda idx: (Vector((cross_segs[idx][0].x, cross_segs[idx][0].y, 0.0)) - last_p).length)
+        dist_n = (Vector((cross_segs[nxt][0].x, cross_segs[nxt][0].y, 0.0)) - last_p).length
+        if dist_n > 25.0:
+            break
+        remaining.remove(nxt)
+        ordered_pts.append(Vector((cross_segs[nxt][0].x, cross_segs[nxt][0].y, 0.0)))
+
+    # Recortar extremo NW en x >= -46.88 (bajo el rodaje oscuro SVBC_Plataformas_Aprons slot 1)
+    # e interpolar el primer punto exacto en x=-46.88 si cruza
+    trimmed_pts: list[Vector] = []
+    for p in ordered_pts:
+        if p.x < -46.88 and trimmed_pts:
+            p_prev = trimmed_pts[-1]
+            if p_prev.x > -46.88 and abs(p.x - p_prev.x) > 1e-6:
+                t = (-46.88 - p_prev.x) / (p.x - p_prev.x)
+                trimmed_pts.append(p_prev.lerp(p, t))
+            break
+        trimmed_pts.append(p)
+    assert len(trimmed_pts) >= 12, f"Centerline recortado demasiado corto: {len(trimmed_pts)}"
+
+    # Longitud de arco acumulada s
+    arc_s = [0.0]
+    for i in range(1, len(trimmed_pts)):
+        arc_s.append(arc_s[-1] + (trimmed_pts[i] - trimmed_pts[i - 1]).length)
+    s_total = arc_s[-1]
+
+    # Normales interiores apuntando hacia el interior de la sabana (-25, 280)
+    interior_ref = Vector((-25.0, 280.0, 0.0))
+    raw_normals: list[Vector] = []
+    n_c = len(trimmed_pts)
+    for i in range(n_c):
+        p_prev = trimmed_pts[max(0, i - 1)]
+        p_next = trimmed_pts[min(n_c - 1, i + 1)]
+        tang = (p_next - p_prev)
+        if tang.length < 1e-6:
+            tang = Vector((0.0, 1.0, 0.0))
+        else:
+            tang.normalize()
+        # Perpendicular izquierda en XY (al avanzar hacia N -> W, izquierda apunta hacia sabana)
+        n_cand = Vector((-tang.y, tang.x, 0.0))
+        if n_cand.dot(interior_ref - trimmed_pts[i]) < 0.0:
+            n_cand = -n_cand
+        raw_normals.append(n_cand)
+
+    # Suavizado 3-puntos para evitar pliegues en la curva cerrada (R~28m)
+    smooth_normals: list[Vector] = []
+    for i in range(n_c):
+        acc = raw_normals[i].copy()
+        if i > 0:
+            acc += raw_normals[i - 1]
+        if i < n_c - 1:
+            acc += raw_normals[i + 1]
+        smooth_normals.append(acc.normalized())
+
+    def _smoothstep(edge0: float, edge1: float, x: float) -> float:
+        t = max(0.0, min(1.0, (x - edge0) / max(1e-6, edge1 - edge0)))
+        return t * t * (3.0 - 2.0 * t)
+
+    base_offsets = [0.0, 2.0, 4.0, 6.0, 8.0, 10.5, 13.0, 15.5, 18.0, 20.5]
+    z_parche = -0.0750
+    pmw_inv = parche.matrix_world.inverted_safe()
+    bm_p = bmesh.new()
+    ea_layer = bm_p.verts.layers.float.new("edge_alpha")
+    grid_verts: list[list[bmesh.types.BMVert]] = []
+    for i in range(n_c):
+        si = arc_s[i]
+        # Modulacion organica sutil (±1.8 m) solo en la franja de difuminado (d > 8.0 m)
+        org = 1.15 * math.sin(0.08 * si) + 0.65 * math.cos(0.17 * si)
+        d_max = 20.5 + org
+        south_taper = _smoothstep(0.0, 10.0, si)
+        row_v: list[bmesh.types.BMVert] = []
+        for d_base in base_offsets:
+            if d_base <= 8.0:
+                d = d_base
+                ea_lat = 1.0
+            else:
+                frac = (d_base - 8.0) / (20.5 - 8.0)
+                d = 8.0 + frac * (d_max - 8.0)
+                ea_lat = 1.0 - _smoothstep(8.0, d_max, d)
+            wpt = trimmed_pts[i] + smooth_normals[i] * d
+            wpt.z = z_parche
+            v = bm_p.verts.new(pmw_inv @ wpt)
+            v[ea_layer] = max(0.0, min(1.0, ea_lat * south_taper))
+            row_v.append(v)
+        grid_verts.append(row_v)
+
+    parche_rot = parche.matrix_world.to_3x3()
+    parche_faces = 0
+    for i in range(n_c - 1):
+        for k in range(len(base_offsets) - 1):
+            vs = [grid_verts[i][k], grid_verts[i + 1][k], grid_verts[i + 1][k + 1], grid_verts[i][k + 1]]
+            wp0, wp1, wp2 = [parche.matrix_world @ v.co for v in vs[:3]]
+            if (wp1 - wp0).cross(wp2 - wp0).z < 0.0:
+                vs = [vs[0], vs[3], vs[2], vs[1]]
+            f = bm_p.faces.new(vs)
+            f.material_index = 0
+            f.normal_update()
+            if (parche_rot @ f.normal).z < 0.0:
+                f.normal_flip()
+            parche_faces += 1
+
+    old_mat_parche = parche.data.materials[0] if len(parche.data.materials) > 0 else bpy.data.materials.get("Mat_Suelo_Terroso_PolyHaven_SVBC")
+    bm_p.to_mesh(parche.data)
+    bm_p.free()
+    parche.data.materials.clear()
+    if old_mat_parche is not None:
+        parche.data.materials.append(old_mat_parche)
+    parche.data.update()
+    parche.hide_viewport = False
+    parche.hide_render = False
+    parche.visible_shadow = False
+
+    out["curve_ne_hangares"] = {
+        "concrete_fill_faces_added": conc_faces_added,
+        "concrete_fill_z_world": z_conc_fill,
+        "svbc_aprons_max_wz_post": round(apr_max_wz_post, 4),
+        "parche_centerline_pts": n_c,
+        "parche_arc_len_m": round(s_total, 2),
+        "parche_faces": parche_faces,
+        "parche_z_world": z_parche,
+        "parche_nw_end_xy": [round(trimmed_pts[-1].x, 2), round(trimmed_pts[-1].y, 2)],
+        "parche_sw_start_xy": [round(trimmed_pts[0].x, 2), round(trimmed_pts[0].y, 2)],
+    }
+
+    # ------------------------------------------------------------------
+    # 5. Anotacion 2 (v1_5 / v4_3 Cuna norte al este del Terminal):
+    #    Desactivar sombra en Suelo_Terroso_Hangares_Oeste y crear Suelo_Terroso_Cuna_Norte_L10_6
+    #    a Lz=-0.1720 (Wz=-0.0670, 2mm bajo Suelo_Terroso, 12-35mm bajo losas/asfalto, 19mm sobre z19).
+    # ------------------------------------------------------------------
+    R_mat = R_inv.inverted_safe()
+    if lot_este is not None:
+        lot_este.visible_shadow = False
+        lot_col = lot_este.users_collection[0] if lot_este.users_collection else bpy.context.scene.collection
+    else:
+        lot_col = bpy.context.scene.collection
+
+    cuna_name = "Suelo_Terroso_Cuna_Norte_L10_6"
+    old_cuna = bpy.data.objects.get(cuna_name)
+    if old_cuna is not None:
+        old_me = old_cuna.data
+        bpy.data.objects.remove(old_cuna, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+
+    def _cuna_bounds_at_x(lx: float) -> tuple[float, float]:
+        ly_s = 35.5 if lx < 42.0 else 22.0
+        ly_n = 52.5 if lx <= 70.0 else 58.0
+        return ly_s, ly_n
+
+    def _cuna_east_limit(ly: float) -> float:
+        lim = 87.74 + (56.25 - ly) * (124.12 - 87.74) / (56.25 + 42.39) + 3.5
+        return min(105.0, lim)
+
+    step = 2.0
+    xs_grid = [24.0 + i * step for i in range(int((105.0 - 24.0) / step) + 1)]
+    if xs_grid[-1] < 105.0:
+        xs_grid.append(105.0)
+    ys_grid = [22.0 + j * step for j in range(int((58.0 - 22.0) / step) + 1)]
+    if ys_grid[-1] < 58.0:
+        ys_grid.append(58.0)
+
+    def _in_cuna(lx: float, ly: float) -> bool:
+        ly_s, ly_n = _cuna_bounds_at_x(lx)
+        return (24.0 - 1e-6 <= lx <= _cuna_east_limit(ly) + 1e-6) and (ly_s - 1e-6 <= ly <= ly_n + 1e-6)
+
+    lz_cuna = -0.1720
+    bm_c = bmesh.new()
+    ea_c = bm_c.verts.layers.float.new("edge_alpha")
+    v_cache: dict[tuple[int, int], bmesh.types.BMVert] = {}
+
+    def _get_cuna_v(ix: int, iy: int) -> bmesh.types.BMVert:
+        key = (ix, iy)
+        if key not in v_cache:
+            lx, ly = xs_grid[ix], ys_grid[iy]
+            v = bm_c.verts.new(R_mat @ Vector((lx, ly, lz_cuna)))
+            v[ea_c] = 1.0 if lx >= 33.0 else _smoothstep(24.0, 33.0, lx)
+            v_cache[key] = v
+        return v_cache[key]
+
+    cuna_faces = 0
+    for ix in range(len(xs_grid) - 1):
+        for iy in range(len(ys_grid) - 1):
+            cx = 0.5 * (xs_grid[ix] + xs_grid[ix + 1])
+            cy = 0.5 * (ys_grid[iy] + ys_grid[iy + 1])
+            if not _in_cuna(cx, cy):
+                continue
+            v00 = _get_cuna_v(ix, iy)
+            v10 = _get_cuna_v(ix + 1, iy)
+            v11 = _get_cuna_v(ix + 1, iy + 1)
+            v01 = _get_cuna_v(ix, iy + 1)
+            vs = [v00, v10, v11, v01]
+            if (vs[1].co - vs[0].co).cross(vs[2].co - vs[0].co).z < 0.0:
+                vs = [v00, v01, v11, v10]
+            f = bm_c.faces.new(vs)
+            f.material_index = 0
+            f.normal_update()
+            if f.normal.z < 0.0:
+                f.normal_flip()
+            cuna_faces += 1
+
+    me_c = bpy.data.meshes.new(f"{cuna_name}_Mesh")
+    bm_c.to_mesh(me_c)
+    bm_c.free()
+    if mat_earth is not None:
+        me_c.materials.append(mat_earth)
+    ob_cuna = bpy.data.objects.new(cuna_name, me_c)
+    lot_col.objects.link(ob_cuna)
+    ob_cuna.parent = None
+    ob_cuna.visible_shadow = False
+    ob_cuna.data.update()
+    cuna_wz_vals = [v.co.z for v in ob_cuna.data.vertices]
+    out["cuna_norte"] = {
+        "object": cuna_name,
+        "verts": len(ob_cuna.data.vertices),
+        "faces": cuna_faces,
+        "lz": lz_cuna,
+        "wz_min": round(min(cuna_wz_vals), 4),
+        "wz_max": round(max(cuna_wz_vals), 4),
+        "collection": lot_col.name,
     }
 
     # Terrenos auxiliares (canal pantanoso y modulos tecnicos este)
@@ -3498,6 +3910,7 @@ def main() -> int:
     report["fixes"]["img0_v5_10_ceiling"] = fix_v5_10_ceiling_gap(root, R, R_inv)
     report["fixes"]["img1_2_v5_9_floor_wainscot"] = fix_v5_9_floor_and_wainscot(root, R, R_inv)
     report["fixes"]["img5_v2_4_east_roof_hole"] = fix_v2_4_east_roof_hole(root)
+    report["fixes"]["v2_4_patioac_murete_sur"] = fix_v2_4_patioac_murete_sur(R, R_inv)
     report["fixes"]["img6_v2_6_stair_soffit"] = fix_v2_6_curved_stair_soffit(root)
     report["fixes"]["img7_v2_7_iuac_plaque"] = fix_v2_7_iuac_plaque(root, R, R_inv)
     report["fixes"]["img3_8_16_17_classrooms"] = fix_classrooms_eco_lighting()
