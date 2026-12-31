@@ -1972,8 +1972,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         },
         "v5_9": {
             "zone": "staircase_fpv", "loc": bw(-4.74, 1.20, 5.40), "tgt": bw(-4.85, 8.75, 5.90),
-            "lens": 18.0, "fstop": 4.0, "exp": 0.08, "golden": False,
-            "open_double_door": "Int3A_Puerta_Doble_Blanca", "tlights": [],
+            "lens": 18.0, "fstop": 4.0, "exp": 0.08, "golden": False, "tlights": [],
         },
 
         # --- ZONA 3: PLANTA ALTA (8 shots: v3_1..v3_6 + dron v5_10..v5_11) ---
@@ -2053,7 +2052,6 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v5_5": {
             "zone": "pb_02b", "loc": bw(25.20, 17.15, 1.62), "tgt": bw(17.50, 16.05, 1.55),
             "lens": 18.0, "fstop": 3.8, "exp": -0.08, "golden": False,
-            "hide_subs": ["Puerta_w_kilo_s_0"],
             "tlights": [{"loc": bw(23.0, 16.1, 2.72), "e": 65.0, "c": (1.0, 0.97, 0.92)}],
         },
         "v5_6": {
@@ -2071,12 +2069,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v5_12": {
             "zone": "app_m5", "loc": bw(-1.35, 26.15, 9.36), "tgt": bw(-1.60, 29.80, 9.20),
             "lens": 17.5, "fstop": 3.8, "exp": 0.10, "golden": False, "dim_m5_cool": True,
-            "hide_subs": [
-                "IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O", "Int6_Reja_Roja_Norte", "Int6_Reja_Cerradura_Laton",
-                "M5_Arq_PuertaSE_Hoja", "M5_Arq_PuertaSE_ZocaloInox",
-                "M5_Arq_PuertaSE_Manilla", "M5_Arq_PuertaSE_Brazo", "M5_Arq_PuertaSE_Cierrapuertas",
-                "M5_Arq_SenalRestringida_",
-            ],
+            "hide_subs": ["IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O"],
             "tlights": [
                 {"loc": bw(-1.30, 26.20, 10.15), "e": 55.0, "c": (1.0, 0.98, 0.96)},
                 {"loc": bw(-2.85, 30.60, 10.40), "e": 75.0, "c": (0.22, 0.65, 1.0)},
@@ -2085,11 +2078,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v5_13": {
             "zone": "app_m5", "loc": bw(-1.60, 26.72, 9.38), "tgt": bw(-1.60, 31.80, 9.15),
             "lens": 18.0, "fstop": 3.8, "exp": 0.08, "golden": False, "dim_m5_cool": True,
-            "hide_subs": [
-                "IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O", "M5_Arq_PuertaSE_Hoja", "M5_Arq_PuertaSE_ZocaloInox",
-                "M5_Arq_PuertaSE_Manilla", "M5_Arq_PuertaSE_Brazo", "M5_Arq_PuertaSE_Cierrapuertas",
-                "M5_Arq_SenalRestringida_",
-            ],
+            "hide_subs": ["IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O"],
             "tlights": [
                 {"loc": bw(-1.60, 26.85, 10.20), "e": 65.0, "c": (1.0, 0.98, 0.96)},
                 {"loc": bw(-2.85, 30.60, 10.40), "e": 80.0, "c": (0.22, 0.65, 1.0)},
@@ -2112,11 +2101,13 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v6_3": {
             "zone": "twr_transition", "loc": bw(-1.97, 28.75, 14.79), "tgt": bw(-3.40, 32.10, 14.95),
             "lens": 17.0, "fstop": 4.0, "exp": 0.12, "golden": False,
+            "close_hinges": ["Hinge_TWR_Puerta"],
             "twr_transition_mode": "blinds_half", "tlights": [],
         },
         "v6_4": {
             "zone": "twr_transition", "loc": bw(-2.60, 28.69, 14.79), "tgt": bw(-3.05, 32.10, 14.85),
             "lens": 17.0, "fstop": 4.0, "exp": 0.12, "golden": False,
+            "close_hinges": ["Hinge_TWR_Puerta"],
             "twr_transition_mode": "projectors_active", "tlights": [],
         },
 
@@ -2124,11 +2115,13 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v6_5": {
             "zone": "twr_sim", "loc": bw(-1.65, 29.05, 14.85), "tgt": bw(-3.60, 32.10, 14.55),
             "lens": 18.0, "fstop": 4.0, "exp": 0.12, "golden": False,
+            "close_hinges": ["Hinge_TWR_Puerta"],
             "cam_existing": "CAM_M2_QA_08_Sim_Diagonal_Inmersion", "tlights": [],
         },
         "v6_6": {
             "zone": "twr_sim", "loc": bw(-4.55, 28.75, 15.10), "tgt": bw(-2.40, 32.00, 14.45),
             "lens": 17.0, "fstop": 4.0, "exp": 0.12, "golden": False,
+            "close_hinges": ["Hinge_TWR_Puerta"],
             "cam_existing": "CAM_M2_QA_07_Sim_Evaluadores_270", "tlights": [],
         },
 
@@ -2136,7 +2129,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v6_7": {
             "zone": "twr_real_golden", "loc": bw(-1.85, 29.20, 14.82), "tgt": bw(-6.20, 29.05, 14.35),
             "lens": 22.0, "fstop": 4.5, "exp": 0.15, "golden": False, "v6_7_l5": True,
-            "hide_subs": ["TWR_Puerta_Hoja", "M2_Puerta_Oeste_Hoja", "M2_Sim_Blackout_", "IUAC_LD2_Vol_", "IUAC_LD2_CloudGobo"],
+            "hide_subs": ["M2_Sim_Blackout_", "IUAC_LD2_Vol_", "IUAC_LD2_CloudGobo"],
             "tlights": [],
         },
 
@@ -2319,6 +2312,29 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         if saved_xforms:
             target_vl.update()
 
+    def _close_hinges_temp(hinge_names: list[str]) -> list[tuple[Any, float]]:
+        saved_rot: list[tuple[Any, float]] = []
+        for hn in hinge_names:
+            h = bpy.data.objects.get(hn)
+            if h is None:
+                continue
+            prev_z = float(h.rotation_euler.z)
+            closed_deg = float(h.get("door_closed_rot_z_deg", 0.0))
+            saved_rot.append((h, prev_z))
+            h.rotation_euler.z = math.radians(closed_deg)
+        if saved_rot:
+            target_vl.update()
+        return saved_rot
+
+    def _restore_hinge_rots(saved_rot: list[tuple[Any, float]]) -> None:
+        for h, prev_z in saved_rot:
+            try:
+                h.rotation_euler.z = prev_z
+            except Exception:
+                pass
+        if saved_rot:
+            target_vl.update()
+
     m5_light_backups = []
 
     def set_m5_cool(active: bool):
@@ -2382,6 +2398,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                     o.hide_viewport = True
                     o.hide_render = True
         opened_door_xforms = _set_double_door_open(spec["open_double_door"], 68.0) if spec.get("open_double_door") else []
+        closed_hinge_rots = _close_hinges_temp(list(spec.get("close_hinges", [])))
 
         tmp_lights = [] if raycast_only else [
             add_temp_light(scene, f"_tmp_sb_{sid}_{i}", tl["loc"], energy=tl["e"], color=tl["c"])
@@ -2439,6 +2456,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             )
             apply_p4_sunbeams(scene, ws, False, R.to_3x3(), p4_saved)
             set_m5_cool(False)
+            _restore_hinge_rots(closed_hinge_rots)
             _restore_xforms(opened_door_xforms)
             for o, prev_hv, prev_hr in hidden_prev:
                 try:
@@ -2544,6 +2562,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             scene.view_settings.exposure = old_exp
             apply_p4_sunbeams(scene, ws, False, R.to_3x3(), p4_saved)
             set_m5_cool(False)
+            _restore_hinge_rots(closed_hinge_rots)
             _restore_xforms(opened_door_xforms)
             for o, prev_hv, prev_hr in hidden_prev:
                 try:

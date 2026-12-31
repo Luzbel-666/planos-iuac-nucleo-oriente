@@ -1462,7 +1462,11 @@ def test_storyboard_2_0_l10_6_polish_pipeline_contracts() -> None:
     assert "evening_road_01_puresky_4k" in wk_src
     assert '"pb_02b_extview"' in sb_src
     assert '"v5_7": "pb_02b_extview"' in sb_src
-    assert '"open_double_door": "Int3A_Puerta_Doble_Blanca"' in sb_src
+    polish_src = (REPO_ROOT / "scripts" / "realismo" / "aplicar_ajustes_storyboard_2_0_l10_6.py").read_text(encoding="utf-8")
+    assert (
+        '"open_double_door": "Int3A_Puerta_Doble_Blanca"' in sb_src
+        or ("rig_and_open_all_storyboard_doors" in polish_src and '"close_hinges"' in sb_src)
+    )
     assert "bpy.context.view_layer.update()" in sb_src
     # Verificar que no exista asignacion activa denoiser='OPTIX' via AST (ignora docstrings)
     tree = ast.parse(sb_src)

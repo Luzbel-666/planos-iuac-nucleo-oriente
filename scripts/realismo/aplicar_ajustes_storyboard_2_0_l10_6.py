@@ -28,6 +28,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from iuac_core.door_rig import rig_and_open_all_storyboard_doors  # noqa: E402
 from iuac_core.mesh_ops import enforce_up_z_normals, safe_save_blend  # noqa: E402
 
 SRC_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend"
@@ -351,8 +352,35 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
             if _set_mesh_local_z_extremes(ob, R, R_inv, new_min_z=target_wainscot_z, tol=0.12):
                 aligned_blanco += 1
 
+    # Unificar pared norte Int3A + Int3B en una sola malla continua (x=[-21.800, -0.280], y_south=4.530)
+    # para eliminar la arista Bevel vertical en x=-6.000 (sin mover la cara norte y=4.600)
+    north_wall_moved_verts = 0
+    for nm in ("Int3A_MuroN_Blanco", "Int3A_MuroN_Gris"):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None and ob.type == "MESH" and ob.data is not None:
+            if ob.data.users > 1:
+                ob.data = ob.data.copy()
+            mw = ob.matrix_world.copy()
+            mw_inv = mw.inverted_safe()
+            mod = False
+            for v in ob.data.vertices:
+                pl = R_inv @ (mw @ v.co)
+                changed = False
+                if abs(pl.y - 4.520) < 0.015:
+                    pl.y = 4.530
+                    changed = True
+                if abs(pl.x - (-6.000)) < 0.015:
+                    pl.x = -21.800
+                    changed = True
+                if changed:
+                    v.co = mw_inv @ (R @ pl)
+                    north_wall_moved_verts += 1
+                    mod = True
+            if mod:
+                ob.data.update()
+
     # Recortar barra negra Int3A_MuroN_Rodapie en la puerta doble blanca (-5.54..-3.96)
-    # y en el vano del Aula Charlie (-1.95..-1.05)
+    # y en el vano del Aula Charlie (-1.95..-1.05), extendiendo el tramo oeste hasta x=-21.80
     col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
     rod_orig = bpy.data.objects.get("Int3A_MuroN_Rodapie")
     mat_rod = bpy.data.materials.get("Int_Rodapie_Negro")
@@ -361,9 +389,123 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
         rod_orig.hide_render = True
         if rod_orig.data and rod_orig.data.materials:
             mat_rod = rod_orig.data.materials[0] or mat_rod
-    _get_or_create_box("Int3A_MuroN_Rodapie_O_L10_6", -6.00, -5.54, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
-    _get_or_create_box("Int3A_MuroN_Rodapie_E_L10_6", -3.96, -1.95, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
-    _get_or_create_box("Int3A_MuroN_Rodapie_E2_L10_6", -1.05, -0.28, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
+    _get_or_create_box("Int3A_MuroN_Rodapie_O_L10_6", -21.80, -5.54, 4.51, 4.53, 4.456, 4.536, mat_rod, col, root)
+    _get_or_create_box("Int3A_MuroN_Rodapie_E_L10_6", -3.96, -1.95, 4.51, 4.53, 4.456, 4.536, mat_rod, col, root)
+    _get_or_create_box("Int3A_MuroN_Rodapie_E2_L10_6", -1.05, -0.28, 4.51, 4.53, 4.456, 4.536, mat_rod, col, root)
+
+    # Ocultar tramos redundantes de pared norte y rodapie Int3B (ahora absorbidos en Int3A_MuroN_*)
+    int3b_muron_hidden = True
+    for nm in ("Int3B_MuroN_Blanco", "Int3B_MuroN_Gris", "Int3B_Rodapie_N"):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            ob.hide_viewport = True
+            ob.hide_render = True
+        else:
+            int3b_muron_hidden = False
+
+    # Ocultar umbral huerfano obsoleto M1_Empalme_INT3A_PA4_Umbral (borde oscuro 5 mm frente al rodapie central)
+    umbral_old = bpy.data.objects.get("M1_Empalme_INT3A_PA4_Umbral")
+    if umbral_old is not None:
+        umbral_old.hide_viewport = True
+        umbral_old.hide_render = True
+
+    # Enrasar piso Int3B (z=4.460 -> 4.456) y sus rodapies para igualar a Int3A/Int5A/Int4
+    for nm in ("Int3B_Pasillo_Piso", "Int3B_MuroS_Rodapie", "M1_Int3B_MuroO_N_Rodapie"):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None and ob.type == "MESH" and ob.data is not None:
+            z_max_cur = _local_bbox(ob, R_inv)[5]
+            if (nm == "Int3B_Pasillo_Piso" and z_max_cur > 4.458) or (nm != "Int3B_Pasillo_Piso" and z_max_cur > 4.538):
+                _shift_mesh_local_z(ob, R, R_inv, -0.004)
+
+    # Reconstruir esquina continua oeste del vestibulo (x=-5.800 / -5.792, y=2.690)
+    vest_w = bpy.data.objects.get("Int2_Torre_Muro_Oeste_Sup_Vest")
+    if vest_w is not None and vest_w.type == "MESH" and vest_w.data is not None:
+        if vest_w.data.users > 1:
+            vest_w.data = vest_w.data.copy()
+        mw = vest_w.matrix_world.copy()
+        mw_inv = mw.inverted_safe()
+        mod = False
+        for v in vest_w.data.vertices:
+            pl = R_inv @ (mw @ v.co)
+            if abs(pl.y - 2.250) < 0.02:
+                pl.y = 2.688
+                v.co = mw_inv @ (R @ pl)
+                mod = True
+        if mod:
+            vest_w.data.update()
+
+    mat_gris_medio = bpy.data.materials.get("Int_Zocalo_Gris_Medio")
+    zoc_ret = bpy.data.objects.get("PB_HallEsc_Zocalo_Ret_O")
+    if zoc_ret is not None and zoc_ret.type == "MESH" and zoc_ret.data is not None:
+        if zoc_ret.data.users > 1:
+            zoc_ret.data = zoc_ret.data.copy()
+        mw = zoc_ret.matrix_world.copy()
+        mw_inv = mw.inverted_safe()
+        for v in zoc_ret.data.vertices:
+            pl = R_inv @ (mw @ v.co)
+            if abs(pl.y - 2.250) < 0.02:
+                pl.y = 2.690
+            if pl.z > 5.0:
+                pl.z = 6.050
+            if pl.x > -5.790:
+                pl.x = -5.792
+            v.co = mw_inv @ (R @ pl)
+        zoc_ret.data.update()
+        if mat_gris_medio is not None:
+            zoc_ret.data.materials.clear()
+            zoc_ret.data.materials.append(mat_gris_medio)
+
+    zoc_inc = bpy.data.objects.get("PB_HallEsc_Zocalo_Inc_O")
+    if zoc_inc is not None and zoc_inc.type == "MESH" and zoc_inc.data is not None:
+        if zoc_inc.data.users > 1:
+            zoc_inc.data = zoc_inc.data.copy()
+        mw = zoc_inc.matrix_world.copy()
+        mw_inv = mw.inverted_safe()
+        for v in zoc_inc.data.vertices:
+            pl = R_inv @ (mw @ v.co)
+            if pl.x > -5.790:
+                pl.x = -5.792
+            if abs(pl.y - 0.550) < 0.02 and pl.z > 5.0:
+                pl.z = 6.050
+            v.co = mw_inv @ (R @ pl)
+        zoc_inc.data.update()
+        if mat_gris_medio is not None:
+            zoc_inc.data.materials.clear()
+            zoc_inc.data.materials.append(mat_gris_medio)
+
+    # Extender extremo este de los muros sur de Int3B para formar esquina limpia a 90°
+    for nm, new_x in (
+        ("Int3B_MuroS_Gris", -5.792),
+        ("Int3B_MuroS_Blanco_Inf", -5.800),
+        ("Int3B_MuroS_Blanco_Sup", -5.800),
+        ("Int3B_MuroS_Pilar_1", -5.800),
+        ("Int3B_MuroS_Rodapie", -5.778),
+    ):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None and ob.type == "MESH" and ob.data is not None:
+            if ob.data.users > 1:
+                ob.data = ob.data.copy()
+            mw = ob.matrix_world.copy()
+            mw_inv = mw.inverted_safe()
+            mod = False
+            for v in ob.data.vertices:
+                pl = R_inv @ (mw @ v.co)
+                if abs(pl.x - (-6.000)) < 0.015:
+                    pl.x = new_x
+                    v.co = mw_inv @ (R @ pl)
+                    mod = True
+            if mod:
+                ob.data.update()
+
+    # Rodapie negro continuo en pared oeste del descanso retrasado 13 cm (y=0.68..2.71) y 1.4 cm grosor para ocultar pestana en v2_7
+    _get_or_create_box("PB_HallEsc_Rodapie_Ret_O_L10_6", -5.792, -5.778, 0.68, 2.71, 4.456, 4.536, mat_rod, col, root)
+
+    # Ocultar parche obsoleto empotrado en la esquina oeste
+    for nm in ("M1_Int3A_Corner_Return_Blanco", "M1_Int3A_Corner_Return_Gris", "M1_Int3A_Corner_Return_Rodapie"):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            ob.hide_viewport = True
+            ob.hide_render = True
 
     # Enrasar suavemente los 6 mm de labio en PA4_Charlie_Piso_Garganta (4.4565 -> 4.4620 en y=4.540..4.980)
     charlie_garganta_verts_leveled = 0
@@ -430,12 +572,63 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
             ):
                 charlie_bad.append({"x": px, "y": py, "hit": hname, "z": hz})
 
+    # Raycast horizontal +Y (12 rayos) sobre la pared norte unificada Int3A_MuroN_*
+    north_wall_bad = []
+    for px in (-20.0, -16.0, -12.0, -8.0, -6.0, -5.8):
+        for pz in (5.40, 6.60):
+            o = R @ Vector((px, 4.00, pz))
+            d = (R.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+            hit, loc, _n, _i, ob, _m = bpy.context.scene.ray_cast(deps, o, d, distance=1.5)
+            hname = ob.name if hit else None
+            hy = round((R_inv @ loc).y, 4) if hit else None
+            ok_target = bool(
+                hname
+                and (
+                    hname.startswith("Int3A_MuroN_")
+                    or hname.startswith("Int3B_Cartelera")
+                    or hname.startswith("Int3B_Registro")
+                    or hname.startswith("Int3B_Retrato")
+                )
+            )
+            if not hit or not ok_target or hy is None or hy > 4.535:
+                north_wall_bad.append({"x": px, "z": pz, "hit": hname, "y": hy})
+
+    # Metricas de pared norte unificada, enrase piso Int3A<->Int3B y esquina oeste
+    m_3a_g = bpy.data.objects.get("Int3A_MuroN_Gris")
+    p_3a = bpy.data.objects.get("Int3A_Vestibulo_Piso")
+    p_3b = bpy.data.objects.get("Int3B_Pasillo_Piso")
+    north_wall_unified_x_range = None
+    north_wall_y_south = None
+    if m_3a_g is not None:
+        m_bb = _local_bbox(m_3a_g, R_inv)
+        north_wall_unified_x_range = [round(m_bb[0], 3), round(m_bb[1], 3)]
+        north_wall_y_south = round(m_bb[2], 4)
+    floor_3a_3b_delta_mm = (
+        round(abs(_local_bbox(p_3a, R_inv)[5] - _local_bbox(p_3b, R_inv)[5]) * 1000.0, 3)
+        if p_3a and p_3b else None
+    )
+    west_ret_bb = None
+    west_ret_top_zs: list[float] = []
+    if zoc_ret is not None and zoc_ret.type == "MESH" and zoc_ret.data is not None:
+        west_ret_bb = [round(c, 4) for c in _local_bbox(zoc_ret, R_inv)]
+        mw_r = zoc_ret.matrix_world
+        west_ret_top_zs = sorted({round((R_inv @ (mw_r @ v.co)).z, 4) for v in zoc_ret.data.vertices if (R_inv @ (mw_r @ v.co)).z > 5.0})
+
     return {
         "floor_dz": round(dz, 4),
         "lowered_block_verts": lowered_block_verts,
         "target_wainscot_z_local": target_wainscot_z,
         "aligned_gris": aligned_gris,
         "aligned_blanco": aligned_blanco,
+        "north_wall_moved_verts": north_wall_moved_verts,
+        "north_wall_unified_x_range": north_wall_unified_x_range,
+        "north_wall_y_south": north_wall_y_south,
+        "int3b_muron_hidden": int3b_muron_hidden,
+        "north_wall_ray_ok": f"{12 - len(north_wall_bad)}/12",
+        "north_wall_ray_bad": north_wall_bad,
+        "floor_3a_3b_delta_mm": floor_3a_3b_delta_mm,
+        "west_corner_ret_bbox": west_ret_bb,
+        "west_corner_ret_top_z": west_ret_top_zs,
         "corridor_ray_ok": f"{22 - len(floor_bad)}/22",
         "corridor_ray_bad": floor_bad,
         "charlie_garganta_verts_leveled": charlie_garganta_verts_leveled,
@@ -568,11 +761,17 @@ def fix_v2_7_iuac_plaque(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> di
     _set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.55)
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
-    # Centrado sobre la puerta doble blanca: x=(-5.502..-3.998) -> centro -4.75, cara sur muro y=4.52
+    # Centrado sobre la puerta doble blanca: x=(-5.502..-3.998) -> centro -4.75, cara sur muro y=4.53
     cx = -4.75
     w_half = 0.76
     z0, z1 = 6.72, 7.48
-    y_wall = 4.520
+    y_wall = 4.530
+    # Ocultar cuadro antiguo para que su marco superior (z=7.55) no asome sobre el cartel nuevo
+    for old_nm in ("Int2_Cuadro_IUAC_Marco", "Int2_Cuadro_IUAC_Grafica"):
+        old_ob = bpy.data.objects.get(old_nm)
+        if old_ob is not None:
+            old_ob.hide_viewport = True
+            old_ob.hide_render = True
     # Marco metalico
     _get_or_create_box("Int3A_Cartel_IUAC_Marco_L10_6", cx - w_half - 0.03, cx + w_half + 0.03, y_wall - 0.042, y_wall + 0.005, z0 - 0.03, z1 + 0.03, mat_frame, col, root)
 
@@ -2242,6 +2441,7 @@ def main() -> int:
     report["fixes"]["reception_fire_cabinet_extinguisher"] = fix_reception_fire_cabinet_extinguisher(root, R, R_inv)
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
+    report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)
 
     # Verificar imagenes sin empaquetar validas (sin rutas /tmp huerfanas)
     missing = []
