@@ -1614,3 +1614,77 @@ def test_door_rig_specs_and_frustum_protection_and_storyboard_regressions() -> N
     assert '"close_hinges": ["Hinge_M5_PuertaD6"]' in _shot_block("v6_1")
 
 
+def test_storyboard_3_0_pool_16xt4_and_ai_enhanced_html_contracts(tmp_path: Path) -> None:
+    # 1. Contrato del notebook 16x T4
+    nb_path = REPO_ROOT / "colab" / "storyboard_3_0_pool_16xT4.ipynb"
+    assert nb_path.is_file()
+    raw = nb_path.read_text(encoding="utf-8")
+    nb = json.loads(raw)
+    assert len(nb["cells"]) == 3
+    for token in ("16x", "4.5.9", "AgX", "OPENIMAGEDENOISE", "planos-iuac-nucleo-oriente.git", "--repo-dir", "runtime.unassign()"):
+        assert token in raw, f"Falta '{token}' en storyboard_3_0_pool_16xT4.ipynb"
+    assert not re.search(r'denoiser\s*=\s*["\']OPTIX["\']', raw, re.IGNORECASE)
+
+    # 2. Paridad total de zonas entre pool_t4_manager y render_storyboard_l4_t4 (incluida v5_7) + prefijo sb3_
+    colab_dir = REPO_ROOT / "colab"
+    sb_dir = REPO_ROOT / "scripts" / "storyboard"
+    for d in (colab_dir, sb_dir):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+    import build_storyboard_html  # noqa: E402
+    import pool_t4_manager  # noqa: E402
+    import render_storyboard_l4_t4  # noqa: E402
+
+    assert pool_t4_manager.STORYBOARD_SHOT_TO_ZONE == render_storyboard_l4_t4.SHOT_TO_ZONE
+    assert pool_t4_manager.STORYBOARD_SHOT_TO_ZONE["v5_7"] == "pb_02b_extview"
+
+    cur_p = tmp_path / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "CURRENT.json"
+    cur_p.parent.mkdir(parents=True)
+    cur_p.write_text(json.dumps({"blend_rel": "escenas/trabajo/00_realismo/render_pkg_t4/releases/TEST_SB3.blend"}), encoding="utf-8")
+    ns_enq = SimpleNamespace(
+        project_root=str(tmp_path),
+        stage_dir="",
+        blend_rel="auto",
+        quality_tier="storyboard_2_0",
+        res="3840x2160",
+        hero_4k_shots="",
+        out_rel_dir="renders/storyboard_3_0/3d_puro",
+        shots="ALL_44",
+        priority=10,
+        max_retries=2,
+        ttl_s=1200,
+    )
+    assert pool_t4_manager.cmd_enqueue_storyboard(ns_enq) == 0
+    jfiles = sorted((tmp_path / "renders" / "trabajo" / "_pool_t4" / "pending").glob("*.json"))
+    assert len(jfiles) == 44
+    assert all(p.name.startswith("sb3_") for p in jfiles)
+    jobs = [json.loads(p.read_text(encoding="utf-8")) for p in jfiles]
+    assert all(j["ttl_s"] == 1200 for j in jobs)
+    assert next(j for j in jobs if j["shot"] == "v5_7")["zone"] == "pb_02b_extview"
+
+    # 3. Contrato HTML Storyboard 3.0 con --ai-enhanced
+    v3_shots = build_storyboard_html._build_runtime_shots("Storyboard 3.0", None, ai_enhanced=True)
+    by_id = {s["id"]: s for s in v3_shots}
+    assert by_id["v1_1"]["source_note"] == "Apertura Cielo · Nano Banana 16:9"
+    assert by_id["v2_2"]["source_note"] == "Blender 4.5.9 LTS · AgX · 4K · 256 spp + Mejora IA Nano Banana"
+    assert by_id["v5_6"]["source_note"] == "Blender 4.5.9 LTS · AgX · 4K · 384 spp + Mejora IA Nano Banana"
+    assert by_id["v6_4"]["source_note"] == "Blender 4.5.9 LTS · AgX · 4K · 512 spp + Mejora IA Nano Banana"
+
+    html_v3 = build_storyboard_html.generate_html(
+        shots=v3_shots,
+        version_label="Storyboard 3.0",
+        has_v1=False,
+        max_w=3840,
+        ai_enhanced=True,
+    )
+    for token in (
+        "◀ 3D Puro 4K (AgX)",
+        "Final IA 4K (Nano Banana) ▶",
+        "Storyboard 3.0 (IA)",
+        "3D Puro 4K",
+        "3D vs IA",
+    ):
+        assert token in html_v3, f"Falta '{token}' en HTML Storyboard 3.0"
+    assert not re.search(r"L10|10_MAESTRO|11_MAESTRO|3D L4", html_v3)
+
+

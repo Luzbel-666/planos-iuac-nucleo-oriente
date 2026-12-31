@@ -543,6 +543,7 @@ SHOTS: list[dict[str, Any]] = [
 def _build_runtime_shots(
     version_label: str = "",
     report_json: Path | None = None,
+    ai_enhanced: bool = False,
 ) -> list[dict[str, Any]]:
     """Devuelve copias de SHOTS sin mutar el catalogo global."""
     if not version_label:
@@ -571,7 +572,10 @@ def _build_runtime_shots(
             if spp is None:
                 spp = int(resolve_storyboard_quality(sid, "storyboard_2_0")["samples"])
             s["samples"] = spp
-            s["source_note"] = f"Blender 4.5.9 LTS · AgX · 4K · Texturas 4K · {spp} spp"
+            if ai_enhanced:
+                s["source_note"] = f"Blender 4.5.9 LTS · AgX · 4K · {spp} spp + Mejora IA Nano Banana"
+            else:
+                s["source_note"] = f"Blender 4.5.9 LTS · AgX · 4K · Texturas 4K · {spp} spp"
         else:
             s["source_note"] = "Apertura Cielo · Nano Banana 16:9"
         out.append(s)
@@ -596,6 +600,7 @@ def _build_final_contact_sheet(
     final_dir: Path | None = None,
     shots: list[dict[str, Any]] | None = None,
     version_label: str = "",
+    ai_enhanced: bool = False,
 ) -> Path | None:
     eff_final = final_dir if final_dir is not None else FINAL_DIR
     eff_shots = shots if shots is not None else SHOTS
@@ -609,7 +614,9 @@ def _build_final_contact_sheet(
     except Exception:
         ft = ImageFont.load_default()
         fl = ImageFont.load_default()
-    if version_label:
+    if version_label and ai_enhanced:
+        header = f"IUAC SVBC {version_label} — {len(eff_shots)} Viñetas (1.1–1.4 Cielo + 1.5–7.5 4K AgX + IA)"
+    elif version_label:
         header = f"IUAC SVBC {version_label} — {len(eff_shots)} Viñetas (1.1–1.4 Cielo + 1.5–7.5 3D 4K AgX)"
     else:
         header = f"IUAC SVBC Storyboard — {len(eff_shots)} Viñetas (1.1–1.4 NB + 1.5–7.5 3D L4 + Nano Banana IA 16:9)"
@@ -628,7 +635,9 @@ def _build_final_contact_sheet(
         else:
             draw.rectangle([x0, y0, x0 + tw, y0 + th], fill=(70, 20, 20))
         draw.rectangle([x0, y0, x0 + 132, y0 + 24], fill=(8, 16, 32))
-        if version_label:
+        if version_label and ai_enhanced:
+            tag = f"{s['code']} · {'4K + IA' if s.get('is_3d_l4') else 'Cielo'}"
+        elif version_label:
             tag = f"{s['code']} · {'4K AgX' if s.get('is_3d_l4') else 'Cielo'}"
         else:
             tag = f"{s['code']} · {'L4+IA' if s.get('is_3d_l4') else 'NB'}"
@@ -646,6 +655,7 @@ def generate_html(
     version_label: str = "",
     has_v1: bool = False,
     max_w: int = 1280,
+    ai_enhanced: bool = False,
 ) -> str:
     eff_shots = shots if shots is not None else SHOTS
     is_v2 = bool(version_label)
@@ -660,34 +670,60 @@ def generate_html(
         res_tag = "4K" if max_w >= 3840 else "HD"
         page_title = f"{version_label} ({res_tag}) — IUAC Núcleo Oriente (SVBC Barcelona)"
         hero_h1 = f"{version_label} — Banco de Imágenes {res_tag} · IUAC"
-        hero_sub = (
-            f"Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona · "
-            f"{raw_count} renders 3D nativos 4K UHD (Blender 4.5.9 LTS · AgX · Texturas 4K · 256/384/512 spp) "
-            f"+ {sky_count} aperturas cielo"
-        )
-        stat_3d_label = "3D 4K AgX"
         stat_fmt_val = "4K 16:9" if max_w >= 3840 else "16:9"
-        filter_3d_label = f"Solo 3D 4K ({l4_count})"
-        btn_final_label = version_label
-        btn_raw_label = "3D Puro 4K"
-        btn_compare_label = "3D vs Final"
         btn_compare_v1_label = "v1.0 vs v2.0"
-        m_btn_final = version_label
-        m_btn_raw = "3D Puro"
-        m_btn_compare = "3D vs Final"
         m_btn_compare_v1 = "v1 vs v2"
-        card_tag_3d = "3D 4K AgX"
         card_tag_sky = "Apertura Cielo"
-        compare_left_tag = "◀ 3D Puro 4K (AgX)"
-        compare_right_tag = "Final (4K AgX) ▶"
         compare_v1_left_tag = "◀ Storyboard v1.0"
-        compare_v1_right_tag = f"{version_label} (4K AgX) ▶"
-        footer_pipeline = (
-            "Pipeline: Escena Maestra 3D SVBC + IUAC → Blender 4.5.9 LTS "
-            "(AgX · Texturas 4K · 256/384/512 spp · OpenImageDenoise GPU) → "
-            "Entregable interactivo 4K offline (apertura 1.1–1.4: cielo puro)."
-        )
-        print_note = f"{version_label} · 4K"
+        if ai_enhanced:
+            hero_sub = (
+                f"Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona · "
+                f"{raw_count} renders 3D nativos 4K UHD (Blender 4.5.9 LTS · AgX · Texturas 4K · 256/384/512 spp) "
+                f"+ Mejora IA Nano Banana + {sky_count} aperturas cielo"
+            )
+            stat_3d_label = "3D 4K + IA"
+            filter_3d_label = f"Solo 3D + IA ({l4_count})"
+            btn_final_label = f"{version_label} (IA)"
+            btn_raw_label = "3D Puro 4K"
+            btn_compare_label = "3D vs IA"
+            m_btn_final = f"{version_label} (IA)"
+            m_btn_raw = "3D Puro 4K"
+            m_btn_compare = "3D vs IA"
+            card_tag_3d = "4K AgX + IA"
+            compare_left_tag = "◀ 3D Puro 4K (AgX)"
+            compare_right_tag = "Final IA 4K (Nano Banana) ▶"
+            compare_v1_right_tag = f"{version_label} (IA 4K) ▶"
+            footer_pipeline = (
+                "Pipeline: Escena Maestra 3D SVBC + IUAC → Blender 4.5.9 LTS "
+                "(AgX · Texturas 4K · 256/384/512 spp · OpenImageDenoise GPU) → "
+                "Mejora Fotorrealista IA Nano Banana 4K → Entregable interactivo 4K offline "
+                "(apertura 1.1–1.4: cielo puro)."
+            )
+            print_note = f"{version_label} · 4K + IA"
+        else:
+            hero_sub = (
+                f"Aeropuerto Internacional G/D José Antonio Anzoátegui (SVBC), Barcelona · "
+                f"{raw_count} renders 3D nativos 4K UHD (Blender 4.5.9 LTS · AgX · Texturas 4K · 256/384/512 spp) "
+                f"+ {sky_count} aperturas cielo"
+            )
+            stat_3d_label = "3D 4K AgX"
+            filter_3d_label = f"Solo 3D 4K ({l4_count})"
+            btn_final_label = version_label
+            btn_raw_label = "3D Puro 4K"
+            btn_compare_label = "3D vs Final"
+            m_btn_final = version_label
+            m_btn_raw = "3D Puro"
+            m_btn_compare = "3D vs Final"
+            card_tag_3d = "3D 4K AgX"
+            compare_left_tag = "◀ 3D Puro 4K (AgX)"
+            compare_right_tag = "Final (4K AgX) ▶"
+            compare_v1_right_tag = f"{version_label} (4K AgX) ▶"
+            footer_pipeline = (
+                "Pipeline: Escena Maestra 3D SVBC + IUAC → Blender 4.5.9 LTS "
+                "(AgX · Texturas 4K · 256/384/512 spp · OpenImageDenoise GPU) → "
+                "Entregable interactivo 4K offline (apertura 1.1–1.4: cielo puro)."
+            )
+            print_note = f"{version_label} · 4K"
     else:
         page_title = "Storyboard Técnico IUAC — Núcleo Oriente (SVBC Barcelona)"
         hero_h1 = "Storyboard Técnico y Banco de Imágenes — IUAC"
@@ -727,6 +763,7 @@ def generate_html(
             "shots": eff_shots,
             "ui": {
                 "is_v2": is_v2,
+                "ai_enhanced": bool(ai_enhanced),
                 "has_v1": bool(has_v1),
                 "version_label": version_label,
                 "card_tag_3d": card_tag_3d,
@@ -2145,6 +2182,7 @@ def main() -> int:
     ap.add_argument("--version-label", default="")
     ap.add_argument("--compare-v1-dir", default="")
     ap.add_argument("--report-json", default="")
+    ap.add_argument("--ai-enhanced", action="store_true")
     ap.add_argument("--verify-only", action="store_true")
     ap.add_argument("--backup-drive", action="store_true")
     ap.add_argument("--allow-partial", action="store_true")
@@ -2162,7 +2200,11 @@ def main() -> int:
         res = verify_output(out_root=out_root, has_v1=has_v1, version_label=version_label)
         return 0 if res["ok"] else 1
 
-    runtime_shots = _build_runtime_shots(version_label=version_label, report_json=report_json)
+    runtime_shots = _build_runtime_shots(
+        version_label=version_label,
+        report_json=report_json,
+        ai_enhanced=bool(args.ai_enhanced),
+    )
 
     (out_root / "img" / "final").mkdir(parents=True, exist_ok=True)
     (out_root / "img" / "raw").mkdir(parents=True, exist_ok=True)
@@ -2210,7 +2252,12 @@ def main() -> int:
             elif not args.allow_partial:
                 raise FileNotFoundError(f"Falta imagen v1: {src_v1}")
 
-    _build_final_contact_sheet(final_dir=final_dir, shots=runtime_shots, version_label=version_label)
+    _build_final_contact_sheet(
+        final_dir=final_dir,
+        shots=runtime_shots,
+        version_label=version_label,
+        ai_enhanced=bool(args.ai_enhanced),
+    )
 
     html_p = out_root / "index.html"
     fallback_html = out_root / "index_v2.html"
@@ -2221,6 +2268,7 @@ def main() -> int:
             version_label=version_label,
             has_v1=has_v1,
             max_w=int(args.max_w),
+            ai_enhanced=bool(args.ai_enhanced),
         ),
         encoding="utf-8",
     )

@@ -69,7 +69,7 @@ STORYBOARD_SHOT_TO_ZONE: dict[str, str] = {
     "v5_10": "planta_alta", "v5_11": "planta_alta",
     "v3_7": "pb_02b", "v4_1": "pb_02b", "v5_1": "pb_02b",
     "v5_2": "pb_02b", "v5_3": "pb_02b", "v5_4": "pb_02b",
-    "v5_5": "pb_02b", "v5_6": "pb_02b", "v5_7": "pb_02b",
+    "v5_5": "pb_02b", "v5_6": "pb_02b", "v5_7": "pb_02b_extview",
     "v5_12": "app_m5", "v5_13": "app_m5", "v6_1": "app_m5", "v6_2": "app_m5",
     "v6_3": "twr_transition", "v6_4": "twr_transition",
     "v6_5": "twr_sim", "v6_6": "twr_sim",
@@ -256,7 +256,8 @@ def cmd_enqueue_storyboard(args: argparse.Namespace) -> int:
         preset, spp, thr, min_spp = _resolve_sb_tier(sid, args.quality_tier)
         tier_counts[preset] = tier_counts.get(preset, 0) + 1
         eff_res = "3840x2160" if sid in hero_4k else str(args.res)
-        jid = f"sb2_{idx:02d}_{sid}"
+        prefix = "sb3" if "storyboard_3_0" in eff_out_rel.lower() else "sb2"
+        jid = f"{prefix}_{idx:02d}_{sid}"
         job = {
             "job_id": jid,
             "kind": "storyboard_shot",
