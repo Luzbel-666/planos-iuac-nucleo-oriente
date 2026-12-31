@@ -1586,6 +1586,578 @@ def fix_v5_1_corridor_end_led(root: bpy.types.Object, R: Matrix, R_inv: Matrix) 
     }
 
 
+def fix_v5_1_corridor_structure_photogrammetric(
+    root: bpy.types.Object, R: Matrix, R_inv: Matrix
+) -> dict[str, Any]:
+    """v5_1: Reconstruye estructura real de Segundo Pasillo Principal (viga + S1/S2 + N2)."""
+    mat_wall = bpy.data.materials.get("Pared_Pintura_Blanca_Cepillada.002")
+    mat_base = bpy.data.materials.get("Material_40")
+    mat_led = bpy.data.materials.get("Material_56")
+    col_wall = bpy.data.collections.get("PB_Ala_Este_02B_Integrada") or bpy.context.scene.collection
+
+    m1057 = bpy.data.objects.get("Mesh_1057")
+    m1058 = bpy.data.objects.get("Mesh_1058")
+    col_led = (
+        m1057.users_collection[0]
+        if (m1057 is not None and m1057.users_collection)
+        else (bpy.data.collections.get("PB_02B_Techos_LED") or col_wall)
+    )
+
+    # Eliminar posibles piezas separadas previas antes de crear el portico monolitico en L
+    for old_nm in (
+        "PB_Pasillo2_Columna_S1_L10_6",
+        "PB_Pasillo2_Viga_Transversal_L10_6",
+        "PB_Pasillo2_Portico_Viga_S1_L10_6",
+    ):
+        old_ob = bpy.data.objects.get(old_nm)
+        if old_ob is not None:
+            old_me = old_ob.data if old_ob.type == "MESH" else None
+            bpy.data.objects.remove(old_ob, do_unlink=True)
+            if old_me is not None and old_me.users == 0:
+                bpy.data.meshes.remove(old_me)
+
+    # Portico monolitico en L (Columna S1 0.30x0.175 m + Viga Transversal 0.30 m) sin caras internas coplanares
+    bm_l = bmesh.new()
+    l_pts = [
+        (16.700, 15.015, 0.000),
+        (16.700, 15.190, 0.000),
+        (16.700, 15.190, 2.620),
+        (16.700, 17.865, 2.620),
+        (16.700, 17.865, 3.060),
+        (16.700, 15.015, 3.060),
+    ]
+    l_face = bm_l.faces.new([bm_l.verts.new(p) for p in l_pts])
+    ext = bmesh.ops.extrude_face_region(bm_l, geom=[l_face])
+    ext_verts = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm_l, verts=ext_verts, vec=(0.300, 0.0, 0.0))
+    bmesh.ops.recalc_face_normals(bm_l, faces=bm_l.faces)
+    _finalize_bm_obj("PB_Pasillo2_Portico_Viga_S1_L10_6", bm_l, mat_wall, col_wall, root, bevel_m=0.0, uv_scale_m=1.0)
+
+    struct_specs = [
+        ("PB_Pasillo2_Columna_S1_Rodapie_L10_6", 16.694, 17.006, 15.015, 15.196, 0.000, 0.090, mat_base),
+        ("PB_Pasillo2_Columna_S2_L10_6", 18.715, 19.015, 15.015, 15.190, 0.000, 3.060, mat_wall),
+        ("PB_Pasillo2_Columna_S2_Rodapie_L10_6", 18.709, 19.021, 15.015, 15.196, 0.000, 0.090, mat_base),
+        ("PB_Pasillo2_Pilastra_N2_L10_6", 18.565, 18.865, 17.765, 17.865, 0.000, 3.060, mat_wall),
+        ("PB_Pasillo2_Pilastra_N2_Rodapie_L10_6", 18.559, 18.871, 17.759, 17.865, 0.000, 0.090, mat_base),
+    ]
+    created_struct = ["PB_Pasillo2_Portico_Viga_S1_L10_6"]
+    for nm, x0, x1, y0, y1, z0, z1, mat in struct_specs:
+        _get_or_create_box(nm, x0, x1, y0, y1, z0, z1, mat, col_wall, root, uv_scale_m=1.0)
+        created_struct.append(nm)
+
+    # Ocultar tiras continuas originales y reemplazar por 6 tramos limpios separados 2 cm de viga/columnas
+    hidden_orig_leds = []
+    for nm, ob in (("Mesh_1057", m1057), ("Mesh_1058", m1058)):
+        if ob is not None:
+            ob.hide_viewport = True
+            ob.hide_render = True
+            hidden_orig_leds.append(nm)
+
+    led_specs = [
+        ("PB_Pasillo2_LED_S1_L10_6", 11.960, 16.680, 15.055, 15.105, 3.035, 3.055),
+        ("PB_Pasillo2_LED_S2_L10_6", 17.020, 18.695, 15.055, 15.105, 3.035, 3.055),
+        ("PB_Pasillo2_LED_S3_L10_6", 19.035, 28.790, 15.055, 15.105, 3.035, 3.055),
+        ("PB_Pasillo2_LED_N1_L10_6", 11.960, 16.680, 17.775, 17.825, 3.035, 3.055),
+        ("PB_Pasillo2_LED_N2_L10_6", 17.020, 18.545, 17.775, 17.825, 3.035, 3.055),
+        ("PB_Pasillo2_LED_N3_L10_6", 18.885, 28.790, 17.775, 17.825, 3.035, 3.055),
+    ]
+    created_leds = []
+    for nm, x0, x1, y0, y1, z0, z1 in led_specs:
+        _get_or_create_box(nm, x0, x1, y0, y1, z0, z1, mat_led, col_led, root, uv_scale_m=1.0)
+        created_leds.append(nm)
+
+    bpy.context.view_layer.update()
+    beam_x0, beam_x1 = 16.700, 17.000
+    panel_checks: dict[str, dict[str, Any]] = {}
+    all_panels_clear = True
+    for pnm in ("Mesh_1062", "Mesh_1063"):
+        pob = bpy.data.objects.get(pnm)
+        if pob is None:
+            panel_checks[pnm] = {"present": False}
+            continue
+        bb = _local_bbox(pob, R_inv)
+        clear = (bb[1] <= beam_x0) or (bb[0] >= beam_x1)
+        if not clear:
+            all_panels_clear = False
+        panel_checks[pnm] = {"present": True, "x_range": [round(bb[0], 3), round(bb[1], 3)], "clear_of_beam": clear}
+
+    return {
+        "structure_created": created_struct,
+        "hidden_orig_leds": hidden_orig_leds,
+        "led_segments_created": created_leds,
+        "led_collection": col_led.name,
+        "column_section_s1_s2_m": [0.300, 0.175],
+        "column_section_n2_m": [0.300, 0.100],
+        "clear_width_axis_A_m": 2.675,
+        "clear_width_axis_B_m": 2.575,
+        "clear_height_under_beam_m": 2.62,
+        "panel_checks": panel_checks,
+        "all_panels_clear": all_panels_clear,
+    }
+
+
+def fix_v5_1_north_hallway_ceiling(
+    root: bpy.types.Object, R: Matrix, R_inv: Matrix
+) -> dict[str, Any]:
+    """v5_1/v5_5: Sella techo interior faltante sobre Pasillo Transversal Norte (Mesh_22 + Mesh_23)."""
+    col_ceil = bpy.data.collections.get("PB_02B_Techos_LED") or bpy.context.scene.collection
+    mat_ceil = bpy.data.materials.get("Material_52") or bpy.data.materials.get("Int_Techo_Blanco_Mate")
+    mat_panel = bpy.data.materials.get("Material_57")
+
+    slab_specs = [
+        ("PB_02B_Techo_PasilloNorte_L10_6", 18.940, 20.940, 17.940, 26.940, 3.060, 3.160),
+        ("PB_02B_Techo_PasilloNorte_FranjaE_L10_6", 20.940, 25.440, 25.940, 26.940, 3.060, 3.160),
+        ("PB_02B_Techo_PasilloNorte_SelloSup_L10_6", 18.860, 21.020, 17.860, 27.020, 3.165, 3.240),
+        ("PB_02B_Techo_PasilloNorte_FranjaE_SelloSup_L10_6", 20.900, 25.500, 25.860, 27.020, 3.165, 3.240),
+    ]
+    created_slabs: list[str] = []
+    for nm, x0, x1, y0, y1, z0, z1 in slab_specs:
+        _get_or_create_box(nm, x0, x1, y0, y1, z0, z1, mat_ceil, col_ceil, root, uv_scale_m=1.0)
+        created_slabs.append(nm)
+
+    panel_specs = [
+        ("PB_02B_LED_PasilloNorte_01_L10_6", 19.650, 20.230, 19.600, 20.180, 3.035, 3.055),
+        ("PB_02B_LED_PasilloNorte_02_L10_6", 19.650, 20.230, 23.600, 24.180, 3.035, 3.055),
+    ]
+    created_panels: list[str] = []
+    for nm, x0, x1, y0, y1, z0, z1 in panel_specs:
+        _get_or_create_box(nm, x0, x1, y0, y1, z0, z1, mat_panel, col_ceil, root, uv_scale_m=1.0)
+        created_panels.append(nm)
+
+    light_specs = [
+        ("PB_02B_Luz_PasilloNorte_01_L10_6", (19.940, 19.890, 2.960)),
+        ("PB_02B_Luz_PasilloNorte_02_L10_6", (19.940, 23.890, 2.960)),
+    ]
+    created_lights: list[str] = []
+    for nm, loc_l in light_specs:
+        old_ob = bpy.data.objects.get(nm)
+        if old_ob is not None:
+            old_ld = old_ob.data if old_ob.type == "LIGHT" else None
+            bpy.data.objects.remove(old_ob, do_unlink=True)
+            if old_ld is not None and old_ld.users == 0:
+                bpy.data.lights.remove(old_ld)
+        ld = bpy.data.lights.new(nm, type="AREA")
+        ld.shape = "SQUARE"
+        ld.size = 0.70
+        ld.energy = 45.0
+        ld.color = (1.0, 0.98, 0.94)
+        lo = bpy.data.objects.new(nm, ld)
+        col_ceil.objects.link(lo)
+        lo.parent = root
+        lo.matrix_parent_inverse = Matrix.Identity(4)
+        lo.location = Vector(loc_l)
+        created_lights.append(nm)
+
+    # Verificar por raycast +Z desde z=1.50 (21 puntos Mesh_22 + 5 puntos Mesh_23)
+    saved_vl = bpy.context.window.view_layer if bpy.context.window else None
+    vl_changed = False
+    ok_count = 0
+    bad_hits: list[dict[str, Any]] = []
+    try:
+        target_vl = bpy.data.scenes[0].view_layers.get("VL_Interior_PB_Ala_Este")
+        if target_vl is not None and bpy.context.window is not None and saved_vl != target_vl:
+            bpy.context.window.view_layer = target_vl
+            vl_changed = True
+        bpy.context.view_layer.update()
+        deps = bpy.context.evaluated_depsgraph_get()
+        up_w = (R.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
+        pts_check: list[tuple[float, float]] = [
+            (px, py)
+            for px in (19.2, 19.9, 20.6)
+            for py in (18.2, 19.5, 21.0, 22.5, 24.0, 25.5, 26.8)
+        ] + [(px, 26.4) for px in (21.5, 22.5, 23.5, 24.5, 25.0)]
+        for px, py in pts_check:
+            o = R @ Vector((px, py, 1.50))
+            hit, loc, _n, _fi, ob_h, _m = bpy.context.scene.ray_cast(deps, o, up_w, distance=10.0)
+            lz = round((R_inv @ loc).z, 3) if hit else None
+            if hit and lz is not None and lz <= 3.165:
+                ok_count += 1
+            else:
+                bad_hits.append({"x": px, "y": py, "hit": ob_h.name if hit and ob_h else None, "z": lz})
+    finally:
+        if vl_changed and saved_vl is not None and bpy.context.window is not None:
+            bpy.context.window.view_layer = saved_vl
+        bpy.context.view_layer.update()
+
+    return {
+        "created_slabs": created_slabs,
+        "created_panels": created_panels,
+        "created_lights": created_lights,
+        "upward_ray_ok": f"{ok_count}/26",
+        "open_sky_after": len(bad_hits),
+        "bad_hits": bad_hits,
+    }
+
+
+def _build_clear_arch_glass_mat(name: str) -> bpy.types.Material:
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (640, 0)
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.location = (-360, 140)
+    lw.inputs["Blend"].default_value = 0.25
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.clamp = True
+    mr.location = (-160, 140)
+    mr.inputs["From Min"].default_value = 0.0
+    mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 0.04
+    mr.inputs["To Max"].default_value = 0.24
+    nt.links.new(lw.outputs["Fresnel"], mr.inputs["Value"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    tr.location = (-120, -40)
+    tr.inputs["Color"].default_value = (0.94, 0.97, 0.98, 1.0)
+    gl = nt.nodes.new("ShaderNodeBsdfGlossy")
+    gl.location = (-120, -220)
+    gl.inputs["Color"].default_value = (0.92, 0.96, 1.0, 1.0)
+    gl.inputs["Roughness"].default_value = 0.02
+    mix_v = nt.nodes.new("ShaderNodeMixShader")
+    mix_v.location = (180, -40)
+    nt.links.new(mr.outputs["Result"], mix_v.inputs[0])
+    nt.links.new(tr.outputs["BSDF"], mix_v.inputs[1])
+    nt.links.new(gl.outputs["BSDF"], mix_v.inputs[2])
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    lp.location = (160, 220)
+    tr_s = nt.nodes.new("ShaderNodeBsdfTransparent")
+    tr_s.location = (180, -240)
+    tr_s.inputs["Color"].default_value = (0.98, 0.99, 1.0, 1.0)
+    mix_o = nt.nodes.new("ShaderNodeMixShader")
+    mix_o.location = (420, 0)
+    nt.links.new(lp.outputs["Is Shadow Ray"], mix_o.inputs[0])
+    nt.links.new(mix_v.outputs["Shader"], mix_o.inputs[1])
+    nt.links.new(tr_s.outputs["BSDF"], mix_o.inputs[2])
+    nt.links.new(mix_o.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def _append_box_bm(
+    bm: bmesh.types.BMesh,
+    x0: float,
+    x1: float,
+    y0: float,
+    y1: float,
+    z0: float,
+    z1: float,
+) -> None:
+    cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+    sx, sy, sz = max(1e-4, x1 - x0), max(1e-4, y1 - y0), max(1e-4, z1 - z0)
+    bmesh.ops.create_cube(
+        bm,
+        size=1.0,
+        matrix=Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((sx, sy, sz, 1.0)),
+    )
+
+
+def _finalize_bm_obj(
+    name: str,
+    bm: bmesh.types.BMesh,
+    mat: bpy.types.Material | None,
+    col: bpy.types.Collection,
+    parent: bpy.types.Object,
+    *,
+    bevel_m: float = 0.0,
+    uv_scale_m: float = 1.0,
+    smooth: bool = False,
+) -> bpy.types.Object:
+    old = bpy.data.objects.get(name)
+    if old is not None:
+        old_me = old.data if old.type == "MESH" else None
+        bpy.data.objects.remove(old, do_unlink=True)
+        if old_me is not None and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+    if bevel_m > 0.0 and len(bm.edges) > 0:
+        bmesh.ops.bevel(
+            bm,
+            geom=list(bm.edges),
+            offset=bevel_m,
+            segments=1,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+    bm.normal_update()
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        for lp in f.loops:
+            co = lp.vert.co
+            if abs(n.z) >= 0.7:
+                lp[uv_layer].uv = (co.x / uv_scale_m, co.y / uv_scale_m)
+            elif abs(n.x) >= 0.7:
+                lp[uv_layer].uv = (co.y / uv_scale_m, co.z / uv_scale_m)
+            else:
+                lp[uv_layer].uv = (co.x / uv_scale_m, co.z / uv_scale_m)
+    me = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(me)
+    bm.free()
+    if mat is not None:
+        me.materials.append(mat)
+    if smooth:
+        for poly in me.polygons:
+            poly.use_smooth = True
+    ob = bpy.data.objects.new(name, me)
+    col.objects.link(ob)
+    ob.parent = parent
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    ob.matrix_basis = Matrix.Identity(4)
+    return ob
+
+
+def fix_v5_1_kilo_door_realista(
+    root: bpy.types.Object, R: Matrix, R_inv: Matrix
+) -> dict[str, Any]:
+    """v5_1/v5_4: Remodela puerta y portal de Taller Kilo segun Banco de Fotos/17. Aula Eco/62..66.png."""
+    old_portal_names = (
+        "Mesh_732", "Mesh_733", "Mesh_737", "Mesh_738", "Mesh_739",
+        "Mesh_740", "Mesh_741", "Mesh_742", "Mesh_743", "Mesh_744", "Mesh_745",
+    )
+    hidden_portal = []
+    for nm in old_portal_names:
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            ob.hide_viewport = True
+            ob.hide_render = True
+            hidden_portal.append(nm)
+
+    # Materiales dedicados
+    mat_alu = bpy.data.materials.get("PB_Kilo_Aluminio_Negro_L10_6") or bpy.data.materials.new("PB_Kilo_Aluminio_Negro_L10_6")
+    mat_alu.use_nodes = True
+    bs_alu = next(n for n in mat_alu.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs_alu, ("Base Color",), (0.018, 0.019, 0.022, 1.0))
+    _set_bsdf_input(bs_alu, ("Metallic",), 0.86)
+    _set_bsdf_input(bs_alu, ("Roughness",), 0.30)
+
+    mat_handle = bpy.data.materials.get("PB_Kilo_Tirador_Negro_L10_6") or bpy.data.materials.new("PB_Kilo_Tirador_Negro_L10_6")
+    mat_handle.use_nodes = True
+    bs_hdl = next(n for n in mat_handle.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _set_bsdf_input(bs_hdl, ("Base Color",), (0.028, 0.030, 0.034, 1.0))
+    _set_bsdf_input(bs_hdl, ("Metallic",), 0.92)
+    _set_bsdf_input(bs_hdl, ("Roughness",), 0.22)
+
+    mat_steel = bpy.data.materials.get("PB_Acero_Inox_Cepillado")
+    if mat_steel is None:
+        mat_steel = bpy.data.materials.new("PB_Acero_Inox_Cepillado")
+        mat_steel.use_nodes = True
+        bs_st = next(n for n in mat_steel.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        _set_bsdf_input(bs_st, ("Base Color",), (0.76, 0.78, 0.80, 1.0))
+        _set_bsdf_input(bs_st, ("Metallic",), 0.96)
+        _set_bsdf_input(bs_st, ("Roughness",), 0.22)
+
+    mat_glass = bpy.data.materials.get("Puerta_BK_Vidrio_Claro") or _build_clear_arch_glass_mat("Puerta_BK_Vidrio_Claro")
+
+    col_portal = bpy.data.collections.get("PB_Ala_Este_02B_Integrada") or bpy.context.scene.collection
+
+    # 1. Marco perimetral negro continuo (x=26.440..28.840, z=0.000..2.350) + paño fijo unico
+    bm_frame = bmesh.new()
+    # Cabezal superior
+    _append_box_bm(bm_frame, 26.440, 28.840, 17.858, 18.022, 2.295, 2.350)
+    # Jamba oeste
+    _append_box_bm(bm_frame, 26.440, 26.495, 17.858, 18.022, 0.000, 2.295)
+    # Parteluz central robusto (7.0 cm)
+    _append_box_bm(bm_frame, 27.545, 27.615, 17.858, 18.022, 0.000, 2.295)
+    # Jamba este
+    _append_box_bm(bm_frame, 28.785, 28.840, 17.858, 18.022, 0.000, 2.295)
+    # Perfil inferior SOLO bajo vidrio fijo
+    _append_box_bm(bm_frame, 27.615, 28.785, 17.865, 18.015, 0.000, 0.055)
+    # Galce / tope de batiente lado pasillo (1.6 x 1.8 cm, 0.5 mm libre frente a hoja cerrada)
+    _append_box_bm(bm_frame, 26.495, 26.511, 17.899, 17.917, 0.000, 2.295)
+    _append_box_bm(bm_frame, 27.529, 27.545, 17.899, 17.917, 0.000, 2.295)
+    _append_box_bm(bm_frame, 26.511, 27.529, 17.899, 17.917, 2.279, 2.295)
+    # Junquillos perimetrales del paño fijo (1.4 x 2.0 cm en ambas caras)
+    for y0, y1 in ((17.914, 17.934), (17.946, 17.966)):
+        _append_box_bm(bm_frame, 27.615, 28.785, y0, y1, 0.055, 0.069)
+        _append_box_bm(bm_frame, 27.615, 28.785, y0, y1, 2.281, 2.295)
+        _append_box_bm(bm_frame, 27.615, 27.629, y0, y1, 0.069, 2.281)
+        _append_box_bm(bm_frame, 28.771, 28.785, y0, y1, 0.069, 2.281)
+    _finalize_bm_obj("PB_Kilo_Portal_Marco_L10_6", bm_frame, mat_alu, col_portal, root, bevel_m=0.0015)
+
+    bm_fix_g = bmesh.new()
+    _append_box_bm(bm_fix_g, 27.615, 28.785, 17.934, 17.946, 0.055, 2.295)
+    _finalize_bm_obj("PB_Kilo_Portal_VidrioFijo_L10_6", bm_fix_g, mat_glass, col_portal, root)
+
+    # 2. Pivote Puerta_w_kilo_s_0 movido al vano real (x=26.498, y=17.940, z=0.000)
+    piv = bpy.data.objects.get("Puerta_w_kilo_s_0")
+    if piv is None:
+        piv = bpy.data.objects.new("Puerta_w_kilo_s_0", None)
+        piv.empty_display_type = "ARROWS"
+        piv.empty_display_size = 0.25
+        col_portal.objects.link(piv)
+    col_piv = piv.users_collection[0] if piv.users_collection else col_portal
+
+    # Eliminar todos los hijos antiguos (Puerta_w_kilo_s_0_*)
+    removed_old_children = 0
+    for ob in list(bpy.data.objects):
+        if ob.parent == piv or ob.name.startswith("Puerta_w_kilo_s_0_"):
+            me = ob.data if ob.type == "MESH" else None
+            bpy.data.objects.remove(ob, do_unlink=True)
+            if me is not None and me.users == 0:
+                bpy.data.meshes.remove(me)
+            removed_old_children += 1
+
+    piv.parent = root
+    piv.matrix_parent_inverse = Matrix.Identity(4)
+    piv.location = Vector((26.498, 17.940, 0.000))
+    piv.rotation_euler = (0.0, 0.0, 0.0)
+    piv.scale = (1.0, 1.0, 1.0)
+    piv["bk_orig_w"] = 1.040
+    piv["bk_orig_h"] = 2.285
+    piv["bk_orig_category"] = "black_alu_glass"
+    bpy.context.view_layer.update()
+
+    # 3. Hoja batiente realista en espacio local de piv (u=X+, v=Y+)
+    # 3a. Bastidor + celosia inferior 18 lamas + junquillos + 3 bisagras
+    bm_leaf = bmesh.new()
+    # Largueros verticales
+    _append_box_bm(bm_leaf, 0.000, 0.095, -0.0225, 0.0225, 0.005, 2.290)
+    _append_box_bm(bm_leaf, 0.945, 1.040, -0.0225, 0.0225, 0.005, 2.290)
+    # Cabezal, travesaño medio solido, zocalo inferior
+    _append_box_bm(bm_leaf, 0.095, 0.945, -0.0225, 0.0225, 2.185, 2.290)
+    _append_box_bm(bm_leaf, 0.095, 0.945, -0.0225, 0.0225, 0.490, 0.640)
+    _append_box_bm(bm_leaf, 0.095, 0.945, -0.0225, 0.0225, 0.005, 0.115)
+    # Marco perimetral de celosia (2.0 cm)
+    _append_box_bm(bm_leaf, 0.095, 0.945, -0.021, 0.021, 0.115, 0.135)
+    _append_box_bm(bm_leaf, 0.095, 0.945, -0.021, 0.021, 0.470, 0.490)
+    _append_box_bm(bm_leaf, 0.095, 0.115, -0.021, 0.021, 0.135, 0.470)
+    _append_box_bm(bm_leaf, 0.925, 0.945, -0.021, 0.021, 0.135, 0.470)
+    # Respaldo solido interior de celosia
+    _append_box_bm(bm_leaf, 0.095, 0.945, 0.006, 0.018, 0.115, 0.490)
+    # 18 lamas verticales negras en cara pasillo
+    louver_slats = 18
+    u_start, u_end = 0.125, 0.915
+    for i in range(louver_slats):
+        uc = u_start + (u_end - u_start) * (i / (louver_slats - 1))
+        _append_box_bm(bm_leaf, uc - 0.0025, uc + 0.0025, -0.017, 0.005, 0.135, 0.470)
+    # Junquillos vidrio superior (1.4 x 1.6 cm en ambas caras)
+    for v0, v1 in ((-0.022, -0.006), (0.006, 0.022)):
+        _append_box_bm(bm_leaf, 0.095, 0.945, v0, v1, 0.640, 0.654)
+        _append_box_bm(bm_leaf, 0.095, 0.945, v0, v1, 2.171, 2.185)
+        _append_box_bm(bm_leaf, 0.095, 0.109, v0, v1, 0.654, 2.171)
+        _append_box_bm(bm_leaf, 0.931, 0.945, v0, v1, 0.654, 2.171)
+    # 3 bisagras cilindricas negras
+    for hz in (0.250, 1.150, 2.050):
+        bmesh.ops.create_cone(
+            bm_leaf,
+            cap_ends=True,
+            cap_tris=False,
+            segments=16,
+            radius1=0.007,
+            radius2=0.007,
+            depth=0.100,
+            matrix=Matrix.Translation((-0.004, 0.024, hz)),
+        )
+    _finalize_bm_obj("Puerta_w_kilo_s_0_Bastidor_L10_6", bm_leaf, mat_alu, col_piv, piv, bevel_m=0.001)
+
+    # 3b. Vidrio superior claro
+    bm_door_g = bmesh.new()
+    _append_box_bm(bm_door_g, 0.095, 0.945, -0.006, 0.006, 0.640, 2.185)
+    _finalize_bm_obj("Puerta_w_kilo_s_0_Vidrio_L10_6", bm_door_g, mat_glass, col_piv, piv)
+
+    # 3c. Tiradores rectangulares tipo asa C back-to-back
+    bm_hdl = bmesh.new()
+    for sgn in (-1.0, 1.0):
+        def _vr(a: float, b: float) -> tuple[float, float]:
+            va, vb = sgn * a, sgn * b
+            return (min(va, vb), max(va, vb))
+        vy0, vy1 = _vr(0.0565, 0.0705)
+        _append_box_bm(bm_hdl, 0.983, 1.001, vy0, vy1, 0.960, 1.220)
+        ly0, ly1 = _vr(0.0255, 0.0565)
+        _append_box_bm(bm_hdl, 0.983, 1.001, ly0, ly1, 1.202, 1.220)
+        _append_box_bm(bm_hdl, 0.983, 1.001, ly0, ly1, 0.960, 0.978)
+        py0, py1 = _vr(0.0225, 0.0255)
+        _append_box_bm(bm_hdl, 0.980, 1.004, py0, py1, 1.198, 1.224)
+        _append_box_bm(bm_hdl, 0.980, 1.004, py0, py1, 0.956, 0.982)
+    _finalize_bm_obj("Puerta_w_kilo_s_0_Tiradores_L10_6", bm_hdl, mat_handle, col_piv, piv, bevel_m=0.001)
+
+    # 3d. Cerradura de embutir con frente inox, pestillo y bocallaves euro-perfil
+    bm_lck = bmesh.new()
+    _append_box_bm(bm_lck, 1.039, 1.043, -0.011, 0.011, 0.800, 0.980)
+    _append_box_bm(bm_lck, 1.043, 1.053, -0.006, 0.006, 0.895, 0.922)
+    _append_box_bm(bm_lck, 0.983, 1.001, -0.026, -0.0225, 0.858, 0.892)
+    _append_box_bm(bm_lck, 0.983, 1.001, 0.0225, 0.026, 0.858, 0.892)
+    _finalize_bm_obj("Puerta_w_kilo_s_0_Cerradura_L10_6", bm_lck, mat_steel, col_piv, piv, bevel_m=0.0005)
+
+    # 4. Desplazar mesa de trabajo central + 11 accesorios/taburetes +0.680 m en +X local
+    #    para despejar totalmente la trayectoria de la puerta de Taller Kilo (x <= 27.545)
+    #    manteniendo ~30 cm de holgura respecto a los estantes Este (x = 29.869).
+    table_group_names = (
+        "Taller_Mesa_Central",
+        "Taller_Taburete_01",
+        "Taller_Taburete_02",
+        "Taller_Taburete_03",
+        "Taller_Taburete_04",
+        "Taller_Turbina_Cuna",
+        "Taller_Turbina_Jet",
+        "Taller_Piston_Hidraulico",
+        "Taller_Taladro_Inalambrico",
+        "Taller_Calibrador_Vernier",
+        "Taller_Llave_Combinada",
+        "Taller_Alicate",
+    )
+    dx_table = 0.680
+    delta_w = R.to_3x3() @ Vector((dx_table, 0.0, 0.0))
+    shifted_table_group: list[str] = []
+    missing_table_group: list[str] = []
+    for nm in table_group_names:
+        ob = bpy.data.objects.get(nm)
+        if ob is None:
+            missing_table_group.append(nm)
+            continue
+        ob.matrix_world.translation = ob.matrix_world.translation + delta_w
+        shifted_table_group.append(nm)
+
+    bpy.context.view_layer.update()
+
+    mesa_ob = bpy.data.objects.get("Taller_Mesa_Central")
+    mesa_x_after: list[float] | None = None
+    clear_of_doorway = False
+    clear_of_east_shelves = False
+    if mesa_ob is not None:
+        pts_l: list[Vector] = []
+        if mesa_ob.type == "MESH":
+            pts_l.extend(R_inv @ (mesa_ob.matrix_world @ Vector(c)) for c in mesa_ob.bound_box)
+        elif mesa_ob.instance_collection is not None:
+            deps = bpy.context.evaluated_depsgraph_get()
+            for inst in deps.object_instances:
+                if inst.is_instance and inst.parent == mesa_ob and inst.object.type == "MESH":
+                    pts_l.extend(R_inv @ (inst.matrix_world @ Vector(c)) for c in inst.object.bound_box)
+            if not pts_l:
+                off = Matrix.Translation(-Vector(mesa_ob.instance_collection.instance_offset))
+                for ch in mesa_ob.instance_collection.all_objects:
+                    if ch.type == "MESH":
+                        pts_l.extend(R_inv @ (mesa_ob.matrix_world @ off @ ch.matrix_world @ Vector(c)) for c in ch.bound_box)
+        if pts_l:
+            min_x = min(p.x for p in pts_l)
+            max_x = max(p.x for p in pts_l)
+            mesa_x_after = [round(min_x, 3), round(max_x, 3)]
+            clear_of_doorway = bool(min_x >= 27.545)
+            clear_of_east_shelves = bool(max_x <= 29.869)
+
+    return {
+        "hidden_old_portal": hidden_portal,
+        "removed_old_children": removed_old_children,
+        "pivot_local": [26.498, 17.940, 0.000],
+        "door_clear_w_m": 1.05,
+        "sidelight_clear_w_m": 1.17,
+        "leaf_size_m": [1.040, 0.045, 2.285],
+        "louver_slats": louver_slats,
+        "created_portal": ["PB_Kilo_Portal_Marco_L10_6", "PB_Kilo_Portal_VidrioFijo_L10_6"],
+        "created_door_children": [
+            "Puerta_w_kilo_s_0_Bastidor_L10_6",
+            "Puerta_w_kilo_s_0_Vidrio_L10_6",
+            "Puerta_w_kilo_s_0_Tiradores_L10_6",
+            "Puerta_w_kilo_s_0_Cerradura_L10_6",
+        ],
+        "table_group_shifted_dx_m": dx_table,
+        "table_group_shifted_count": len(shifted_table_group),
+        "table_group_missing": missing_table_group,
+        "mesa_x_after": mesa_x_after,
+        "clear_of_doorway": clear_of_doorway,
+        "clear_of_east_shelves": clear_of_east_shelves,
+    }
+
+
 def fix_v5_7_reception_glass() -> dict[str, Any]:
     """Img 23 (v5_7): Aclara tinte cian excesivo en vidrio de puertas de Recepcion PB."""
     tuned = []
@@ -2497,6 +3069,9 @@ def main() -> int:
     report["fixes"]["img21_v6_1_monitor_support"] = fix_v6_1_instructor_monitor_support(root, R, R_inv)
     report["fixes"]["img22_v5_6_ceiling_hole"] = fix_v5_6_ceiling_hole(root)
     report["fixes"]["v5_1_corridor_end_led"] = fix_v5_1_corridor_end_led(root, R, R_inv)
+    report["fixes"]["v5_1_corridor_structure_photogrammetric"] = fix_v5_1_corridor_structure_photogrammetric(root, R, R_inv)
+    report["fixes"]["v5_1_north_hallway_ceiling"] = fix_v5_1_north_hallway_ceiling(root, R, R_inv)
+    report["fixes"]["v5_1_kilo_door_realista"] = fix_v5_1_kilo_door_realista(root, R, R_inv)
     report["fixes"]["img23_v5_7_reception_glass"] = fix_v5_7_reception_glass()
     report["fixes"]["img24_v5_8_portico_lighting"] = fix_v5_8_portico_lighting(root)
     report["fixes"]["staircase_oneway_blue_mirror_glass"] = fix_staircase_oneway_blue_mirror_glass()

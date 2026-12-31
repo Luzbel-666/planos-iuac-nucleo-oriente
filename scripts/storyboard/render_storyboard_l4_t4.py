@@ -2045,7 +2045,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             "tlights": [{"loc": bw(16.44, 3.69, 2.70), "e": 75.0, "c": (0.96, 0.98, 1.0)}],
         },
         "v5_4": {
-            "zone": "pb_02b", "loc": bw(26.25, 18.25, 1.48), "tgt": bw(29.10, 19.85, 1.12),
+            "zone": "pb_02b", "loc": bw(26.95, 18.35, 1.48), "tgt": bw(29.15, 19.85, 1.12),
             "lens": 18.0, "fstop": 3.8, "exp": 0.0, "golden": False,
             "tlights": [{"loc": bw(27.94, 19.44, 2.70), "e": 85.0, "c": (1.0, 0.98, 0.94)}],
         },
