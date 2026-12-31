@@ -2058,6 +2058,206 @@ def fix_v1_5_apron_and_terrain(R_inv: Matrix | None = None) -> dict[str, Any]:
     return out
 
 
+def fix_coplanar_road_self_overlaps() -> dict[str, Any]:
+    """Elimina recuadros negros por auto-interseccion coplanar (|dZ|<0.18mm) en mallas viales/rodajes."""
+    def _poly2d_overlap(
+        p_a: list[tuple[float, float]],
+        p_b: list[tuple[float, float]],
+    ) -> float:
+        def _inside(p: tuple[float, float], cp1: tuple[float, float], cp2: tuple[float, float]) -> bool:
+            return (cp2[0] - cp1[0]) * (p[1] - cp1[1]) - (cp2[1] - cp1[1]) * (p[0] - cp1[0]) >= -1e-9
+
+        def _intersect(
+            s: tuple[float, float],
+            e: tuple[float, float],
+            cp1: tuple[float, float],
+            cp2: tuple[float, float],
+        ) -> tuple[float, float]:
+            dc = (cp1[0] - cp2[0], cp1[1] - cp2[1])
+            dp = (s[0] - e[0], s[1] - e[1])
+            n1 = cp1[0] * cp2[1] - cp1[1] * cp2[0]
+            n2 = s[0] * e[1] - s[1] * e[0]
+            denom = dc[0] * dp[1] - dc[1] * dp[0]
+            if abs(denom) < 1e-12:
+                return s
+            return ((n1 * dp[0] - n2 * dc[0]) / denom, (n1 * dp[1] - n2 * dc[1]) / denom)
+
+        area_c = sum(
+            p_b[i][0] * p_b[(i + 1) % len(p_b)][1] - p_b[(i + 1) % len(p_b)][0] * p_b[i][1]
+            for i in range(len(p_b))
+        )
+        cp = list(p_b) if area_c >= 0.0 else list(reversed(p_b))
+        out_p = list(p_a)
+        cp1 = cp[-1]
+        for cp2 in cp:
+            inp = out_p
+            out_p = []
+            if not inp:
+                return 0.0
+            s = inp[-1]
+            for e in inp:
+                if _inside(e, cp1, cp2):
+                    if not _inside(s, cp1, cp2):
+                        out_p.append(_intersect(s, e, cp1, cp2))
+                    out_p.append(e)
+                elif _inside(s, cp1, cp2):
+                    out_p.append(_intersect(s, e, cp1, cp2))
+                s = e
+            cp1 = cp2
+        if len(out_p) < 3:
+            return 0.0
+        return 0.5 * abs(
+            sum(
+                out_p[i][0] * out_p[(i + 1) % len(out_p)][1]
+                - out_p[(i + 1) % len(out_p)][0] * out_p[i][1]
+                for i in range(len(out_p))
+            )
+        )
+
+    def _scan_overlaps(
+        ob: bpy.types.Object,
+        dz_tol: float,
+        min_area: float,
+    ) -> tuple[dict[int, float], dict[int, set[int]], dict[int, set[int]], int]:
+        mw = ob.matrix_world
+        rot = mw.to_3x3()
+        polys: list[tuple[int, tuple[float, float, float, float], list[tuple[float, float]], float]] = []
+        orig_z: dict[int, float] = {}
+        for p in ob.data.polygons:
+            wn = rot @ p.normal
+            if wn.length < 1e-9 or abs(wn.normalized().z) < 0.8:
+                continue
+            wvs = [mw @ ob.data.vertices[vi].co for vi in p.vertices]
+            xs = [v.x for v in wvs]
+            ys = [v.y for v in wvs]
+            cz = sum(v.z for v in wvs) / len(wvs)
+            orig_z[p.index] = cz
+            polys.append((p.index, (min(xs), max(xs), min(ys), max(ys)), [(v.x, v.y) for v in wvs], cz))
+
+        grid: dict[tuple[int, int], list[int]] = {}
+        cell = 40.0
+        for i, (_, bb, _, _) in enumerate(polys):
+            for gx in range(int(math.floor(bb[0] / cell)), int(math.floor(bb[1] / cell)) + 1):
+                for gy in range(int(math.floor(bb[2] / cell)), int(math.floor(bb[3] / cell)) + 1):
+                    grid.setdefault((gx, gy), []).append(i)
+
+        seen: set[tuple[int, int]] = set()
+        coplanar_adj: dict[int, set[int]] = {}
+        xy_adj: dict[int, set[int]] = {}
+        coplanar_pairs = 0
+        for bkt in grid.values():
+            m = len(bkt)
+            for a in range(m):
+                ia = bkt[a]
+                pi, bba, p2a, za = polys[ia]
+                for b in range(a + 1, m):
+                    ib = bkt[b]
+                    key = (ia, ib) if ia < ib else (ib, ia)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    pj, bbb, p2b, zb = polys[ib]
+                    if bba[1] <= bbb[0] or bbb[1] <= bba[0] or bba[3] <= bbb[2] or bbb[3] <= bba[2]:
+                        continue
+                    if len(p2a) > 16 or len(p2b) > 16:
+                        continue
+                    ov = _poly2d_overlap(p2a, p2b)
+                    if ov <= min_area:
+                        continue
+                    xy_adj.setdefault(pi, set()).add(pj)
+                    xy_adj.setdefault(pj, set()).add(pi)
+                    if abs(za - zb) < dz_tol:
+                        coplanar_pairs += 1
+                        coplanar_adj.setdefault(pi, set()).add(pj)
+                        coplanar_adj.setdefault(pj, set()).add(pi)
+        return orig_z, coplanar_adj, xy_adj, coplanar_pairs
+
+    targets = [
+        ("ESE_Via_RedLocal_A1_Asfalto", 0.00035, True),
+        ("ESE_Via_Arterias_A2_Asfalto", 0.00035, True),
+        ("ESE_Via_Troncal9_Asfalto", 0.00035, True),
+        ("SVBC_Calles_de_Rodaje", 0.00025, False),
+        ("SVBC_Plataformas_Aprons", 0.00025, False),
+    ]
+    dz_sep = 0.00018
+    results: dict[str, Any] = {}
+    for oname, dz_step, disable_shadow in targets:
+        ob = bpy.data.objects.get(oname)
+        if ob is None or ob.type != "MESH":
+            results[oname] = {"skipped": "missing"}
+            continue
+        orig_z, coplanar_adj, xy_adj, init_pairs = _scan_overlaps(ob, dz_sep, 0.01)
+        assigned_z = dict(orig_z)
+        deltas: dict[int, float] = {}
+        for u in sorted(coplanar_adj, key=lambda x: -len(coplanar_adj[x])):
+            if not any(abs(assigned_z[u] - assigned_z[v]) < dz_sep for v in coplanar_adj[u]):
+                continue
+            k = 1
+            while True:
+                z_cand = orig_z[u] - k * dz_step
+                if all(abs(z_cand - assigned_z[w]) >= dz_sep for w in xy_adj.get(u, ())):
+                    assigned_z[u] = z_cand
+                    deltas[u] = z_cand - orig_z[u]
+                    break
+                k += 1
+                assert k <= 20, f"Excedido limite de capas al desfasar {oname} poly {u}"
+
+        max_shift_mm = max((abs(d) * 1000.0 for d in deltas.values()), default=0.0)
+        assert max_shift_mm <= 2.5, f"Desfase excesivo en {oname}: {max_shift_mm:.3f} mm"
+
+        if deltas:
+            mw = ob.matrix_world
+            mw_inv = mw.inverted_safe()
+            rot = mw.to_3x3()
+            bm = bmesh.new()
+            bm.from_mesh(ob.data)
+            bm.faces.ensure_lookup_table()
+            orig_faces = list(bm.faces)
+            uv_layers = list(bm.loops.layers.uv.values())
+            to_delete: list[bmesh.types.BMFace] = []
+            for p_idx, dz in sorted(deltas.items()):
+                f = orig_faces[p_idx]
+                local_delta = (mw_inv @ Vector((0.0, 0.0, dz))) - (mw_inv @ Vector((0.0, 0.0, 0.0)))
+                if all(len(v.link_faces) == 1 for v in f.verts):
+                    for v in f.verts:
+                        v.co += local_delta
+                else:
+                    orig_nz = (rot @ f.normal).z
+                    uv_snap = [[lp[uvl].uv.copy() for uvl in uv_layers] for lp in f.loops]
+                    mat_idx = f.material_index
+                    smooth = f.smooth
+                    new_vs = [bm.verts.new(v.co + local_delta) for v in f.verts]
+                    nf = bm.faces.new(new_vs)
+                    nf.material_index = mat_idx
+                    nf.smooth = smooth
+                    for li, lp in enumerate(nf.loops):
+                        for uvi, uvl in enumerate(uv_layers):
+                            lp[uvl].uv = uv_snap[li][uvi]
+                    nf.normal_update()
+                    if orig_nz > 0.0 and (rot @ nf.normal).z < 0.0:
+                        nf.normal_flip()
+                    to_delete.append(f)
+            if to_delete:
+                bmesh.ops.delete(bm, geom=to_delete, context="FACES_ONLY")
+            bm.to_mesh(ob.data)
+            bm.free()
+            ob.data.update()
+
+        if disable_shadow:
+            ob.visible_shadow = False
+
+        _, _, _, rem_pairs = _scan_overlaps(ob, 0.00015, 0.02)
+        assert rem_pairs == 0, f"Quedaron {rem_pairs} pares coplanares exactos en {oname}"
+        results[oname] = {
+            "initial_pairs": init_pairs,
+            "shifted_polys": len(deltas),
+            "max_shift_mm": round(max_shift_mm, 3),
+            "remaining_pairs": rem_pairs,
+            "visible_shadow": bool(ob.visible_shadow),
+        }
+    return results
+
+
 def fix_v5_11_porthole_and_handrail(root: bpy.types.Object, R: Matrix, R_inv: Matrix) -> dict[str, Any]:
     """Img 20 (v5_11): Ilumina cubo ojo de buey con plafon LED real en Int6_Esc_Descanso_P2 y une pasamanos."""
     fixed_lights = []
@@ -3917,6 +4117,7 @@ def main() -> int:
     report["fixes"]["img9_v5_12_no_rust"] = fix_v5_12_remove_wall_rust()
     report["fixes"]["img15_v4_3_roof_4k"] = fix_v4_3_roof_membrane_4k()
     report["fixes"]["img18_19_v1_5_apron_terrain"] = fix_v1_5_apron_and_terrain(R_inv)
+    report["fixes"]["coplanar_road_self_overlaps"] = fix_coplanar_road_self_overlaps()
     report["fixes"]["img20_v5_11_porthole_handrail"] = fix_v5_11_porthole_and_handrail(root, R, R_inv)
     report["fixes"]["img21_v6_1_monitor_support"] = fix_v6_1_instructor_monitor_support(root, R, R_inv)
     report["fixes"]["img22_v5_6_ceiling_hole"] = fix_v5_6_ceiling_hole(root)
