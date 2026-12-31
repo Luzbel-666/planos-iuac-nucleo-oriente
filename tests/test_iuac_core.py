@@ -1307,6 +1307,7 @@ def test_pool_worker_storyboard_shot_dispatch_and_repo_dir(tmp_path: Path, monke
     monkeypatch.setattr(pool_t4_worker, "ensure_local_tex4k", lambda *a, **kw: None)
     monkeypatch.setattr(pool_t4_worker.subprocess, "Popen", _FakePopen)
     monkeypatch.setattr(pool_t4_worker, "_ACTIVE_REPO_DIR", fake_repo)
+    monkeypatch.setattr(pool_t4_worker, "POOL_WORK_DIR", tmp_path / "pool_work")
 
     job = {
         "job_id": "sb2_12_v6_4",

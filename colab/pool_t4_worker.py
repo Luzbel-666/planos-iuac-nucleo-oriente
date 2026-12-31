@@ -47,6 +47,7 @@ ASSETS_DIR = Path("/content/l4_assets")
 GOLDEN_HDRI_4K = ASSETS_DIR / "evening_road_01_puresky_4k.exr"
 GOLDEN_HDRI_2K = ASSETS_DIR / "evening_road_01_puresky_2k.exr"
 POOL_CACHE_DIR = Path("/content/pool_cache")
+POOL_WORK_DIR = Path("/content/pool_work")
 REPO_STAGE_DIR = Path("/content/iuac_repo")
 UA = {"User-Agent": "Mozilla/5.0"}
 
@@ -691,7 +692,7 @@ def run_pilot_shot(
     if not render_script.is_file():
         raise FileNotFoundError(f"Falta render_piloto_l4.py en {render_script}")
 
-    out_local = Path(f"/content/pool_work/{job['job_id']}")
+    out_local = POOL_WORK_DIR / str(job["job_id"])
     shutil.rmtree(out_local, ignore_errors=True)
     out_local.mkdir(parents=True, exist_ok=True)
     shot_rep = f"pilot_shot_{shot}.json"
@@ -831,7 +832,7 @@ def run_storyboard_shot(
     tex4k_dir = ensure_local_tex4k(project_root)
     eff_golden = ensure_golden_hdri(tex4k_dir) if (tex4k_dir is not None and not golden_hdri.is_file()) else golden_hdri
 
-    out_local = Path(f"/content/pool_work/{job['job_id']}")
+    out_local = POOL_WORK_DIR / str(job["job_id"])
     shutil.rmtree(out_local, ignore_errors=True)
     out_local.mkdir(parents=True, exist_ok=True)
 
