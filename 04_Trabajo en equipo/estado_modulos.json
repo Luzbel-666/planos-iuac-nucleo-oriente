@@ -1,5 +1,5 @@
 {
-  "ultima_actualizacion": "2026-12-30",
+  "ultima_actualizacion": "2026-12-31",
   "carpeta_drive_activa": "https://drive.google.com/drive/folders/1daUtgX7jCVW78qSjwygq-b09sVcz1ed-",
   "carpeta_drive_archivada_2026_12_21": "https://drive.google.com/drive/folders/1D8zPVVr6UeqOEde79PSjfuVcqngWub9c",
   "modulos": {
@@ -399,16 +399,16 @@
       "blend_entregable": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend",
       "blend_base_l10_5": "escenas/trabajo/00_realismo/10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend",
       "render_pkg_t4": "escenas/trabajo/00_realismo/render_pkg_t4/releases/10_MAESTRO_L10_6_SB2_POLISH_UNPACKED.blend",
-      "size_bytes": 992932735,
-      "size_mib": 946.93,
-      "md5": "e038e71d3d3e8862e599d3a185f4c166",
-      "sha256": "9f123ea9d40fece48070ed17d8530d5fbc560c20aa403f5f8e1517bca86c4ad3",
-      "unpacked_size_bytes": 307335452,
-      "unpacked_size_mib": 293.1,
-      "unpacked_md5": "ccfd60fc19d9fbd9c89281ab05aedb96",
-      "unpacked_sha256": "23389ce7c24c1b27d0c5432a66020f24d130804b060d15bfa40029bcb9d61981",
+      "size_bytes": 991923689,
+      "size_mib": 945.97,
+      "md5": "f0d7dabf54f05d683bbc0783ee08c73a",
+      "sha256": "2d9efa2c30541e0a76ec8c572cdc0f16620aba8170859f98f97bd03e01711496",
+      "unpacked_size_bytes": 306214593,
+      "unpacked_size_mib": 292.03,
+      "unpacked_md5": "072a645e62865c757a99013c3944eaac",
+      "unpacked_sha256": "5e0971c8b84f25cad306e9f923d9e151c2a259278d5f81ce9bdf47d9aa0d5358",
       "blender_saved_version": "3.6.23",
-      "gate1": "PASS (build_master_pipeline --dry-run OK; py_compile -W error::SyntaxWarning limpio; pytest 45 passed, 1 skipped)",
+      "gate1": "PASS (build_master_pipeline --dry-run OK; py_compile -W error::SyntaxWarning limpio; pytest 46 passed, 1 skipped)",
       "gate2": "8/8 PASS (27.61 s, incluyendo GATE_8_INMUTABLES)",
       "raycast_44_tomas": "44/44 clear=True (0 bloqueadas por zona/View Layer)",
       "corridor_floor_raycast": "22/22 Int5A_Pasillo12_Piso_* (0 intrusiones, 56 verts bajados en Piso2_Base_Bloque/Torre_Antigua_Nucleo_Int, sello umbral z=4.452 sin Z-fighting)",
@@ -433,7 +433,8 @@
       ],
       "qa_validacion_local": "renders/trabajo/qa_l10_6_local_precheck/",
       "qa_aprobado": true,
-      "notas": "Atiende las 25 anotaciones de usuario sobre contact_sheet_44_all.png + balance global exterior (Sol=5.30, sky/gi balanceados, exp exterior=-0.22). Corrige frustum_culling.py (view_layer.update + bbox real en EMPTY con instance_collection + tokens protegidos para LED/AC/mango/mobiliario/APP/TWR), encuadre/puertas 68 deg v5_9, zocalo gris 6.050 + rodapie recortado, v5_10 techo sellado + terrazo continuo, v5_6 techo sellado, v5_7 vidrio aclarado + exterior visible, v5_8 portico azul iluminado, v5_11 ojo de buey circular + pasamanos unido, v5_12 sin oxido ni reja ni placa flotante, v2_6 sofito inclinado + 1 viga real, v2_7 cartel IUAC, v2_4 techo Este sellado + arbol mango visible, v1_5 asfalto apron Val=0.50 + sabana calida Hue=0.472/Sat=0.56. Pre-check visual local auditado a resolucion high (sheet_A/B/C, v5_9, v5_10, v5_12, v6_1, mon2_back/side/top, v1_5, v4_3). Cola 4K lista en _pool_t4/pending/ para re-renderizar en 6x Colab Tesla T4 (Blender 4.5.9 LTS, AgX, 3840x2160, 256/384/512 spp)."
+      "notas": "Atiende las 25 anotaciones de usuario sobre contact_sheet_44_all.png + balance global exterior (Sol=5.30, sky/gi balanceados, exp exterior=-0.22). Corrige frustum_culling.py (view_layer.update + bbox real en EMPTY con instance_collection + tokens protegidos para LED/AC/mango/mobiliario/APP/TWR), encuadre/puertas 68 deg v5_9, zocalo gris 6.050 + rodapie recortado, v5_10 techo sellado + terrazo continuo, v5_6 techo sellado, v5_7 vidrio aclarado + exterior visible, v5_8 portico azul iluminado, v5_11 ojo de buey circular + pasamanos unido, v5_12 sin oxido ni reja ni placa flotante, v2_6 sofito inclinado + 1 viga real, v2_7 cartel IUAC, v2_4 techo Este sellado + arbol mango visible, v1_5 asfalto apron Val=0.50 + sabana calida Hue=0.472/Sat=0.56. Pre-check visual local auditado a resolucion high (sheet_A/B/C, v5_9, v5_10, v5_12, v6_1, mon2_back/side/top, v1_5, v4_3). Cola 4K lista en _pool_t4/pending/ para re-renderizar en 6x Colab Tesla T4 (Blender 4.5.9 LTS, AgX, 3840x2160, 256/384/512 spp).",
+      "puertas_abiertas_door_rig_l10_6": "29 puertas riggeadas con metadatos 30 fps (23 EMPTY Hinge_* creados + 6 Puerta_w_* PB existentes, missing_child_objects=0, checked=2383 packed=0 missing=0). Correcciones clave: closed_deg=90.0 en Puerta_w_golf_e_0 y Puerta_w_sec_e_0; Hinge_PA_Terr_Puerta (v2_8) y Hinge_VestN_PuertaN (v5_9/v5_10) cerradas por defecto (start_open=False, initial_deg=0.0); VestN_Cartel_Prohibido, Int3B_Cartel_Bano y M2_Sim_Cajon_Puerta_Oeste emparentados a sus respectivas bisagras; Int5A_P12_Rodapie_N recortado fuera del vano x=[-5.78,-4.18] y M1_Empalme_INT5A_Delta_Pasillo reemplazado por Int5A_Marmol_Umbral_Escalon_L10_6 (terrazzo crema z=[4.454,4.618], eliminando la franja negra del umbral en v5_10/v5_9); close_hinges temporal restaurado en finally en v6_1 (Hinge_M5_PuertaD6) y v6_3..v6_6 (Hinge_TWR_Puerta). Raycast 44/44 PASS (blocked=0) y auditoria visual sheet_D_puertas_abiertas.png 16/16 PASS."
     }
   }
 }

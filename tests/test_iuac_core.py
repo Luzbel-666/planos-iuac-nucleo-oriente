@@ -1481,3 +1481,136 @@ def test_storyboard_2_0_l10_6_polish_pipeline_contracts() -> None:
     assert by_id["hdri_sky_golden_4k"]["polyhaven_slug"] == "evening_road_01_puresky"
     assert "manto_asfaltico_rojo_" in by_id["ext_azotea_terracota"]["image_prefixes"]
 
+
+def test_door_rig_specs_and_frustum_protection_and_storyboard_regressions() -> None:
+    from iuac_core import door_rig, frustum_culling
+
+    # 1. Proteccion en frustum_culling para pivotes/hojas/herrajes/rejas detras de camara
+    for tok in ("hinge_", "hoja_", "tirador", "manilla", "herraje", "reja_"):
+        assert tok in frustum_culling.STRUCTURAL_NAME_TOKENS, f"Falta token '{tok}' en STRUCTURAL_NAME_TOKENS"
+
+    class _FakeVL:
+        def update(self) -> None:
+            pass
+
+    class _FakeMW:
+        translation = (0.0, 0.0, 0.0)
+
+        def __matmul__(self, pt: tuple[float, float, float]) -> tuple[float, float, float]:
+            return pt
+
+    protected_names = (
+        "Hinge_TWR_Puerta",
+        "TWR_Puerta_Hoja",
+        "Int3A_Puerta_Doble_Blanca_Tirador_1",
+        "M5_Arq_PuertaSE_Manilla_00",
+        "Puerta_w_coord_s_0_Herraje_Sup_0",
+        "Int6_Reja_Roja_Norte",
+    )
+    objs = [
+        SimpleNamespace(
+            name=nm,
+            type="MESH" if nm != "Hinge_TWR_Puerta" else "EMPTY",
+            bound_box=[(-0.2, -0.2, 0.0), (0.2, 0.2, 0.8)] if nm != "Hinge_TWR_Puerta" else None,
+            instance_collection=None,
+            matrix_world=_FakeMW(),
+            users_collection=[SimpleNamespace(name="M5_APP_Reforma_Arquitectonica")],
+            material_slots=[],
+            parent=None,
+            modifiers=[],
+        )
+        for nm in protected_names
+    ]
+    cam = SimpleNamespace(
+        name="CAM_DOOR_TEST",
+        type="CAMERA",
+        matrix_world=_FakeMW(),
+        bound_box=None,
+        users_collection=[],
+        material_slots=[],
+        parent=None,
+        modifiers=[],
+    )
+    fake_bpy = SimpleNamespace(
+        data=SimpleNamespace(objects=objs + [cam], images=[]),
+        context=SimpleNamespace(view_layer=_FakeVL()),
+    )
+    fake_scene = SimpleNamespace(camera=cam, frame_current=1)
+    cls_res = frustum_culling.classify_scene_objects(
+        fake_bpy,
+        fake_scene,
+        [cam],
+        w2c_fn=lambda _sc, _c, _pt: (5.0, 5.0, -25.0),
+    )
+    pruned = {o.name for o in cls_res["safe_prune"]}
+    for nm in protected_names:
+        assert nm not in pruned, f"Objeto de puerta podado por frustum_culling: {nm}"
+
+    # 2. Integridad de door_rig.py sin duplicados y closed_deg=90.0 en Golf y Sec
+    all_hinge_specs = (
+        list(door_rig.IUAC_MAIN_ENTRANCE_SPECS)
+        + list(door_rig.PB_SEGUNDA_ENTRADA_SPECS)
+        + list(door_rig.HINGE_DOOR_SPECS)
+    )
+    seen_hinges: set[str] = set()
+    seen_ids: set[str] = set()
+    for sp in all_hinge_specs:
+        for req in ("door_id", "hinge_name", "collection", "pivot_local", "open_deg", "swing_dir", "children"):
+            assert req in sp, f"Falta '{req}' en spec {sp}"
+        assert sp["hinge_name"] not in seen_hinges, f"hinge_name duplicado: {sp['hinge_name']}"
+        assert sp["door_id"] not in seen_ids, f"door_id duplicado: {sp['door_id']}"
+        seen_hinges.add(sp["hinge_name"])
+        seen_ids.add(sp["door_id"])
+        assert sp["swing_dir"] in (-1, 1)
+        assert len(sp["pivot_local"]) == 3
+        assert len(sp["children"]) >= 1
+
+    pb_by_name = {}
+    for sp in door_rig.PB_EXISTING_HINGE_SPECS:
+        for req in ("name", "door_id", "closed_deg", "open_deg", "swing_dir"):
+            assert req in sp, f"Falta '{req}' en PB spec {sp}"
+        assert sp["name"] not in seen_hinges, f"name duplicado: {sp['name']}"
+        assert sp["door_id"] not in seen_ids, f"door_id duplicado: {sp['door_id']}"
+        seen_hinges.add(sp["name"])
+        seen_ids.add(sp["door_id"])
+        pb_by_name[sp["name"]] = sp
+
+    assert pb_by_name["Puerta_w_golf_e_0"]["closed_deg"] == 90.0
+    assert pb_by_name["Puerta_w_sec_e_0"]["closed_deg"] == 90.0
+    for nm in ("Puerta_w_kilo_s_0", "Puerta_w_nov_n_0", "Puerta_w_caf_e_0", "Puerta_w_caf_s_0"):
+        assert pb_by_name[nm]["closed_deg"] == 0.0
+
+    twr_spec = next(sp for sp in all_hinge_specs if sp["hinge_name"] == "Hinge_TWR_Puerta")
+    assert "M2_Sim_Cajon_Puerta_Oeste" in twr_spec["children"]
+
+    terr_spec = next(sp for sp in all_hinge_specs if sp["hinge_name"] == "Hinge_PA_Terr_Puerta")
+    assert terr_spec.get("start_open", True) is False
+
+    vestn_spec = next(sp for sp in all_hinge_specs if sp["hinge_name"] == "Hinge_VestN_PuertaN")
+    assert vestn_spec.get("start_open", True) is False
+    assert "VestN_Cartel_Prohibido" in vestn_spec["children"]
+
+    bano_spec = next(sp for sp in all_hinge_specs if sp["hinge_name"] == "Hinge_Int3B_Bano")
+    assert "Int3B_Cartel_Bano" in bano_spec["children"]
+
+    # 3. Regresiones de puertas en render_storyboard_l4_t4.py
+    sb_src = (REPO_ROOT / "scripts" / "storyboard" / "render_storyboard_l4_t4.py").read_text(encoding="utf-8")
+
+    def _shot_block(sid: str) -> str:
+        m = re.search(rf'"{sid}":\s*\{{(.*?)\n        \}},', sb_src, re.DOTALL)
+        assert m is not None, f"No se encontro bloque de toma '{sid}' en render_storyboard_l4_t4.py"
+        return m.group(1)
+
+    assert "open_double_door" not in _shot_block("v5_9")
+    assert "Puerta_w_kilo_s_0" not in _shot_block("v5_5")
+    for sid in ("v5_12", "v5_13"):
+        assert "M5_Arq_PuertaSE_Hoja" not in _shot_block(sid)
+    blk_67 = _shot_block("v6_7")
+    assert "TWR_Puerta_Hoja" not in blk_67
+    assert "M2_Puerta_Oeste_Hoja" not in blk_67
+    for sid in ("v6_3", "v6_4", "v6_5", "v6_6"):
+        blk = _shot_block(sid)
+        assert '"close_hinges": ["Hinge_TWR_Puerta"]' in blk, f"{sid} debe cerrar Hinge_TWR_Puerta temporalmente"
+    assert '"close_hinges": ["Hinge_M5_PuertaD6"]' in _shot_block("v6_1")
+
+

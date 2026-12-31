@@ -409,6 +409,31 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
         umbral_old.hide_viewport = True
         umbral_old.hide_render = True
 
+    # Recortar rodapie norte Int5A_P12_Rodapie_N fuera del vano de Int5A_Puerta_Marmol_Norte (-5.78..-4.18)
+    # y sellar la transicion vertical z=[4.456, 4.620] con un escalon limpio de terrazzo crema.
+    rod_5n = bpy.data.objects.get("Int5A_P12_Rodapie_N")
+    if rod_5n is not None:
+        rod_5n.hide_viewport = True
+        rod_5n.hide_render = True
+        if rod_5n.data and rod_5n.data.materials and mat_rod is None:
+            mat_rod = rod_5n.data.materials[0]
+    _get_or_create_box("Int5A_P12_Rodapie_N_O_L10_6", -6.000, -5.780, 26.340, 26.360, 4.456, 4.536, mat_rod, col, root)
+    _get_or_create_box("Int5A_P12_Rodapie_N_E_L10_6", -4.180, -3.950, 26.340, 26.360, 4.456, 4.536, mat_rod, col, root)
+
+    empalme_5n = bpy.data.objects.get("M1_Empalme_INT5A_Delta_Pasillo")
+    if empalme_5n is not None:
+        empalme_5n.hide_viewport = True
+        empalme_5n.hide_render = True
+
+    mat_terrazzo = bpy.data.materials.get("Int_Terrazzo_PA_Crema")
+    if mat_terrazzo is None and piso_5n is not None and piso_5n.data and piso_5n.data.materials:
+        mat_terrazzo = piso_5n.data.materials[0]
+    _get_or_create_box(
+        "Int5A_Marmol_Umbral_Escalon_L10_6",
+        -5.780, -4.180, 26.280, 26.390, 4.454, 4.618,
+        mat_terrazzo, col, root, uv_scale_m=1.0,
+    )
+
     # Enrasar piso Int3B (z=4.460 -> 4.456) y sus rodapies para igualar a Int3A/Int5A/Int4
     for nm in ("Int3B_Pasillo_Piso", "Int3B_MuroS_Rodapie", "M1_Int3B_MuroO_N_Rodapie"):
         ob = bpy.data.objects.get(nm)

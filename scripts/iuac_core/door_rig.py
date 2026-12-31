@@ -53,6 +53,7 @@ HINGE_DOOR_SPECS: tuple[dict[str, Any], ...] = (
         "pivot_local": (-0.175, 3.788, 4.365),
         "open_deg": -82.0,
         "swing_dir": -1,
+        "start_open": False,
         "children": [
             "PA_Terr_Puerta_Hoja",
             "PA_Terr_Puerta_Perilla",
@@ -126,6 +127,7 @@ HINGE_DOOR_SPECS: tuple[dict[str, Any], ...] = (
         "swing_dir": 1,
         "children": [
             "Int3B_Puerta_Bano_Hoja",
+            "Int3B_Cartel_Bano",
             "Int3B_Puerta_Bano_Manilla",
             "Int3B_Puerta_Bano_Manilla_Placa",
             "Int3B_Puerta_Bano_Rejilla_Fondo",
@@ -207,8 +209,10 @@ HINGE_DOOR_SPECS: tuple[dict[str, Any], ...] = (
         "pivot_local": (-5.510, 31.395, 4.630),
         "open_deg": -78.0,
         "swing_dir": -1,
+        "start_open": False,
         "children": [
             "VestN_PuertaN_Hoja",
+            "VestN_Cartel_Prohibido",
             "VestN_PuertaN_ManillaBase",
             "VestN_PuertaN_ManillaPal",
         ],
@@ -311,6 +315,7 @@ HINGE_DOOR_SPECS: tuple[dict[str, Any], ...] = (
             "TWR_Puerta_Herrajes",
             "TWR_Puerta_Mirilla_Marco",
             "TWR_Puerta_Mirilla_Vidrio",
+            "M2_Sim_Cajon_Puerta_Oeste",
         ],
     },
 )
@@ -318,9 +323,9 @@ HINGE_DOOR_SPECS: tuple[dict[str, Any], ...] = (
 # Puertas de PB Ala Este (`EMPTY` `Puerta_w_*` ya existentes en el maestro).
 PB_EXISTING_HINGE_SPECS: tuple[dict[str, Any], ...] = (
     {"name": "Puerta_w_kilo_s_0", "door_id": "pb_kilo_s", "closed_deg": 0.0, "open_deg": 76.0, "swing_dir": 1},
-    {"name": "Puerta_w_golf_e_0", "door_id": "pb_golf_e", "closed_deg": 0.0, "open_deg": 165.0, "swing_dir": 1},
+    {"name": "Puerta_w_golf_e_0", "door_id": "pb_golf_e", "closed_deg": 90.0, "open_deg": 165.0, "swing_dir": 1},
     {"name": "Puerta_w_nov_n_0", "door_id": "pb_nov_n", "closed_deg": 0.0, "open_deg": -78.0, "swing_dir": -1},
-    {"name": "Puerta_w_sec_e_0", "door_id": "pb_sec_e", "closed_deg": 0.0, "open_deg": 165.0, "swing_dir": 1},
+    {"name": "Puerta_w_sec_e_0", "door_id": "pb_sec_e", "closed_deg": 90.0, "open_deg": 165.0, "swing_dir": 1},
     {"name": "Puerta_w_caf_e_0", "door_id": "pb_caf_e", "closed_deg": 0.0, "open_deg": -75.0, "swing_dir": -1},
     {"name": "Puerta_w_caf_s_0", "door_id": "pb_caf_s", "closed_deg": 0.0, "open_deg": 75.0, "swing_dir": 1},
 )
@@ -524,6 +529,7 @@ def _create_hinge_and_parent(
     open_deg: float,
     swing_dir: int,
     closed_deg: float = 0.0,
+    start_open: bool = True,
 ) -> dict[str, Any]:
     """Crea `EMPTY` bisagra en `pivot_local`, emparenta hijos preservando matrix_world y rota Z."""
     from mathutils import Matrix, Vector
@@ -574,7 +580,8 @@ def _create_hinge_and_parent(
             f"[door_rig] Deriva de emparentado excesiva en {hinge_name}: {max_drift_m:.5f} m"
         )
 
-    hinge.rotation_euler = (0.0, 0.0, math.radians(float(open_deg)))
+    init_deg = float(open_deg) if start_open else float(closed_deg)
+    hinge.rotation_euler = (0.0, 0.0, math.radians(init_deg))
     hinge["iuac_door_rig"] = True
     hinge["door_id"] = str(door_id)
     hinge["door_closed_rot_z_deg"] = float(closed_deg)
@@ -586,6 +593,8 @@ def _create_hinge_and_parent(
         "hinge": hinge_name,
         "door_id": door_id,
         "open_deg": float(open_deg),
+        "initial_deg": init_deg,
+        "start_open": bool(start_open),
         "attached_count": len(attached),
         "missing": missing,
         "max_rest_drift_mm": round(max_drift_m * 1000.0, 4),
@@ -804,6 +813,7 @@ def rig_and_open_all_storyboard_doors(bpy: Any, root: Any, R: Any, R_inv: Any) -
             open_deg=float(sp["open_deg"]),
             swing_dir=int(sp["swing_dir"]),
             closed_deg=float(sp.get("closed_deg", 0.0)),
+            start_open=bool(sp.get("start_open", True)),
         )
         hinges_report.append(res)
 

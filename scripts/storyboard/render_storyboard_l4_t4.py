@@ -2087,6 +2087,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v6_1": {
             "zone": "app_m5", "loc": bw(-0.90, 27.95, 9.65), "tgt": bw(-3.80, 32.00, 9.10),
             "lens": 19.0, "fstop": 3.8, "exp": 0.05, "golden": False, "dim_m5_cool": True,
+            "close_hinges": ["Hinge_M5_PuertaD6"],
             "cam_existing": "CAM_M5_QA_01_General_Puerta_SE",
             "tlights": [{"loc": bw(-3.10, 30.50, 10.40), "e": 32.0, "c": (0.30, 0.68, 1.0)}],
         },
@@ -2614,7 +2615,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--adaptive-min-samples", type=int, default=int(os.environ.get("SB_ADAPTIVE_MIN", "0")))
     ap.add_argument("--quality-tier", default=os.environ.get("SB_QUALITY_TIER", "auto"), choices=["auto", "qa_128", "storyboard_2_0"])
     ap.add_argument("--output-suffix", default=os.environ.get("SB_OUTPUT_SUFFIX", ""))
-    ap.add_argument("--raycast-check-only", action="store_true")
+    ap.add_argument("--raycast-check-only", "--raycast-only", dest="raycast_check_only", action="store_true")
+    ap.add_argument("--blender", default="")
     ap.add_argument("--res", default=os.environ.get("SB_RES", ""))
     ap.add_argument("--tex-limit", default=os.environ.get("SB_TEX_LIMIT", "OFF"))
     ap.add_argument("--backend", default=os.environ.get("SB_BACKEND", "OPTIX"), choices=["AUTO", "OPTIX", "CUDA"])
@@ -2799,6 +2801,79 @@ def main() -> int:
     if args.in_blender:
         return _run_in_blender(args)
 
+    # Resolver tomas y zonas solicitadas
+    raw_shots_arg = str(args.shots or "").strip()
+    if raw_shots_arg.upper() in ("ALL", "ALL_44"):
+        wanted_shots = list(SHOT_ORDER)
+    elif raw_shots_arg:
+        wanted_shots = [s.strip().lower() for s in raw_shots_arg.split(",") if s.strip()]
+    else:
+        wanted_shots = list(SHOT_ORDER)
+    wanted_zones = [z.strip().lower() for z in args.zones.split(",") if z.strip()] if args.zones else list(ZONE_ORDER)
+
+    grouped: dict[str, list[str]] = {}
+    for sid in wanted_shots:
+        z = SHOT_TO_ZONE.get(sid)
+        if not z:
+            print(f"[SB_L4] WARN shot desconocido omitido: {sid}", flush=True)
+            continue
+        if z not in wanted_zones:
+            continue
+        grouped.setdefault(z, []).append(sid)
+
+    if args.raycast_check_only:
+        blender_bin = Path(args.blender) if str(args.blender or "").strip() else B45_BIN
+        blend_p = resolve_blend_auto(args.blend)
+        out_local = Path(args.out_dir) if args.out_dir else (REPO_ROOT_HINT / "renders" / "trabajo" / "raycast_doors")
+        out_local.mkdir(parents=True, exist_ok=True)
+        print(f"[SB_RAYCAST] blender={blender_bin} blend={blend_p} out={out_local} total_shots={sum(len(v) for v in grouped.values())}", flush=True)
+        all_rows: list[dict[str, Any]] = []
+        for z in ZONE_ORDER:
+            shots = grouped.get(z)
+            if not shots:
+                continue
+            z_rep = f"raycast_zone_{z}.json"
+            cmd = [
+                str(blender_bin), "-b", "--factory-startup",
+                str(blend_p),
+                "--python-exit-code", "1",
+                "--python", str(Path(__file__).resolve()),
+                "--", "--in-blender", "--raycast-check-only",
+                "--blend", str(blend_p),
+                "--shots", ",".join(shots),
+                "--zone-override", z,
+                "--report-name", z_rep,
+                "--out-dir", str(out_local),
+            ]
+            print(f"[SB_RAYCAST] >>> Zona {z}: {shots}", flush=True)
+            rc = subprocess.run(cmd).returncode
+            if rc != 0:
+                raise RuntimeError(f"[SB_RAYCAST] Fallo zona {z} (rc={rc})")
+            zp = out_local / z_rep
+            if zp.is_file():
+                zdata = json.loads(zp.read_text(encoding="utf-8"))
+                all_rows.extend(zdata.get("shots", []))
+        by_id_rc = {r["id"]: r for r in all_rows if "id" in r}
+        ordered_rc = [by_id_rc[sid] for sid in SHOT_ORDER if sid in by_id_rc]
+        blocked = [r for r in ordered_rc if not r.get("ray_clear", False)]
+        summary = {
+            "blend": str(blend_p),
+            "blender": str(blender_bin),
+            "total_shots": len(ordered_rc),
+            "clear_count": len(ordered_rc) - len(blocked),
+            "blocked_count": len(blocked),
+            "blocked_shots": [r["id"] for r in blocked],
+            "shots": ordered_rc,
+        }
+        rep_out = out_local / "raycast_44_report.json"
+        rep_out.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(
+            f"[SB_RAYCAST_SUMMARY] {summary['clear_count']}/{summary['total_shots']} clear | "
+            f"blocked={summary['blocked_count']} {summary['blocked_shots']} -> {rep_out}",
+            flush=True,
+        )
+        return 0 if summary["blocked_count"] == 0 else 1
+
     check_gpu()
     ensure_blender45()
     golden_p = ensure_golden_hdri()
@@ -2814,20 +2889,6 @@ def main() -> int:
             dst = out_local / p.name
             if not dst.is_file() and p.stat().st_size > 50_000:
                 shutil.copy2(p, dst)
-
-    # Resolver tomas y zonas solicitadas
-    wanted_shots = [s.strip().lower() for s in args.shots.split(",") if s.strip()] if args.shots else list(SHOT_ORDER)
-    wanted_zones = [z.strip().lower() for z in args.zones.split(",") if z.strip()] if args.zones else list(ZONE_ORDER)
-
-    grouped: dict[str, list[str]] = {}
-    for sid in wanted_shots:
-        z = SHOT_TO_ZONE.get(sid)
-        if not z:
-            print(f"[SB_L4] WARN shot desconocido omitido: {sid}", flush=True)
-            continue
-        if z not in wanted_zones:
-            continue
-        grouped.setdefault(z, []).append(sid)
 
     host_ram = _host_ram_gib()
     if str(args.backend).upper() == "AUTO":

@@ -197,12 +197,22 @@ def _run_in_blender(args: argparse.Namespace) -> int:
     elif zone == "twr_transition":
         for nm in ("SEC_02D_Piso3_Torre_TWR", "M2_TWR_Interior_Realista", "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL", "M2_Sim_Estado_SIMULADOR"):
             _unexclude_branch(target_vl, nm)
-    elif zone in ("exterior_day", "exterior_golden", "twr_real_golden"):
+    elif zone in ("exterior_day", "exterior_golden"):
         for nm in ("SEC_02D_Piso3_Torre_TWR", "M2_TWR_Interior_Realista", "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL"):
             _unexclude_branch(target_vl, nm)
         c_sim = bpy.data.collections.get("M2_Sim_Estado_SIMULADOR")
         if c_sim:
             c_sim.hide_render = True
+    elif zone == "twr_real_golden":
+        for nm in ("SEC_01_Edificio_IUAC_Fachada_y_Estructura", "02_Ext_Torre_Vidrio_y_TWR", "SEC_02D_Piso3_Torre_TWR", "M2_TWR_Interior_Realista", "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL"):
+            _unexclude_branch(target_vl, nm)
+        c_sim = bpy.data.collections.get("M2_Sim_Estado_SIMULADOR")
+        if c_sim:
+            c_sim.hide_viewport = True
+            c_sim.hide_render = True
+            for o in list(c_sim.all_objects):
+                o.hide_viewport = True
+                o.hide_render = True
 
     if zone == "exterior_golden" and GOLDEN_EXR.is_file():
         w = scene.world
@@ -253,13 +263,13 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v5_7": {"loc": bw(8.10, 6.50, 1.62), "tgt": bw(8.22, -0.10, 1.58), "lens": 19.0, "exp": -0.10},
         "v5_12": {"loc": bw(-1.35, 26.15, 9.36), "tgt": bw(-1.60, 29.80, 9.20), "lens": 17.5, "exp": 0.25, "hide": ["IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O"]},
         "v5_13": {"loc": bw(-1.60, 26.72, 9.38), "tgt": bw(-1.60, 31.80, 9.15), "lens": 18.0, "exp": 0.20, "hide": ["IUAC_LD2_Vol_APP", "Int6_Esc_Muro_N_O"]},
-        "v6_1": {"cam_existing": "CAM_M5_QA_01_General_Puerta_SE", "loc": bw(-0.90, 27.95, 9.65), "tgt": bw(-3.80, 32.00, 9.10), "lens": 19.0, "exp": 0.25},
+        "v6_1": {"cam_existing": "CAM_M5_QA_01_General_Puerta_SE", "loc": bw(-0.90, 27.95, 9.65), "tgt": bw(-3.80, 32.00, 9.10), "lens": 19.0, "exp": 0.25, "close_hinges": ["Hinge_M5_PuertaD6"]},
         "mon2_back": {"loc": bw(-3.25, 29.65, 9.30), "tgt": bw(-3.22, 28.80, 9.14), "lens": 38.0, "exp": 0.55},
         "mon2_side": {"loc": bw(-2.15, 28.85, 9.25), "tgt": bw(-3.22, 28.82, 9.14), "lens": 38.0, "exp": 0.55},
         "mon2_top": {"loc": bw(-3.25, 28.82, 9.95), "tgt": bw(-3.22, 28.82, 9.10), "lens": 35.0, "exp": 0.55},
         "v6_3": {"loc": bw(-1.97, 28.75, 14.79), "tgt": bw(-3.40, 32.10, 14.95), "lens": 17.0, "exp": 0.15},
         "v6_4": {"loc": bw(-2.60, 28.69, 14.79), "tgt": bw(-3.05, 32.10, 14.85), "lens": 17.0, "exp": 0.15},
-        "v6_7": {"loc": bw(-1.85, 29.20, 14.82), "tgt": bw(-6.20, 29.05, 14.35), "lens": 22.0, "exp": 0.15},
+        "v6_7": {"loc": bw(-1.85, 29.20, 14.82), "tgt": bw(-6.20, 29.05, 14.35), "lens": 22.0, "exp": 0.15, "hide": ["M2_Sim_Blackout_", "IUAC_LD2_Vol_", "IUAC_LD2_CloudGobo"]},
         "v7_1": {"loc": bw(-12.5, 36.5, 16.0), "tgt": bw(-1.5, 28.0, 14.2), "lens": 24.0, "exp": -0.10},
         "v7_2": {"loc": Vector((-95.0, 48.0, 44.0)), "tgt": Vector((75.0, -25.0, 6.0)), "lens": 26.0, "exp": -0.18},
     }
@@ -306,6 +316,16 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                             saved_x.append((ob, ob.matrix_world.copy()))
                             ob.matrix_world = rw @ ob.matrix_world
                 target_vl.update()
+        closed_hinge_rots = []
+        for hn in sp.get("close_hinges", []):
+            h = bpy.data.objects.get(hn)
+            if h is not None:
+                prev_z = float(h.rotation_euler.z)
+                closed_deg = float(h.get("door_closed_rot_z_deg", 0.0))
+                closed_hinge_rots.append((h, prev_z))
+                h.rotation_euler.z = math.radians(closed_deg)
+        if closed_hinge_rots:
+            target_vl.update()
         hid = []
         for sub in sp.get("hide", []):
             for ob in bpy.data.objects:
@@ -327,20 +347,25 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         out_p = out_dir / f"{sid}.png"
         scene.render.filepath = str(out_p)
         t0 = time.time()
-        bpy.ops.render.render(write_still=True)
-        print(f"[PRECHK_DONE] {sid} -> {out_p.name} ({time.time() - t0:.1f}s)", flush=True)
-
-        if extra_l:
-            ld = extra_l.data
-            bpy.data.objects.remove(extra_l, do_unlink=True)
-            bpy.data.lights.remove(ld)
-        for ob, hv, hr in hid:
-            ob.hide_viewport = hv
-            ob.hide_render = hr
-        for ob, mw in saved_x:
-            ob.matrix_world = mw
-        if saved_x:
-            target_vl.update()
+        try:
+            bpy.ops.render.render(write_still=True)
+            print(f"[PRECHK_DONE] {sid} -> {out_p.name} ({time.time() - t0:.1f}s)", flush=True)
+        finally:
+            if extra_l:
+                ld = extra_l.data
+                bpy.data.objects.remove(extra_l, do_unlink=True)
+                bpy.data.lights.remove(ld)
+            for ob, hv, hr in hid:
+                ob.hide_viewport = hv
+                ob.hide_render = hr
+            for h, prev_z in closed_hinge_rots:
+                h.rotation_euler.z = prev_z
+            if closed_hinge_rots:
+                target_vl.update()
+            for ob, mw in saved_x:
+                ob.matrix_world = mw
+            if saved_x:
+                target_vl.update()
     return 0
 
 
@@ -351,10 +376,11 @@ def _compose_sheets(out_dir: Path) -> None:
         "sheet_A_arquitectura_puertas.png": ["v5_10", "v5_9", "v2_6", "v2_7", "v5_11", "v5_6", "v5_7", "v5_8"],
         "sheet_B_objetos_oxido_monitor.png": ["v3_2", "v3_3", "v3_4", "v3_6", "v5_12", "v5_13", "v6_3", "v6_4", "v6_7", "v6_1", "mon2_back", "mon2_side", "mon2_top"],
         "sheet_C_exteriores_4k_cielo.png": ["v1_5", "v2_2", "v2_4", "v4_3", "v7_1", "v7_2"],
+        "sheet_D_puertas_abiertas.png": ["v2_5", "v2_7", "v2_8", "v3_1", "v3_6", "v3_7", "v4_1", "v5_5", "v5_6", "v5_7", "v5_9", "v5_10", "v5_12", "v5_13", "v6_1", "v6_7"],
     }
     tw, th = 640, 360
     for sname, sids in sheets.items():
-        cols = 3 if len(sids) > 8 else 2
+        cols = 4 if len(sids) == 16 else (3 if len(sids) > 8 else 2)
         rows = math.ceil(len(sids) / cols)
         canvas = Image.new("RGB", (cols * tw, rows * th), (18, 22, 28))
         draw = ImageDraw.Draw(canvas)
