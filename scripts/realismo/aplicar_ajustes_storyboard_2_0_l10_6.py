@@ -351,7 +351,8 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
             if _set_mesh_local_z_extremes(ob, R, R_inv, new_min_z=target_wainscot_z, tol=0.12):
                 aligned_blanco += 1
 
-    # Recortar barra negra Int3A_MuroN_Rodapie en el vano de la puerta doble blanca (-5.54..-3.96)
+    # Recortar barra negra Int3A_MuroN_Rodapie en la puerta doble blanca (-5.54..-3.96)
+    # y en el vano del Aula Charlie (-1.95..-1.05)
     col = bpy.data.collections.get("07b_Int_Recorrido_Aeropuerto") or bpy.context.scene.collection
     rod_orig = bpy.data.objects.get("Int3A_MuroN_Rodapie")
     mat_rod = bpy.data.materials.get("Int_Rodapie_Negro")
@@ -361,7 +362,28 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
         if rod_orig.data and rod_orig.data.materials:
             mat_rod = rod_orig.data.materials[0] or mat_rod
     _get_or_create_box("Int3A_MuroN_Rodapie_O_L10_6", -6.00, -5.54, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
-    _get_or_create_box("Int3A_MuroN_Rodapie_E_L10_6", -3.96, -0.28, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
+    _get_or_create_box("Int3A_MuroN_Rodapie_E_L10_6", -3.96, -1.95, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
+    _get_or_create_box("Int3A_MuroN_Rodapie_E2_L10_6", -1.05, -0.28, 4.50, 4.52, 4.456, 4.54, mat_rod, col, root)
+
+    # Enrasar suavemente los 6 mm de labio en PA4_Charlie_Piso_Garganta (4.4565 -> 4.4620 en y=4.540..4.980)
+    charlie_garganta_verts_leveled = 0
+    garganta = bpy.data.objects.get("PA4_Charlie_Piso_Garganta")
+    if garganta is not None and garganta.type == "MESH" and garganta.data is not None:
+        if garganta.data.users > 1:
+            garganta.data = garganta.data.copy()
+        mw = garganta.matrix_world.copy()
+        mw_inv = mw.inverted_safe()
+        mod = False
+        for v in garganta.data.vertices:
+            pl = R_inv @ (mw @ v.co)
+            if pl.z > 4.450 and 4.52 <= pl.y <= 5.00:
+                t = max(0.0, min(1.0, (pl.y - 4.540) / (4.980 - 4.540)))
+                pl.z = 4.4565 + t * (4.4620 - 4.4565)
+                v.co = mw_inv @ (R @ pl)
+                charlie_garganta_verts_leveled += 1
+                mod = True
+        if mod:
+            garganta.data.update()
 
     # Sellar cualquier linea negra de umbral bajo las hojas de la puerta doble blanca (z_top=4.452 < 4.456 sin z-fighting)
     mat_floor = bpy.data.materials.get("Int_Terrazzo_PA_Crema")
@@ -383,6 +405,31 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
         hz = round((R_inv @ loc).z, 4) if hit else None
         if hname not in ("Int5A_Pasillo12_Piso_S", "Int5A_Pasillo12_Piso_N"):
             floor_bad.append({"y": py, "hit": hname, "z": hz})
+
+    # Verificar por raycast vertical (12 puntos) el vano del Aula Charlie sin rodapie ni escalon
+    charlie_ok_hits = {
+        "Int3A_Vestibulo_Piso",
+        "PA4_Charlie_Piso_Garganta",
+        "PA4_Charlie_Piso",
+        "PA4_Charlie_Puerta_Entrada_Hoja",
+    }
+    charlie_bad = []
+    for px in (-1.80, -1.50, -1.20):
+        for py in (4.45, 4.51, 4.65, 4.95):
+            o = R @ Vector((px, py, 5.20))
+            d = (R.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
+            hit, loc, _n, _i, ob, _m = bpy.context.scene.ray_cast(deps, o, d, distance=2.0)
+            hname = ob.name if hit else None
+            hz = round((R_inv @ loc).z, 4) if hit else None
+            if (
+                not hit
+                or (hname and "Rodapie" in hname)
+                or hname not in charlie_ok_hits
+                or hz is None
+                or not (4.454 <= hz <= 4.468)
+            ):
+                charlie_bad.append({"x": px, "y": py, "hit": hname, "z": hz})
+
     return {
         "floor_dz": round(dz, 4),
         "lowered_block_verts": lowered_block_verts,
@@ -391,6 +438,9 @@ def fix_v5_9_floor_and_wainscot(root: bpy.types.Object, R: Matrix, R_inv: Matrix
         "aligned_blanco": aligned_blanco,
         "corridor_ray_ok": f"{22 - len(floor_bad)}/22",
         "corridor_ray_bad": floor_bad,
+        "charlie_garganta_verts_leveled": charlie_garganta_verts_leveled,
+        "charlie_doorway_ray_ok": f"{12 - len(charlie_bad)}/12",
+        "charlie_doorway_ray_bad": charlie_bad,
     }
 
 
