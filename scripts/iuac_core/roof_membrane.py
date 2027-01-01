@@ -11,7 +11,7 @@ Caracteristicas clave:
     con offset aleatorio por objeto (`Object Info.Random`).
   - Correccion anti-velo azul cielo DENTRO del propio material (sin tocar
     `SVBC_Daylight_World`): mezcla Fresnel/Facing entre BSDF mate (`Specular=0`)
-    y BSDF con `Specular` contenido y rugosidad alta (`0.72..0.98`).
+    y BSDF con `Specular` contenido y rugosidad semi-satinada (`0.34..0.94`).
   - Relieve fisico independiente de UVs de malla: decodifica `nor_gl` macro +
     `micro_nor_gl` en espacio local del edificio, combina por whiteout blend,
     rota a espacio mundo (+root_rot_z) y encadena con `Bump(height.exr, Distance=1.0)`.
@@ -29,19 +29,21 @@ MACRO_TILE_H_M = 8.0
 MICRO_TILE_M = 0.50
 
 DEFAULT_PARAMS: dict[str, Any] = {
-    "spec_level": 0.16,
-    "gloss_mix_nadir": 0.32,
-    "gloss_mix_grazing": 0.03,
-    "macro_nor_str": 1.15,
-    "micro_nor_str": 0.70,
+    "spec_level": 0.13,
+    "gloss_mix_nadir": 1.00,
+    "gloss_mix_grazing": 0.00,
+    "gloss_facing_min": 0.58,
+    "gloss_facing_max": 0.69,
+    "macro_nor_str": 1.45,
+    "micro_nor_str": 0.80,
     "bump_strength": 1.0,
-    "ao_mix": 0.42,
+    "ao_mix": 0.65,
     "rough_micro_mix": 0.15,
-    "rough_min": 0.72,
-    "rough_max": 0.98,
-    "macro_var_amp": 0.06,
-    "albedo_gain": (0.95, 0.95, 0.95),
-    "seam_rough_delta": -0.02,
+    "rough_min": 0.34,
+    "rough_max": 0.94,
+    "macro_var_amp": 0.07,
+    "albedo_gain": (0.94, 0.89, 0.85),
+    "seam_rough_delta": -0.04,
 }
 
 EXPECTED_2K_FILES: tuple[str, ...] = (
@@ -336,7 +338,7 @@ def build_terminal_roof_material(
         nt.links.new(albedo_out, mix_gain.inputs[6])
         albedo_out = mix_gain.outputs[2]
 
-    # 4. Rugosidad (85% macro + 15% micro + sutil ajuste cordon desde masks.R, clamp [0.72, 0.98])
+    # 4. Rugosidad (85% macro + 15% micro + sutil ajuste cordon desde masks.R, clamp [0.34, 0.94])
     mix_r = nt.nodes.new("ShaderNodeMix")
     mix_r.name = "Roof_Rough_Mix"
     mix_r.data_type = "FLOAT"
@@ -449,8 +451,8 @@ def build_terminal_roof_material(
     mr_gm.name = "Roof_GlossMix_Facing"
     mr_gm.clamp = True
     mr_gm.location = (400, 620)
-    mr_gm.inputs["From Min"].default_value = 0.0
-    mr_gm.inputs["From Max"].default_value = 1.0
+    mr_gm.inputs["From Min"].default_value = float(cfg.get("gloss_facing_min", 0.58))
+    mr_gm.inputs["From Max"].default_value = float(cfg.get("gloss_facing_max", 0.69))
     mr_gm.inputs["To Min"].default_value = float(cfg["gloss_mix_nadir"])
     mr_gm.inputs["To Max"].default_value = float(cfg["gloss_mix_grazing"])
     nt.links.new(lw.outputs["Facing"], mr_gm.inputs["Value"])

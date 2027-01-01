@@ -168,7 +168,7 @@ def _compute_ao_from_height(height_m: np.ndarray, px_m: float) -> np.ndarray:
     blur_s = _periodic_gaussian_blur(height_m, 0.015 / px_m, 0.015 / px_m)
     blur_m = _periodic_gaussian_blur(height_m, 0.060 / px_m, 0.060 / px_m)
     concav = np.maximum(0.0, blur_s - height_m) * 140.0 + np.maximum(0.0, blur_m - height_m) * 85.0
-    ao = np.clip(1.0 - concav, 0.52, 1.0)
+    ao = np.clip(1.0 - concav, 0.38, 1.0)
     return ao.astype(np.float32)
 
 
@@ -211,9 +211,9 @@ def _generate_macro_maps() -> dict[str, Any]:
     bead_h = (bead_prof * bead_var_h).astype(np.float32)
     height_m += bead_h
 
-    # Pliegue oscuro justo debajo del cordon (d_seam en [0.975, 0.999])
+    # Pliegue oscuro justo debajo del cordon (d_seam en [0.962, 0.999])
     dist_crease = np.abs(((d_seam + 0.008) % 1.0) - 0.004)
-    crease_mask = np.clip(1.0 - dist_crease / 0.010, 0.0, 1.0) * (d_seam > 0.970)
+    crease_mask = np.clip(1.0 - dist_crease / 0.015, 0.0, 1.0) * (d_seam > 0.962)
     # Filo superior ligeramente mas claro/gastado junto al cordon
     ridge_mask = np.clip(1.0 - np.abs(d_seam - 0.018) / 0.014, 0.0, 1.0)
     seam_mask = np.clip(bead_prof + 0.45 * overlap_ramp, 0.0, 1.0).astype(np.float32)
@@ -267,7 +267,7 @@ def _generate_macro_maps() -> dict[str, Any]:
     # 7. Mascaras de suciedad, polvo, eflorescencia en meandro, drenajes y variacion macro
     macro_var = np.clip(_periodic_fbm(h, w, [(4, 3, 1.0), (9, 7, 0.55), (18, 14, 0.3)], rng) * 0.5 + 0.5, 0.0, 1.0)
     roll_var = np.zeros((h, w), dtype=np.float32)
-    row_gains = rng.uniform(-0.045, 0.045, size=8).astype(np.float32)
+    row_gains = rng.uniform(-0.085, 0.085, size=8).astype(np.float32)
     for r_i in range(8):
         roll_var[row_idx == r_i] = row_gains[r_i]
 
@@ -297,50 +297,49 @@ def _generate_macro_maps() -> dict[str, Any]:
     speck_raw = _periodic_fbm(h, w, [(120, 96, 1.0), (200, 160, 0.6)], rng)
     specks = np.clip((speck_raw - 1.65) / 1.2, 0.0, 1.0) * 0.28
 
-    # 8. Albedo sRGB calibrado en Fase 5 (SIN luz ni AO horneados, rojo oxido terracota real)
-    # base_lin=(0.245, 0.066, 0.0485) -> AgX -0.22 luz maestro: sRGB~(168,91,76), H~9.6°, S~0.54, dE_g18~4.7
-    base_lin = np.array([0.245, 0.066, 0.0485], dtype=np.float32)
+    # 8. Albedo sRGB profundo y rico en oxido de hierro elastomerico (evita hombro pastel bajo Sol=5.30)
+    base_lin = np.array([0.186, 0.0585, 0.0445], dtype=np.float32)
     alb = np.empty((h, w, 3), dtype=np.float32)
     for c in range(3):
         alb[:, :, c] = base_lin[c]
-    # Variacion por rollo y macro (+-5..6%)
-    alb *= (1.0 + roll_var[:, :, None] + (macro_var[:, :, None] - 0.5) * 0.11)
+    # Variacion por rollo y macro (legible en v2_2 / v4_3)
+    alb *= (1.0 + roll_var[:, :, None] + (macro_var[:, :, None] - 0.5) * 0.18)
     # Grano de pintura (micro variacion +-2.5%)
     alb *= (1.0 + grain[:, :, None] * 0.025)
-    # Cordon slightly darker warm pitch, filo superior ligeramente mas claro
-    bead_col = np.array([0.165, 0.044, 0.033], dtype=np.float32)
-    ridge_col = np.array([0.305, 0.092, 0.068], dtype=np.float32)
-    crease_col = np.array([0.105, 0.028, 0.022], dtype=np.float32)
-    dust_col = np.array([0.290, 0.215, 0.165], dtype=np.float32)
-    eff_col = np.array([0.400, 0.388, 0.370], dtype=np.float32)
-    damp_col = np.array([0.120, 0.036, 0.028], dtype=np.float32)
+    # Cordon oscuro asfaltico, filo superior calido, pliegue profundo y eflorescencia localizada (sin velo lechoso)
+    bead_col = np.array([0.078, 0.019, 0.014], dtype=np.float32)
+    ridge_col = np.array([0.245, 0.078, 0.058], dtype=np.float32)
+    crease_col = np.array([0.042, 0.011, 0.009], dtype=np.float32)
+    dust_col = np.array([0.195, 0.135, 0.105], dtype=np.float32)
+    eff_col = np.array([0.310, 0.295, 0.285], dtype=np.float32)
+    damp_col = np.array([0.068, 0.018, 0.014], dtype=np.float32)
 
-    bm_w = np.clip(bead_prof * 0.58, 0.0, 0.58)[:, :, None]
+    bm_w = np.clip(bead_prof * 0.72, 0.0, 0.72)[:, :, None]
     alb = alb * (1.0 - bm_w) + bead_col * bm_w
-    rg_w = np.clip(ridge_mask * 0.32, 0.0, 0.32)[:, :, None]
+    rg_w = np.clip(ridge_mask * 0.42, 0.0, 0.42)[:, :, None]
     alb = alb * (1.0 - rg_w) + ridge_col * rg_w
-    cr_w = np.clip(crease_mask * 0.52, 0.0, 0.52)[:, :, None]
+    cr_w = np.clip(crease_mask * 0.78, 0.0, 0.78)[:, :, None]
     alb = alb * (1.0 - cr_w) + crease_col * cr_w
     bu_w = np.clip(butt_mask * 0.42, 0.0, 0.42)[:, :, None]
     alb = alb * (1.0 - bu_w) + bead_col * bu_w
-    dm_w = np.clip(damp_mask, 0.0, 0.24)[:, :, None]
+    dm_w = np.clip(damp_mask, 0.0, 0.30)[:, :, None]
     alb = alb * (1.0 - dm_w) + damp_col * dm_w
-    du_w = np.clip(dust_mask * 0.18, 0.0, 0.18)[:, :, None]
+    du_w = np.clip(dust_mask * 0.08, 0.0, 0.08)[:, :, None]
     alb = alb * (1.0 - du_w) + dust_col * du_w
-    ef_w = np.clip(eff_mask * 0.20, 0.0, 0.20)[:, :, None]
+    ef_w = np.clip((eff_mask ** 1.8) * 0.14, 0.0, 0.14)[:, :, None]
     alb = alb * (1.0 - ef_w) + eff_col * ef_w
     alb *= (1.0 - specks[:, :, None])
     alb = np.clip(alb, 0.01, 0.85)
     alb_srgb_u8 = np.clip(linear_to_srgb(alb) * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
-    # 9. Roughness map (std >= 0.04 garantizada; paño ~0.82-0.90, cordon ~0.72, polvo ~0.93-0.94, eflor ~0.96)
-    rough = 0.860 + (macro_var - 0.5) * 0.185 + roll_var * 0.55 + grain * 0.026
-    rough = np.where(bead_prof > 0.20, rough * (1.0 - bead_prof * 0.72) + 0.72 * (bead_prof * 0.72), rough)
-    rough = np.where(butt_mask > 0.20, rough * (1.0 - butt_mask * 0.58) + 0.73 * (butt_mask * 0.58), rough)
-    rough = rough * (1.0 - dust_mask * 0.55) + 0.940 * (dust_mask * 0.55)
-    rough = rough * (1.0 - eff_mask * 0.78) + 0.965 * (eff_mask * 0.78)
-    rough = rough * (1.0 - damp_mask * 0.55) + 0.74 * (damp_mask * 0.55)
-    rough = np.clip(rough, 0.70, 0.98).astype(np.float32)
+    # 9. Roughness map semi-satinado elastomerico (paño ~0.54, cordon ~0.36, polvo ~0.82, eflor ~0.88)
+    rough = 0.54 + (macro_var - 0.5) * 0.18 + roll_var * 0.50 + grain * 0.03
+    rough = np.where(bead_prof > 0.20, rough * (1.0 - bead_prof * 0.72) + 0.36 * (bead_prof * 0.72), rough)
+    rough = np.where(butt_mask > 0.20, rough * (1.0 - butt_mask * 0.60) + 0.38 * (butt_mask * 0.60), rough)
+    rough = rough * (1.0 - dust_mask * 0.55) + 0.82 * (dust_mask * 0.55)
+    rough = rough * (1.0 - eff_mask * 0.78) + 0.88 * (eff_mask * 0.78)
+    rough = rough * (1.0 - damp_mask * 0.55) + 0.40 * (damp_mask * 0.55)
+    rough = np.clip(rough, 0.34, 0.94).astype(np.float32)
     rough_u8 = np.clip(rough * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
     # 10. Normal GL desde height en metros reales + micro-AO
@@ -389,7 +388,7 @@ def _generate_macro_maps() -> dict[str, Any]:
     sand /= max(float(sand.std()), 1e-6)
     micro_h = (paint_low * 0.00018 + paint_mid * 0.00008 + sand * 0.00005).astype(np.float32)
     micro_nor = _height_to_normal_gl(micro_h, m_dx, m_dx, strength=1.0)
-    micro_rough = np.clip(0.86 + paint_low * 0.04 + sand * 0.025, 0.72, 0.97)
+    micro_rough = np.clip(0.54 + paint_low * 0.06 + sand * 0.035, 0.38, 0.72)
     micro_rough_u8 = np.clip(micro_rough * 255.0 + 0.5, 0, 255).astype(np.uint8)
     for dst in (OUT_2K, OUT_4K):
         Image.fromarray(micro_nor, mode="RGB").save(dst / "techo_terminal_2k_micro_nor_gl.png", optimize=True)

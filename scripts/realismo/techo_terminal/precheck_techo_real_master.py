@@ -29,8 +29,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 MASTER_BLEND = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend"
 OUT_DIR_DEFAULT = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "qa_techo_terminal"
-PREV_V22 = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "qa_pa1_alfa_bravo" / "v2_2.png"
-PREV_V43 = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "qa_se_cobertizo" / "v4_3.png"
+PREV_V22 = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "qa_airside_y_carro" / "v2_2.png"
+PREV_V43 = REPO_ROOT / "renders" / "trabajo" / "qa_l10_6_local_precheck" / "qa_airside_y_carro" / "v4_3.png"
 PASS_NAMES = ["Image", "DiffCol", "DiffDir", "DiffInd", "GlossCol", "GlossDir", "GlossInd", "roof_mask"]
 
 
@@ -260,6 +260,11 @@ def _analyze(out_dir: Path) -> dict[str, Any]:
             },
         }
 
+        agx_full = linear_to_agx_mhc(np.maximum(npz["Image"], 0.0), exposure=-0.22)
+        Image.fromarray(np.clip(agx_full * 255.0 + 0.5, 0, 255).astype(np.uint8), mode="RGB").save(
+            out_dir / f"{tag}_agx_preview.png", "PNG"
+        )
+
         cur_p = out_dir / f"{tag}.png"
         if cur_p.is_file() and prev_p.is_file():
             a = np.asarray(Image.open(cur_p).convert("RGB"), dtype=np.float32)
@@ -274,6 +279,40 @@ def _analyze(out_dir: Path) -> dict[str, Any]:
                     "p95_abs_diff_255": round(float(np.percentile(diff, 95)), 4),
                     "pass_le_1_255": bool(float(diff.mean()) <= 1.0),
                 }
+
+    # Hoja comparativa lado a lado zoomed del techo v2_2: SB3 AgX vs L10.7 AgX
+    sb3_v22 = REPO_ROOT / "renders" / "storyboard_3_0" / "3d_puro" / "v2_2_raw.png"
+    new_v22_agx = out_dir / "v2_2_agx_preview.png"
+    if sb3_v22.is_file() and new_v22_agx.is_file():
+        from PIL import ImageDraw
+
+        im_old = Image.open(sb3_v22).convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
+        im_new = Image.open(new_v22_agx).convert("RGB")
+        # Crop enfocado en la cubierta del terminal IUAC/BAER en v2_2
+        crop_box = (0, 150, 960, 620)
+        c_old = im_old.crop(crop_box).resize((640, 640), Image.Resampling.LANCZOS)
+        c_new = im_new.crop(crop_box).resize((640, 640), Image.Resampling.LANCZOS)
+        comp = Image.new("RGB", (1280, 720), (16, 20, 26))
+        comp.paste(c_old, (0, 0))
+        comp.paste(c_new, (640, 0))
+        dr = ImageDraw.Draw(comp)
+        dr.rectangle([8, 8, 280, 38], fill=(10, 14, 20))
+        dr.text((16, 16), "ANTES SB3 AgX (v2_2_raw)", fill=(255, 165, 140))
+        dr.rectangle([648, 8, 950, 38], fill=(10, 14, 20))
+        dr.text((656, 16), "DESPUES L10.7 AgX (v2_2)", fill=(150, 255, 165))
+        s22 = rep["shots"].get("v2_2", {})
+        s43 = rep["shots"].get("v4_3", {})
+        dr.text(
+            (18, 654),
+            f"v2_2 L10.7 AgX (-0.22): sRGB={s22.get('agx_srgb_255')} | H={s22.get('agx_hue_deg')} deg | S={s22.get('agx_sat')} | V={s22.get('agx_val')} | Gloss={s22.get('gloss_total_pct')}%",
+            fill=(255, 225, 130),
+        )
+        dr.text(
+            (18, 684),
+            f"v4_3 L10.7 AgX (-0.22): sRGB={s43.get('agx_srgb_255')} | H={s43.get('agx_hue_deg')} deg | S={s43.get('agx_sat')} | V={s43.get('agx_val')} | Gloss={s43.get('gloss_total_pct')}%",
+            fill=(200, 225, 255),
+        )
+        comp.save(out_dir / "comparativa_v2_2_antes_despues.png", "PNG")
 
     out_json = out_dir / "qa_techo_terminal_report.json"
     out_json.write_text(json.dumps(rep, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

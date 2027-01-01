@@ -4488,6 +4488,43 @@ def fix_se_cobertizo_rejas_l10_6(root: bpy.types.Object, R: Matrix, R_inv: Matri
     )
     created_objs.append(ob_cerca)
 
+    # 9. Extender Acera_Frontal_IUAC y Acera_Frontal_IUAC_Brocal_Der al ras del final Este del minicobertizo (X=34.090)
+    acera_ext_verts_moved = 0
+    acera_x_max_after = None
+    ob_acera = bpy.data.objects.get("Acera_Frontal_IUAC")
+    if ob_acera is not None and ob_acera.type == "MESH" and ob_acera.data is not None:
+        mw_a = ob_acera.matrix_world
+        mw_a_inv = mw_a.inverted()
+        max_x_a = -1e9
+        for v in ob_acera.data.vertices:
+            lp = R_inv @ (mw_a @ v.co)
+            if lp.x > 32.0:
+                lp.x = 34.088
+                v.co = mw_a_inv @ (R @ lp)
+                acera_ext_verts_moved += 1
+            if lp.x > max_x_a:
+                max_x_a = lp.x
+        ob_acera.data.update()
+        acera_x_max_after = round(float(max_x_a), 4)
+
+    brocal_ext_verts_moved = 0
+    brocal_x_max_after = None
+    ob_brocal = bpy.data.objects.get("Acera_Frontal_IUAC_Brocal_Der")
+    if ob_brocal is not None and ob_brocal.type == "MESH" and ob_brocal.data is not None:
+        mw_b = ob_brocal.matrix_world
+        mw_b_inv = mw_b.inverted()
+        max_x_b = -1e9
+        for v in ob_brocal.data.vertices:
+            lp = R_inv @ (mw_b @ v.co)
+            if lp.x > 32.0:
+                lp.x = 34.090
+                v.co = mw_b_inv @ (R @ lp)
+                brocal_ext_verts_moved += 1
+            if lp.x > max_x_b:
+                max_x_b = lp.x
+        ob_brocal.data.update()
+        brocal_x_max_after = round(float(max_x_b), 4)
+
     bpy.context.view_layer.update()
     imgs_after = len(bpy.data.images)
     assert imgs_after == imgs_before, f"Se agregaron {imgs_after - imgs_before} imagenes no permitidas"
@@ -4522,6 +4559,10 @@ def fix_se_cobertizo_rejas_l10_6(root: bpy.types.Object, R: Matrix, R_inv: Matri
         "veg_verts_cleared_total": sum(veg_cleared.values()),
         "fence_tie_in_local_rail_z": list(rail_zs_local),
         "padlock_material": mat_laton_name,
+        "acera_ext_verts_moved": acera_ext_verts_moved,
+        "brocal_ext_verts_moved": brocal_ext_verts_moved,
+        "acera_x_max_after": acera_x_max_after,
+        "brocal_x_max_after": brocal_x_max_after,
         "new_images": imgs_after - imgs_before,
     }
 
