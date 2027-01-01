@@ -5059,6 +5059,201 @@ def fix_airside_north_sidewalk_and_remove_dirt_car(
     }
 
 
+def _clone_material_node_tree(src_mat: bpy.types.Material, dst_mat: bpy.types.Material) -> None:
+    """Clona de forma exacta el grafo de nodos de `src_mat` en `dst_mat` (Blender 3.6/4.5)."""
+    assert src_mat.use_nodes and src_mat.node_tree is not None, f"Material origen sin nodos: {src_mat.name}"
+    src_nt = src_mat.node_tree
+    dst_mat.use_nodes = True
+    dst_nt = dst_mat.node_tree
+    dst_nt.nodes.clear()
+
+    node_map: dict[str, bpy.types.Node] = {}
+    # Pasada 1: crear nodos y copiar propiedades especificas ANTES de valores/enlaces
+    for sn in src_nt.nodes:
+        dn = dst_nt.nodes.new(sn.bl_idname)
+        dn.name = sn.name
+        dn.label = sn.label
+        for prop in ("width", "height", "hide", "mute", "use_custom_color"):
+            if hasattr(sn, prop) and hasattr(dn, prop):
+                setattr(dn, prop, getattr(sn, prop))
+        if getattr(sn, "use_custom_color", False) and hasattr(sn, "color") and hasattr(dn, "color"):
+            dn.color = tuple(sn.color)
+
+        nt_type = sn.type
+        if nt_type == "GROUP":
+            dn.node_tree = sn.node_tree
+        elif nt_type == "TEX_IMAGE":
+            dn.image = sn.image
+            for prop in ("projection", "interpolation", "extension", "projection_blend"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "MIX":
+            if hasattr(sn, "data_type") and hasattr(dn, "data_type"):
+                dn.data_type = sn.data_type
+            for prop in ("blend_type", "clamp_factor", "clamp_result", "factor_mode"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "MIX_RGB":
+            for prop in ("blend_type", "use_clamp"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type in ("MATH", "VECT_MATH"):
+            for prop in ("operation", "use_clamp"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "MAP_RANGE":
+            for prop in ("data_type", "interpolation_type", "clamp"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "VALTORGB":
+            scr = sn.color_ramp
+            dcr = dn.color_ramp
+            for prop in ("color_mode", "interpolation", "hue_interpolation"):
+                if hasattr(scr, prop) and hasattr(dcr, prop):
+                    setattr(dcr, prop, getattr(scr, prop))
+            while len(dcr.elements) > len(scr.elements):
+                dcr.elements.remove(dcr.elements[-1])
+            while len(dcr.elements) < len(scr.elements):
+                dcr.elements.new(0.5)
+            for se, de in zip(scr.elements, dcr.elements):
+                de.position = se.position
+                de.color = tuple(se.color)
+        elif nt_type == "MAPPING":
+            if hasattr(sn, "vector_type") and hasattr(dn, "vector_type"):
+                dn.vector_type = sn.vector_type
+        elif nt_type == "TEX_NOISE":
+            if hasattr(sn, "noise_dimensions") and hasattr(dn, "noise_dimensions"):
+                dn.noise_dimensions = sn.noise_dimensions
+        elif nt_type == "TEX_VORONOI":
+            for prop in ("voronoi_dimensions", "feature", "distance"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "AMBIENT_OCCLUSION":
+            for prop in ("samples", "inside", "only_local"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "BEVEL":
+            if hasattr(sn, "samples") and hasattr(dn, "samples"):
+                dn.samples = sn.samples
+        elif nt_type == "BUMP":
+            if hasattr(sn, "invert") and hasattr(dn, "invert"):
+                dn.invert = sn.invert
+        elif nt_type == "NORMAL_MAP":
+            for prop in ("space", "uv_map"):
+                if hasattr(sn, prop) and hasattr(dn, prop):
+                    setattr(dn, prop, getattr(sn, prop))
+        elif nt_type == "DISPLACEMENT":
+            if hasattr(sn, "space") and hasattr(dn, "space"):
+                dn.space = sn.space
+        elif nt_type == "OUTPUT_MATERIAL":
+            if hasattr(sn, "is_active_output") and hasattr(dn, "is_active_output"):
+                dn.is_active_output = sn.is_active_output
+
+        node_map[sn.name] = dn
+
+    # Pasada 2: jerarquia de Frames y ubicaciones exactas
+    for sn in src_nt.nodes:
+        dn = node_map[sn.name]
+        if sn.parent is not None and sn.parent.name in node_map:
+            dn.parent = node_map[sn.parent.name]
+    for sn in src_nt.nodes:
+        node_map[sn.name].location = tuple(sn.location)
+
+    # Pasada 3: copiar default_value por indice de socket (crucial para ShaderNodeMix)
+    for sn in src_nt.nodes:
+        dn = node_map[sn.name]
+        for idx, si in enumerate(sn.inputs):
+            if idx >= len(dn.inputs):
+                break
+            di = dn.inputs[idx]
+            if si.is_linked or not hasattr(si, "default_value") or not hasattr(di, "default_value"):
+                continue
+            dv = si.default_value
+            if isinstance(dv, (bool, int, float, str)):
+                di.default_value = dv
+            else:
+                try:
+                    di.default_value = tuple(dv)
+                except TypeError:
+                    pass
+
+    # Pasada 4: recrear enlaces por (node_name, socket_idx)
+    for lk in src_nt.links:
+        fn = lk.from_node
+        tn = lk.to_node
+        fi = next(i for i, s in enumerate(fn.outputs) if s == lk.from_socket)
+        ti = next(i for i, s in enumerate(tn.inputs) if s == lk.to_socket)
+        dst_nt.links.new(node_map[fn.name].outputs[fi], node_map[tn.name].inputs[ti])
+
+
+def fix_unify_blue_walls_to_tower_l10_6() -> dict[str, Any]:
+    """Unifica Pared_Estuco_Azul_Aviacion y Mat_GaritaNE_Azul_BAER con Pared_Azul_Rustica_TWR."""
+    src_name = "Pared_Azul_Rustica_TWR"
+    src = bpy.data.materials.get(src_name)
+    assert src is not None and src.use_nodes and src.node_tree is not None, f"Falta {src_name}"
+
+    imgs_before = {im.name for im in bpy.data.images}
+    src_hash = _hash_node_tree(src.node_tree)
+    src_nodes = len(src.node_tree.nodes)
+    src_links = len(src.node_tree.links)
+
+    synced: list[dict[str, Any]] = []
+    for dst_name in ("Pared_Estuco_Azul_Aviacion", "Mat_GaritaNE_Azul_BAER"):
+        dst = bpy.data.materials.get(dst_name)
+        assert dst is not None, f"Falta material objetivo: {dst_name}"
+        _clone_material_node_tree(src, dst)
+        dst_hash = _hash_node_tree(dst.node_tree)
+        assert dst_hash == src_hash, f"Hash mismatch al clonar {src_name} -> {dst_name}: {src_hash} != {dst_hash}"
+        assert len(dst.node_tree.nodes) == src_nodes, f"Node count mismatch en {dst_name}"
+        assert len(dst.node_tree.links) == src_links, f"Link count mismatch en {dst_name}"
+        synced.append({
+            "material": dst_name,
+            "users": dst.users,
+            "nodes": len(dst.node_tree.nodes),
+            "links": len(dst.node_tree.links),
+            "hash_match": True,
+        })
+
+    # Box-projected UVs 1.20 m (0.8333 UV/m) en GaritaNE_Cuerpo_Azul para empatar densidad UV de la torre
+    garita = bpy.data.objects.get("GaritaNE_Cuerpo_Azul")
+    garita_uv_loops = 0
+    if garita is not None and garita.type == "MESH" and garita.data is not None:
+        me = garita.data
+        uv_layer = me.uv_layers.get("UVMap") or me.uv_layers.new(name="UVMap")
+        me.uv_layers.active = uv_layer
+        uv_layer.active_render = True
+        nmat = garita.matrix_world.to_3x3().inverted_safe().transposed()
+        uv_scale_m = 1.20
+        for poly in me.polygons:
+            wn = (nmat @ poly.normal).normalized()
+            ax, ay, az = abs(wn.x), abs(wn.y), abs(wn.z)
+            for li in poly.loop_indices:
+                vi = me.loops[li].vertex_index
+                wp = garita.matrix_world @ me.vertices[vi].co
+                if az > 0.7:
+                    uv_layer.data[li].uv = (wp.x / uv_scale_m, wp.y / uv_scale_m)
+                elif ax > ay:
+                    uv_layer.data[li].uv = (wp.y / uv_scale_m, wp.z / uv_scale_m)
+                else:
+                    uv_layer.data[li].uv = (wp.x / uv_scale_m, wp.z / uv_scale_m)
+                garita_uv_loops += 1
+        me.update()
+
+    new_images = sorted({im.name for im in bpy.data.images} - imgs_before)
+    assert new_images == [], f"Imagenes inesperadas creadas en unify_blue_walls: {new_images}"
+
+    return {
+        "source_material": src_name,
+        "source_hash": src_hash,
+        "source_nodes": src_nodes,
+        "source_links": src_links,
+        "synced_materials": synced,
+        "garita_ne_uv_loops": garita_uv_loops,
+        "garita_ne_uv_scale_m": 1.20,
+        "new_images_count": 0,
+    }
+
+
 def fix_terminal_roof_real_l10_7(
     root: bpy.types.Object, R: Matrix, R_inv: Matrix
 ) -> dict[str, Any]:
@@ -5225,6 +5420,7 @@ def main() -> int:
     report["fixes"]["se_cobertizo_rejas_l10_6"] = fix_se_cobertizo_rejas_l10_6(root, R, R_inv)
     report["fixes"]["pa1_alfa_bravo_windows_and_ceiling"] = fix_pa1_alfa_bravo_windows_and_ceiling(root, R, R_inv)
     report["fixes"]["airside_north_sidewalk_and_dirt_car"] = fix_airside_north_sidewalk_and_remove_dirt_car(root, R, R_inv)
+    report["fixes"]["unify_blue_walls_to_tower_l10_6"] = fix_unify_blue_walls_to_tower_l10_6()
     report["fixes"]["terminal_roof_real_l10_7"] = fix_terminal_roof_real_l10_7(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)

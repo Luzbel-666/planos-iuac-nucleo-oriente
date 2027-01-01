@@ -103,6 +103,8 @@ def _apply_coastal_weathering_stucco_memory(mat: Any) -> bool:
     nt = mat.node_tree
     if nt.nodes.get("IUAC_B45_Stucco_AO") is not None:
         return False
+    if nt.nodes.get("IUAC_L5_BlueHSV") is not None:
+        return False
     bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf is None:
         return False

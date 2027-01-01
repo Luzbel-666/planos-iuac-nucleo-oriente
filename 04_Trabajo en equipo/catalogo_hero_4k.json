@@ -24,7 +24,11 @@
       "polyhaven_slug": "painted_plaster_wall",
       "polyhaven_alt_slugs": ["plastered_wall_04", "stucco_01"],
       "ambientcg_fallback_id": "Plaster001",
-      "materials": ["Pared_Estuco_Azul_Aviacion"],
+      "materials": [
+        "Pared_Estuco_Azul_Aviacion",
+        "Pared_Azul_Rustica_TWR",
+        "Mat_GaritaNE_Azul_BAER"
+      ],
       "image_prefixes": ["Stucco Wall V3_", "painted_plaster_wall_"],
       "nor_res": 4096,
       "maps": ["diff", "nor_gl", "rough", "ao"],
