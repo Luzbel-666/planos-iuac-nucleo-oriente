@@ -5254,6 +5254,129 @@ def fix_unify_blue_walls_to_tower_l10_6() -> dict[str, Any]:
     }
 
 
+def fix_airside_black_mirror_glass_l10_6() -> dict[str, Any]:
+    """Asigna vidrio espejo negro polarizado 100% opaco exclusivamente a los 7 ventanales Norte/Airside."""
+    target_names = [
+        "Airside_Porton_Embarque_01_Vidrio",
+        "Airside_Porton_Embarque_02_Vidrio",
+        "Airside_Porton_Embarque_03_Vidrio",
+        "Airside_Porton_Embarque_04_Vidrio",
+        "Airside_Porton_Embarque_05_Vidrio",
+        "Airside_SW_Ventana1_Vidrio",
+        "Airside_SW_Ventana2_Vidrio",
+    ]
+    loggia_mat = bpy.data.materials.get("Vidrio_Loggia_Oscuro_Reflectivo")
+    assert loggia_mat is not None and loggia_mat.use_nodes and loggia_mat.node_tree is not None, (
+        "Falta Vidrio_Loggia_Oscuro_Reflectivo"
+    )
+    imgs_before = {im.name for im in bpy.data.images}
+    loggia_hash_before = _hash_node_tree(loggia_mat.node_tree)
+
+    mat_name = "Vidrio_Espejo_Negro_Airside_L10_6"
+    mat = bpy.data.materials.get(mat_name) or bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (640, 0)
+
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    geom.location = (-720, -220)
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.location = (-500, -220)
+    noise.inputs["Scale"].default_value = 0.45
+    noise.inputs["Detail"].default_value = 1.5
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.location = (-260, -220)
+    bump.inputs["Strength"].default_value = 0.0025
+    bump.inputs["Distance"].default_value = 0.01
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (-40, 40)
+    _set_bsdf_input(bsdf, ("Base Color",), (0.002, 0.003, 0.004, 1.0))
+    _set_bsdf_input(bsdf, ("Metallic",), 0.15)
+    _set_bsdf_input(bsdf, ("Roughness",), 0.025)
+    _set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.50)
+    _set_bsdf_input(bsdf, ("IOR",), 1.52)
+    _set_bsdf_input(bsdf, ("Coat Weight", "Clearcoat"), 0.0)
+    _set_bsdf_input(bsdf, ("Transmission Weight", "Transmission"), 0.0)
+    _set_bsdf_input(bsdf, ("Alpha",), 1.0)
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    glossy = nt.nodes.new("ShaderNodeBsdfGlossy")
+    glossy.location = (-40, -260)
+    glossy.inputs["Color"].default_value = (0.28, 0.30, 0.33, 1.0)
+    glossy.inputs["Roughness"].default_value = 0.012
+    nt.links.new(bump.outputs["Normal"], glossy.inputs["Normal"])
+
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.location = (-500, 220)
+    lw.inputs["Blend"].default_value = 0.50
+    pw = nt.nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    pw.location = (-280, 220)
+    pw.inputs[1].default_value = 1.8
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.clamp = True
+    mr.location = (-60, 220)
+    mr.inputs["From Min"].default_value = 0.0
+    mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 0.32
+    mr.inputs["To Max"].default_value = 0.86
+    nt.links.new(lw.outputs["Facing"], pw.inputs[0])
+    nt.links.new(pw.outputs["Value"], mr.inputs["Value"])
+
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    mix.location = (340, 0)
+    nt.links.new(mr.outputs["Result"], mix.inputs[0])
+    nt.links.new(bsdf.outputs["BSDF"], mix.inputs[1])
+    nt.links.new(glossy.outputs["BSDF"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+
+    updated_objs: list[str] = []
+    missing_objs: list[str] = []
+    slots_updated = 0
+    for nm in target_names:
+        ob = bpy.data.objects.get(nm)
+        if ob is None or ob.type != "MESH" or ob.data is None:
+            missing_objs.append(nm)
+            continue
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()
+        touched = False
+        for slot in ob.material_slots:
+            if slot.material is not None and slot.material.name in ("Vidrio_Loggia_Oscuro_Reflectivo", mat_name):
+                slot.material = mat
+                slots_updated += 1
+                touched = True
+        if not touched and len(ob.material_slots) == 1:
+            ob.material_slots[0].material = mat
+            slots_updated += 1
+            touched = True
+        if touched:
+            updated_objs.append(nm)
+
+    assert len(missing_objs) == 0, f"Faltan objetos airside de vidrio: {missing_objs}"
+    assert len(updated_objs) == 7, f"Esperados 7 objetos actualizados, obtenidos {len(updated_objs)}: {updated_objs}"
+    loggia_hash_after = _hash_node_tree(loggia_mat.node_tree)
+    assert loggia_hash_after == loggia_hash_before, "REGRESION en Vidrio_Loggia_Oscuro_Reflectivo"
+    new_images = sorted({im.name for im in bpy.data.images} - imgs_before)
+    assert new_images == [], f"Imagenes inesperadas creadas en airside_black_mirror_glass: {new_images}"
+
+    return {
+        "material": mat_name,
+        "updated_objects": len(updated_objs),
+        "objects": updated_objs,
+        "missing_objects": missing_objs,
+        "slots_updated": slots_updated,
+        "loggia_untouched": True,
+        "new_images_count": 0,
+    }
+
+
 def fix_terminal_roof_real_l10_7(
     root: bpy.types.Object, R: Matrix, R_inv: Matrix
 ) -> dict[str, Any]:
@@ -5421,6 +5544,7 @@ def main() -> int:
     report["fixes"]["pa1_alfa_bravo_windows_and_ceiling"] = fix_pa1_alfa_bravo_windows_and_ceiling(root, R, R_inv)
     report["fixes"]["airside_north_sidewalk_and_dirt_car"] = fix_airside_north_sidewalk_and_remove_dirt_car(root, R, R_inv)
     report["fixes"]["unify_blue_walls_to_tower_l10_6"] = fix_unify_blue_walls_to_tower_l10_6()
+    report["fixes"]["airside_black_mirror_glass_l10_6"] = fix_airside_black_mirror_glass_l10_6()
     report["fixes"]["terminal_roof_real_l10_7"] = fix_terminal_roof_real_l10_7(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)
