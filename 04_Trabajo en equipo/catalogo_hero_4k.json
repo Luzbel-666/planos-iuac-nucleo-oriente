@@ -325,6 +325,15 @@
       ],
       "image_prefixes": ["faldon_baer_", "logo_cema", "logo_inac", "IUAC_Estac_Manchas_Mask_2K"],
       "keep_native_only": true
+    },
+    {
+      "priority": 23,
+      "id": "ext_techo_terminal_real",
+      "zone": "exterior",
+      "materials": ["Membrana_Techo_Terminal_Real_L10_7"],
+      "image_prefixes": ["techo_terminal_"],
+      "nor_res": 4096,
+      "maps": ["albedo", "height", "nor_gl", "rough", "ao", "masks"]
     }
   ]
 }

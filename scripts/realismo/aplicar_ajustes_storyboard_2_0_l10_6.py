@@ -31,6 +31,12 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from iuac_core.door_rig import rig_and_open_all_storyboard_doors  # noqa: E402
 from iuac_core.mesh_ops import enforce_up_z_normals, safe_save_blend  # noqa: E402
+from iuac_core.roof_membrane import (  # noqa: E402
+    DEFAULT_MAT_NAME as ROOF_REAL_MAT_NAME,
+    EXPECTED_2K_FILES as ROOF_REAL_2K_FILES,
+    assign_terminal_roof_faces,
+    build_terminal_roof_material,
+)
 
 SRC_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_5_GN_Y_GALPONES.blend"
 DST_DEFAULT = REPO_ROOT / "escenas" / "trabajo" / "00_realismo" / "10_MAESTRO_REALISMO_L10_6_SB2_POLISH.blend"
@@ -4811,6 +4817,194 @@ def fix_pa1_alfa_bravo_windows_and_ceiling(
     }
 
 
+def _hash_node_tree(nt: Any) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    if nt is None:
+        return h.hexdigest()
+    nodes_ser = []
+    for n in sorted(nt.nodes, key=lambda x: x.name):
+        inps = []
+        for inp in n.inputs:
+            if inp.is_linked or not hasattr(inp, "default_value"):
+                continue
+            dv = inp.default_value
+            if isinstance(dv, (int, float, bool)):
+                inps.append((inp.name, round(float(dv), 6)))
+            elif isinstance(dv, str):
+                inps.append((inp.name, dv))
+            else:
+                try:
+                    inps.append((inp.name, tuple(round(float(v), 6) for v in dv)))
+                except TypeError:
+                    pass
+        im_nm = ""
+        im = getattr(n, "image", None)
+        if im is not None:
+            im_nm = im.name
+        nodes_ser.append((n.name, n.type, inps, im_nm))
+    links_ser = sorted(
+        (lk.from_node.name, lk.from_socket.name, lk.to_node.name, lk.to_socket.name)
+        for lk in nt.links
+    )
+    h.update(json.dumps({"n": nodes_ser, "l": links_ser}, sort_keys=True).encode("utf-8"))
+    return h.hexdigest()
+
+
+def _hash_sun(ob: Any) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    if ob is None or ob.type != "LIGHT":
+        return h.hexdigest()
+    payload = {
+        "energy": round(float(ob.data.energy), 6),
+        "color": [round(float(c), 6) for c in ob.data.color],
+        "angle": round(float(getattr(ob.data, "angle", 0.0)), 6),
+        "mw": [round(float(v), 6) for row in ob.matrix_world for v in row],
+    }
+    h.update(json.dumps(payload, sort_keys=True).encode("utf-8"))
+    return h.hexdigest()
+
+
+def _hash_all_geom_and_non_target_faces(target_faces_by_obj: dict[str, set[int]]) -> tuple[str, str]:
+    import hashlib
+    import numpy as np
+
+    hg = hashlib.sha256()
+    hf = hashlib.sha256()
+    seen_meshes: set[str] = set()
+    for ob in sorted(bpy.data.objects, key=lambda o: o.name):
+        if ob.type != "MESH" or ob.data is None:
+            continue
+        me = ob.data
+        if me.name not in seen_meshes:
+            seen_meshes.add(me.name)
+            hg.update(me.name.encode("utf-8"))
+            nv = len(me.vertices)
+            if nv:
+                co = np.empty(nv * 3, dtype=np.float32)
+                me.vertices.foreach_get("co", co)
+                hg.update(co.tobytes())
+            if me.uv_layers.active is not None:
+                nuv = len(me.uv_layers.active.data)
+                if nuv:
+                    uv = np.empty(nuv * 2, dtype=np.float32)
+                    me.uv_layers.active.data.foreach_get("uv", uv)
+                    hg.update(uv.tobytes())
+        # Indices de material en caras NO objetivo
+        np_cnt = len(me.polygons)
+        if np_cnt:
+            mi = np.empty(np_cnt, dtype=np.int32)
+            me.polygons.foreach_get("material_index", mi)
+            tset = target_faces_by_obj.get(ob.name)
+            if tset:
+                mask = np.ones(np_cnt, dtype=bool)
+                for fi in tset:
+                    if 0 <= fi < np_cnt:
+                        mask[fi] = False
+                mi_non = mi[mask]
+            else:
+                mi_non = mi
+            hf.update(ob.name.encode("utf-8"))
+            hf.update(mi_non.tobytes())
+    return hg.hexdigest(), hf.hexdigest()
+
+
+def fix_terminal_roof_real_l10_7(
+    root: bpy.types.Object, R: Matrix, R_inv: Matrix
+) -> dict[str, Any]:
+    """Asigna `Membrana_Techo_Terminal_Real_L10_7` solo a las caras del alcance aprobado, sin tocar nada mas."""
+    import hashlib
+
+    scope_path = REPO_ROOT / "04_Trabajo en equipo" / "alcance_techo_terminal.json"
+    assert scope_path.is_file(), f"Falta {scope_path}"
+    scope_data = json.loads(scope_path.read_text(encoding="utf-8"))
+    target_faces_by_obj = {
+        onm: {int(fi) for fi in info["face_indices"]}
+        for onm, info in scope_data["objects"].items()
+    }
+
+    # Hashes anti-regresion ANTES
+    def _all_other_mats_hash() -> str:
+        hm = hashlib.sha256()
+        for m in sorted(bpy.data.materials, key=lambda x: x.name):
+            if m.name == ROOF_REAL_MAT_NAME:
+                continue
+            hm.update(m.name.encode("utf-8"))
+            hm.update(_hash_node_tree(m.node_tree if m.use_nodes else None).encode("utf-8"))
+        return hm.hexdigest()
+
+    world = bpy.context.scene.world
+    sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
+    legacy_mat = bpy.data.materials.get("Membrana_Azotea_Rojo_Terracota_PBR")
+    assert legacy_mat is not None, "Falta Membrana_Azotea_Rojo_Terracota_PBR"
+
+    before_hashes = {
+        "world_hash": _hash_node_tree(world.node_tree if (world and world.use_nodes) else None),
+        "sun_hash": _hash_sun(sun),
+        "legacy_roof_mat_hash": _hash_node_tree(legacy_mat.node_tree if legacy_mat.use_nodes else None),
+        "other_mats_hash": _all_other_mats_hash(),
+    }
+    g_bef, f_bef = _hash_all_geom_and_non_target_faces(target_faces_by_obj)
+    before_hashes["geometry_verts_uvs_hash"] = g_bef
+    before_hashes["non_target_faces_mat_idx_hash"] = f_bef
+    imgs_before = {im.name for im in bpy.data.images}
+
+    # Construir material y reasignar unicamente caras del alcance
+    mat = build_terminal_roof_material(bpy, TEX_L10_6, root_matrix=R, mat_name=ROOF_REAL_MAT_NAME)
+    assign_res = assign_terminal_roof_faces(bpy, scope_data, mat)
+
+    # Hashes anti-regresion DESPUES
+    after_hashes = {
+        "world_hash": _hash_node_tree(world.node_tree if (world and world.use_nodes) else None),
+        "sun_hash": _hash_sun(sun),
+        "legacy_roof_mat_hash": _hash_node_tree(legacy_mat.node_tree if legacy_mat.use_nodes else None),
+        "other_mats_hash": _all_other_mats_hash(),
+    }
+    g_aft, f_aft = _hash_all_geom_and_non_target_faces(target_faces_by_obj)
+    after_hashes["geometry_verts_uvs_hash"] = g_aft
+    after_hashes["non_target_faces_mat_idx_hash"] = f_aft
+
+    for k, v_bef in before_hashes.items():
+        assert after_hashes[k] == v_bef, f"REGRESION DETECTADA en {k}: {v_bef} != {after_hashes[k]}"
+
+    new_images = sorted({im.name for im in bpy.data.images} - imgs_before)
+    assert set(new_images).issubset(set(ROOF_REAL_2K_FILES)), f"Imagenes inesperadas agregadas: {new_images}"
+    for req_fn in ROOF_REAL_2K_FILES:
+        assert bpy.data.images.get(req_fn) is not None, f"Falta imagen en .blend: {req_fn}"
+
+    cal_path = REPO_ROOT / "renders" / "trabajo" / "techo_terminal" / "03_calibracion" / "calibracion.json"
+    cal_summary = None
+    if cal_path.is_file():
+        cal = json.loads(cal_path.read_text(encoding="utf-8"))
+        cal_summary = {
+            "all_pass": cal.get("all_pass"),
+            "params": cal.get("params"),
+            "CAM_AEREA_45_v2": cal.get("metrics", {}).get("CAM_AEREA_45_v2"),
+            "CAM_CENITAL_v2": cal.get("metrics", {}).get("CAM_CENITAL_v2"),
+            "delta_e_2000_best_ev": cal.get("metrics", {}).get("delta_e_2000_best_ev"),
+        }
+
+    disk_mb_4k = 0.0
+    hero_roof_dir = HERO_DIR / "ext_techo_terminal_real"
+    if hero_roof_dir.is_dir():
+        disk_mb_4k = round(sum(p.stat().st_size for p in hero_roof_dir.iterdir() if p.is_file()) / 1048576.0, 2)
+
+    return {
+        "material": ROOF_REAL_MAT_NAME,
+        "scope_json": "04_Trabajo en equipo/alcance_techo_terminal.json",
+        **assign_res,
+        "declared_2k_maps": list(ROOF_REAL_2K_FILES),
+        "new_images": new_images,
+        "hero_4k_disk_mb": disk_mb_4k,
+        "anti_regression_hashes_match": True,
+        "anti_regression_hashes": after_hashes,
+        "calibration_summary": cal_summary,
+    }
+
+
 def fix_global_exterior_lighting() -> dict[str, Any]:
     """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
@@ -4883,6 +5077,7 @@ def main() -> int:
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["se_cobertizo_rejas_l10_6"] = fix_se_cobertizo_rejas_l10_6(root, R, R_inv)
     report["fixes"]["pa1_alfa_bravo_windows_and_ceiling"] = fix_pa1_alfa_bravo_windows_and_ceiling(root, R, R_inv)
+    report["fixes"]["terminal_roof_real_l10_7"] = fix_terminal_roof_real_l10_7(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)
 

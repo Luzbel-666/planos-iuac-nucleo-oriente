@@ -1,0 +1,6191 @@
+{
+  "schema_version": "1.0.0",
+  "source_material": "Membrana_Azotea_Rojo_Terracota_PBR",
+  "target_material": "Membrana_Techo_Terminal_Real_L10_7",
+  "nz_world_min": 0.9,
+  "sloped_roof_nz_min": {
+    "PA_Charlie_Transicion_Talud": 0.7,
+    "Nave_Central_Viga_Inv_01": 0.55,
+    "Nave_Central_Viga_Inv_02": 0.55,
+    "Nave_Central_Viga_Inv_03": 0.55,
+    "Nave_Central_Viga_Inv_04": 0.55,
+    "Nave_Central_Viga_Inv_05": 0.55
+  },
+  "sky_ray_distance_m": 50.0,
+  "total_users_scanned": 98,
+  "selected_objects_count": 70,
+  "selected_faces_count": 139,
+  "total_area_m2": 7588.455,
+  "objects": {
+    "Airside_Norte_Zocalo_Este": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 2.52,
+      "wz_range": [
+        4.245,
+        4.245
+      ],
+      "faces_detail": [
+        {
+          "object": "Airside_Norte_Zocalo_Este",
+          "face_index": 5,
+          "area_m2": 2.52,
+          "wz_mean": 4.245,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 2.52,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Azotea_Este_Zocalo_Centro_02": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 2.56,
+      "wz_range": [
+        4.205,
+        4.205
+      ],
+      "faces_detail": [
+        {
+          "object": "Azotea_Este_Zocalo_Centro_02",
+          "face_index": 5,
+          "area_m2": 2.56,
+          "wz_mean": 4.205,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 2.56,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Azotea_Este_Zocalo_Centro_03": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 0.81,
+      "wz_range": [
+        4.205,
+        4.205
+      ],
+      "faces_detail": [
+        {
+          "object": "Azotea_Este_Zocalo_Centro_03",
+          "face_index": 5,
+          "area_m2": 0.81,
+          "wz_mean": 4.205,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.81,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Azotea_Este_Zocalo_L_1": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 1.8,
+      "wz_range": [
+        4.225,
+        4.225
+      ],
+      "faces_detail": [
+        {
+          "object": "Azotea_Este_Zocalo_L_1",
+          "face_index": 5,
+          "area_m2": 1.8,
+          "wz_mean": 4.225,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.8,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Azotea_Este_Zocalo_L_2": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 1.26,
+      "wz_range": [
+        4.225,
+        4.225
+      ],
+      "faces_detail": [
+        {
+          "object": "Azotea_Este_Zocalo_L_2",
+          "face_index": 5,
+          "area_m2": 1.26,
+          "wz_mean": 4.225,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.26,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Azotea_Este_Zocalo_Oeste_01": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 1.05,
+      "wz_range": [
+        4.525,
+        4.525
+      ],
+      "faces_detail": [
+        {
+          "object": "Azotea_Este_Zocalo_Oeste_01",
+          "face_index": 5,
+          "area_m2": 1.05,
+          "wz_mean": 4.525,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.05,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Azotea_Este_Zocalo_Oeste_02": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 0.91,
+      "wz_range": [
+        4.525,
+        4.525
+      ],
+      "faces_detail": [
+        {
+          "object": "Azotea_Este_Zocalo_Oeste_02",
+          "face_index": 5,
+          "area_m2": 0.91,
+          "wz_mean": 4.525,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.91,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "BAER_Marquesina_Cuerpo": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        2
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 223.447,
+      "wz_range": [
+        5.105,
+        5.105
+      ],
+      "faces_detail": [
+        {
+          "object": "BAER_Marquesina_Cuerpo",
+          "face_index": 2,
+          "area_m2": 223.447,
+          "wz_mean": 5.105,
+          "samples": 107,
+          "clear_50m": 107,
+          "clear_2m": 107,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 223.447,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Central_PB_Alero_Izq": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 65.792,
+      "wz_range": [
+        3.585,
+        3.585
+      ],
+      "faces_detail": [
+        {
+          "object": "Central_PB_Alero_Izq",
+          "face_index": 5,
+          "area_m2": 65.792,
+          "wz_mean": 3.585,
+          "samples": 70,
+          "clear_50m": 49,
+          "clear_2m": 49,
+          "sky_visible_ratio": 0.7,
+          "exposed_area_m2": 46.054,
+          "blockers_50m": [
+            "PA2_Bano_Piso",
+            "PA_Central_Base",
+            "PA_Central_HVAC_PB_Ducto",
+            "PA_Central_HVAC_PB_Izq",
+            "PA_Oeste_Conduit_TramoY_01",
+            "fl_pa2_jefatura"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "Guardia_2P_Volado_Remate_Sup": {
+      "collection": "04_Ext_Ala_Izquierda_Guardia",
+      "collections": [
+        "04_Ext_Ala_Izquierda_Guardia"
+      ],
+      "face_indices": [
+        2
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 238.209,
+      "wz_range": [
+        6.955,
+        6.955
+      ],
+      "faces_detail": [
+        {
+          "object": "Guardia_2P_Volado_Remate_Sup",
+          "face_index": 2,
+          "area_m2": 238.209,
+          "wz_mean": 6.955,
+          "samples": 117,
+          "clear_50m": 117,
+          "clear_2m": 117,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 238.209,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "IUAC_SE_Cobertizo_Techo_Rojo_L10_6": {
+      "collection": "Fachada_Este_34v_Modificada",
+      "collections": [
+        "Fachada_Este_34v_Modificada"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 23.662,
+      "wz_range": [
+        3.625,
+        3.625
+      ],
+      "faces_detail": [
+        {
+          "object": "IUAC_SE_Cobertizo_Techo_Rojo_L10_6",
+          "face_index": 5,
+          "area_m2": 23.662,
+          "wz_mean": 3.625,
+          "samples": 27,
+          "clear_50m": 27,
+          "clear_2m": 27,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 23.662,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "M1_Int4_Vestibulo_Cubierta_N": {
+      "collection": "M1_Empalmes_y_Huecos",
+      "collections": [
+        "M1_Empalmes_y_Huecos"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 2.788,
+      "wz_range": [
+        8.355,
+        8.355
+      ],
+      "faces_detail": [
+        {
+          "object": "M1_Int4_Vestibulo_Cubierta_N",
+          "face_index": 5,
+          "area_m2": 2.788,
+          "wz_mean": 8.355,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 2.788,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "M1_Int4_Vestibulo_Cubierta_O": {
+      "collection": "M1_Empalmes_y_Huecos",
+      "collections": [
+        "M1_Empalmes_y_Huecos"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 1.062,
+      "wz_range": [
+        8.355,
+        8.355
+      ],
+      "faces_detail": [
+        {
+          "object": "M1_Int4_Vestibulo_Cubierta_O",
+          "face_index": 5,
+          "area_m2": 1.062,
+          "wz_mean": 8.355,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.062,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Nave_Central_Cubierta_Nervada_Losa": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 281.16,
+      "wz_range": [
+        8.805,
+        8.805
+      ],
+      "faces_detail": [
+        {
+          "object": "Nave_Central_Cubierta_Nervada_Losa",
+          "face_index": 5,
+          "area_m2": 281.16,
+          "wz_mean": 8.805,
+          "samples": 125,
+          "clear_50m": 23,
+          "clear_2m": 23,
+          "sky_visible_ratio": 0.184,
+          "exposed_area_m2": 51.733,
+          "blockers_50m": [
+            "Nave_Central_Viga_Inv_01",
+            "Nave_Central_Viga_Inv_01_Alma",
+            "Nave_Central_Viga_Inv_02",
+            "Nave_Central_Viga_Inv_02_Alma",
+            "Nave_Central_Viga_Inv_03",
+            "Nave_Central_Viga_Inv_03_Alma"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "Nave_Central_Viga_Inv_01": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        2,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18,
+        21,
+        24
+      ],
+      "face_count": 9,
+      "total_up_faces_in_obj": 9,
+      "area_m2": 46.257,
+      "wz_range": [
+        9.34,
+        9.355
+      ],
+      "faces_detail": [
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 2,
+          "area_m2": 45.474,
+          "wz_mean": 9.355,
+          "samples": 48,
+          "clear_50m": 48,
+          "clear_2m": 48,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 45.474,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 6,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 8,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 10,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 12,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 15,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 18,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 21,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_01",
+          "face_index": 24,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Nave_Central_Viga_Inv_02": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        2,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18,
+        21,
+        24
+      ],
+      "face_count": 9,
+      "total_up_faces_in_obj": 9,
+      "area_m2": 46.257,
+      "wz_range": [
+        9.34,
+        9.355
+      ],
+      "faces_detail": [
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 2,
+          "area_m2": 45.474,
+          "wz_mean": 9.355,
+          "samples": 48,
+          "clear_50m": 48,
+          "clear_2m": 48,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 45.474,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 6,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 8,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 10,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 12,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 15,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 18,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 21,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_02",
+          "face_index": 24,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Nave_Central_Viga_Inv_03": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        2,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18,
+        21,
+        24
+      ],
+      "face_count": 9,
+      "total_up_faces_in_obj": 9,
+      "area_m2": 46.257,
+      "wz_range": [
+        9.34,
+        9.355
+      ],
+      "faces_detail": [
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 2,
+          "area_m2": 45.474,
+          "wz_mean": 9.355,
+          "samples": 48,
+          "clear_50m": 48,
+          "clear_2m": 48,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 45.474,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 6,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 8,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 10,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 12,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 15,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 18,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 21,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_03",
+          "face_index": 24,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Nave_Central_Viga_Inv_04": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        2,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18,
+        21,
+        24
+      ],
+      "face_count": 9,
+      "total_up_faces_in_obj": 9,
+      "area_m2": 46.257,
+      "wz_range": [
+        9.34,
+        9.355
+      ],
+      "faces_detail": [
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 2,
+          "area_m2": 45.474,
+          "wz_mean": 9.355,
+          "samples": 48,
+          "clear_50m": 48,
+          "clear_2m": 48,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 45.474,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 6,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 8,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 10,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 12,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 15,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 18,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 21,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_04",
+          "face_index": 24,
+          "area_m2": 0.329,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.329,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Nave_Central_Viga_Inv_05": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        2,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18,
+        21,
+        24
+      ],
+      "face_count": 9,
+      "total_up_faces_in_obj": 9,
+      "area_m2": 43.731,
+      "wz_range": [
+        9.34,
+        9.355
+      ],
+      "faces_detail": [
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 2,
+          "area_m2": 42.983,
+          "wz_mean": 9.355,
+          "samples": 47,
+          "clear_50m": 47,
+          "clear_2m": 47,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 42.983,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 6,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 8,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 10,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 12,
+          "area_m2": 0.0,
+          "wz_mean": 9.345,
+          "samples": 7,
+          "clear_50m": 7,
+          "clear_2m": 7,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 15,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 18,
+          "area_m2": 0.311,
+          "wz_mean": 9.347,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.311,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 21,
+          "area_m2": 0.062,
+          "wz_mean": 9.347,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.062,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Nave_Central_Viga_Inv_05",
+          "face_index": 24,
+          "area_m2": 0.311,
+          "wz_mean": 9.347,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.311,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA4_Charlie_Norte_RoofCap": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 2.734,
+      "wz_range": [
+        8.505,
+        8.505
+      ],
+      "faces_detail": [
+        {
+          "object": "PA4_Charlie_Norte_RoofCap",
+          "face_index": 5,
+          "area_m2": 2.734,
+          "wz_mean": 8.505,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 2.734,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Airside_Aula_Eco": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        6,
+        39,
+        46
+      ],
+      "face_count": 3,
+      "total_up_faces_in_obj": 9,
+      "area_m2": 67.734,
+      "wz_range": [
+        8.055,
+        8.055
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 3,
+          "area_m2": 0.5,
+          "wz_mean": 4.555,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 4,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Eco_MuroO_SegEnd",
+            "Eco_PA6_Piso",
+            "PA_Airside_Aula_Eco"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 6,
+          "area_m2": 0.5,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 5,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.5556,
+          "exposed_area_m2": 0.278,
+          "blockers_50m": [
+            "Piso3_Pasarela_Losa",
+            "Piso3_Pasarela_Losa_Tope",
+            "Piso3_Terraza_Sur"
+          ],
+          "included": true
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 15,
+          "area_m2": 0.074,
+          "wz_mean": 4.555,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 4,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Eco_MuroN_Seg1",
+            "Eco_PA6_Piso",
+            "PA_Airside_Aula_Eco"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 24,
+          "area_m2": 0.102,
+          "wz_mean": 4.555,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 4,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Eco_MuroN_Seg1",
+            "Eco_PA6_Piso",
+            "PA_Airside_Aula_Eco"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 31,
+          "area_m2": 0.442,
+          "wz_mean": 5.795,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Eco_StripWin_Derrame_Inf",
+            "PA_Airside_Eco_Vent2_Dintel_Sello",
+            "PA_Airside_Eco_Vent2_Marco"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 32,
+          "area_m2": 0.442,
+          "wz_mean": 5.795,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Airside_Aula_Eco",
+            "PA_Airside_Eco_Vent1_Marco"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 39,
+          "area_m2": 0.442,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.442,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 46,
+          "area_m2": 66.792,
+          "wz_mean": 8.055,
+          "samples": 73,
+          "clear_50m": 73,
+          "clear_2m": 73,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 66.792,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Airside_Aula_Eco",
+          "face_index": 52,
+          "area_m2": 0.12,
+          "wz_mean": 4.725,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Eco_MuroE_Dint_DoorE",
+            "Eco_VestN_Garganta_Dintel"
+          ],
+          "included": false
+        }
+      ]
+    },
+    "PA_Airside_Eco_Vent2_Dintel_Sello": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5,
+        11
+      ],
+      "face_count": 2,
+      "total_up_faces_in_obj": 2,
+      "area_m2": 0.459,
+      "wz_range": [
+        8.055,
+        8.055
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Airside_Eco_Vent2_Dintel_Sello",
+          "face_index": 5,
+          "area_m2": 0.443,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.443,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Airside_Eco_Vent2_Dintel_Sello",
+          "face_index": 11,
+          "area_m2": 0.016,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.016,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Area_Descanso_2_Cubierta": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 28.36,
+      "wz_range": [
+        8.255,
+        8.255
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Area_Descanso_2_Cubierta",
+          "face_index": 5,
+          "area_m2": 28.36,
+          "wz_mean": 8.255,
+          "samples": 33,
+          "clear_50m": 33,
+          "clear_2m": 33,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 28.36,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Bloque_Curvo_Oeste": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        2
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 10,
+      "area_m2": 36.608,
+      "wz_range": [
+        8.255,
+        8.255
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 2,
+          "area_m2": 36.608,
+          "wz_mean": 8.255,
+          "samples": 43,
+          "clear_50m": 19,
+          "clear_2m": 19,
+          "sky_visible_ratio": 0.4419,
+          "exposed_area_m2": 16.175,
+          "blockers_50m": [
+            "PA_Bloque_Retranqueado_Oeste"
+          ],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 20,
+          "area_m2": 16.134,
+          "wz_mean": 4.565,
+          "samples": 29,
+          "clear_50m": 0,
+          "clear_2m": 20,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "M1BK_bk_office_swivel_chair_06",
+            "PA3_Coord_Bolsa_Cubiculo",
+            "PA3_Coord_Cafe_MesaTop",
+            "PA3_Coord_Desk2",
+            "PA3_Coord_Desk3",
+            "PA3_Coord_Desk4"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 29,
+          "area_m2": 0.315,
+          "wz_mean": 5.755,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA3_Coord_Muro_O_NichoBot_Niche1",
+            "PA3_Coord_Muro_O_NichoBot_Niche2",
+            "PA3_Coord_Muro_O_NichoBot_Niche3",
+            "PA3_Coord_Muro_O_NichoFondo_Niche1",
+            "PA3_Coord_Muro_O_NichoFondo_Niche3"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 39,
+          "area_m2": 4.243,
+          "wz_mean": 4.565,
+          "samples": 21,
+          "clear_50m": 0,
+          "clear_2m": 18,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA2_Jef_Desk_Top",
+            "PA2_Jef_Puerta_Entrada_MarcoT",
+            "Techo_Jefatura_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 45,
+          "area_m2": 0.02,
+          "wz_mean": 4.565,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 7,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "SillaEsc_Asiento",
+            "Techo_Jefatura_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 46,
+          "area_m2": 0.146,
+          "wz_mean": 4.565,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 7,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Office Chair.004",
+            "Techo_Jefatura_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 51,
+          "area_m2": 0.581,
+          "wz_mean": 4.565,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 11,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA2_Bano_Muro_Norte_Seg1_Sup",
+            "PA2_Bano_Muro_Oeste_SegEnd_Sup",
+            "Techo_PA2_Bano"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 52,
+          "area_m2": 0.361,
+          "wz_mean": 4.565,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA2_Jef_Muro_E_SegEnd",
+            "Techo_Jefatura_Grid",
+            "Techo_Jefatura_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 57,
+          "area_m2": 0.0,
+          "wz_mean": 4.565,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Bloque_Retranqueado_Base"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Curvo_Oeste",
+          "face_index": 58,
+          "area_m2": 0.411,
+          "wz_mean": 4.565,
+          "samples": 15,
+          "clear_50m": 0,
+          "clear_2m": 12,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "SillaEsc_Asiento",
+            "Techo_Jefatura_Losa"
+          ],
+          "included": false
+        }
+      ]
+    },
+    "PA_Bloque_GNB_NW_Ventanas": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 44.525,
+      "wz_range": [
+        8.105,
+        8.105
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Bloque_GNB_NW_Ventanas",
+          "face_index": 5,
+          "area_m2": 44.525,
+          "wz_mean": 8.105,
+          "samples": 46,
+          "clear_50m": 46,
+          "clear_2m": 46,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 44.525,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Bloque_GNB_Norte": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        1,
+        7,
+        13,
+        25,
+        33,
+        47
+      ],
+      "face_count": 6,
+      "total_up_faces_in_obj": 7,
+      "area_m2": 54.405,
+      "wz_range": [
+        7.705,
+        7.705
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 1,
+          "area_m2": 1.023,
+          "wz_mean": 7.705,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.023,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 7,
+          "area_m2": 0.458,
+          "wz_mean": 7.705,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.458,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 13,
+          "area_m2": 15.586,
+          "wz_mean": 7.705,
+          "samples": 23,
+          "clear_50m": 23,
+          "clear_2m": 23,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 15.586,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 25,
+          "area_m2": 19.482,
+          "wz_mean": 7.705,
+          "samples": 23,
+          "clear_50m": 23,
+          "clear_2m": 23,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 19.482,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 33,
+          "area_m2": 7.757,
+          "wz_mean": 7.705,
+          "samples": 17,
+          "clear_50m": 17,
+          "clear_2m": 17,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 7.757,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 36,
+          "area_m2": 10.099,
+          "wz_mean": 4.485,
+          "samples": 17,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PB_Azotea_Guardia_Central_Alta"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_GNB_Norte",
+          "face_index": 47,
+          "area_m2": 10.099,
+          "wz_mean": 7.705,
+          "samples": 17,
+          "clear_50m": 17,
+          "clear_2m": 17,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 10.099,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Bloque_Oeste_Intermedio": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 28.8,
+      "wz_range": [
+        8.055,
+        8.055
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Bloque_Oeste_Intermedio",
+          "face_index": 5,
+          "area_m2": 28.8,
+          "wz_mean": 8.055,
+          "samples": 34,
+          "clear_50m": 34,
+          "clear_2m": 34,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 28.8,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Bloque_Retranqueado_Oeste": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        11,
+        35,
+        41,
+        47,
+        53,
+        59
+      ],
+      "face_count": 6,
+      "total_up_faces_in_obj": 10,
+      "area_m2": 26.959,
+      "wz_range": [
+        8.355,
+        8.355
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 5,
+          "area_m2": 1.103,
+          "wz_mean": 6.545,
+          "samples": 13,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Bloque_Retranqueado_Oeste",
+            "PA_Ventana_Jefatura_1_Marco"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 11,
+          "area_m2": 1.103,
+          "wz_mean": 8.355,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.103,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 17,
+          "area_m2": 0.283,
+          "wz_mean": 7.065,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Bloque_Retranqueado_Oeste",
+            "Techo_Jefatura_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 23,
+          "area_m2": 0.084,
+          "wz_mean": 7.065,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Bloque_Retranqueado_Oeste",
+            "Techo_Jefatura_Losa",
+            "Techo_PA2_Bano"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 29,
+          "area_m2": 0.239,
+          "wz_mean": 7.065,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Bloque_Retranqueado_Oeste",
+            "Techo_PA2_Bano"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 35,
+          "area_m2": 0.276,
+          "wz_mean": 8.355,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.276,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 41,
+          "area_m2": 0.276,
+          "wz_mean": 8.355,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.276,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 47,
+          "area_m2": 7.452,
+          "wz_mean": 8.355,
+          "samples": 18,
+          "clear_50m": 18,
+          "clear_2m": 18,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 7.452,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 53,
+          "area_m2": 7.038,
+          "wz_mean": 8.355,
+          "samples": 15,
+          "clear_50m": 15,
+          "clear_2m": 15,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 7.038,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Bloque_Retranqueado_Oeste",
+          "face_index": 59,
+          "area_m2": 10.815,
+          "wz_mean": 8.355,
+          "samples": 17,
+          "clear_50m": 17,
+          "clear_2m": 17,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 10.815,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Central_Superior": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 4,
+      "area_m2": 89.516,
+      "wz_range": [
+        9.155,
+        9.155
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Central_Superior",
+          "face_index": 5,
+          "area_m2": 89.516,
+          "wz_mean": 9.155,
+          "samples": 89,
+          "clear_50m": 89,
+          "clear_2m": 89,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 89.516,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Central_Superior",
+          "face_index": 11,
+          "area_m2": 3.315,
+          "wz_mean": 8.245,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Central_Superior"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Central_Superior",
+          "face_index": 17,
+          "area_m2": 1.411,
+          "wz_mean": 8.245,
+          "samples": 13,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Central_Superior"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Central_Superior",
+          "face_index": 23,
+          "area_m2": 0.907,
+          "wz_mean": 8.245,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Central_Superior"
+          ],
+          "included": false
+        }
+      ]
+    },
+    "PA_Central_Transicion_Losa": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 3,
+      "area_m2": 30.14,
+      "wz_range": [
+        8.805,
+        8.805
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Central_Transicion_Losa",
+          "face_index": 5,
+          "area_m2": 30.14,
+          "wz_mean": 8.805,
+          "samples": 37,
+          "clear_50m": 34,
+          "clear_2m": 34,
+          "sky_visible_ratio": 0.9189,
+          "exposed_area_m2": 27.696,
+          "blockers_50m": [
+            "HVAC_Hero_Bastidor_y_Ductos",
+            "HVAC_Hero_Chiller_3Fan"
+          ],
+          "included": true
+        },
+        {
+          "object": "PA_Central_Transicion_Losa",
+          "face_index": 11,
+          "area_m2": 13.262,
+          "wz_mean": 8.245,
+          "samples": 19,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Central_Transicion_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Central_Transicion_Losa",
+          "face_index": 17,
+          "area_m2": 16.878,
+          "wz_mean": 4.56,
+          "samples": 24,
+          "clear_50m": 0,
+          "clear_2m": 20,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int3A_MuroN_Gris",
+            "Int3B_LED_01_Difusor",
+            "Int3B_Pasillo_Techo"
+          ],
+          "included": false
+        }
+      ]
+    },
+    "PA_Charlie_Frente_Sup": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 1.656,
+      "wz_range": [
+        8.505,
+        8.505
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Charlie_Frente_Sup",
+          "face_index": 5,
+          "area_m2": 1.656,
+          "wz_mean": 8.505,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.656,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Charlie_Terraza_Losa": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 24.791,
+      "wz_range": [
+        4.305,
+        4.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Charlie_Terraza_Losa",
+          "face_index": 5,
+          "area_m2": 24.791,
+          "wz_mean": 4.305,
+          "samples": 31,
+          "clear_50m": 31,
+          "clear_2m": 31,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 24.791,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Charlie_Transicion_Talud": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        0
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 2.984,
+      "wz_range": [
+        7.705,
+        8.505
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Charlie_Transicion_Talud",
+          "face_index": 0,
+          "area_m2": 2.984,
+          "wz_mean": 8.105,
+          "samples": 13,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.6923,
+          "exposed_area_m2": 2.066,
+          "blockers_50m": [
+            "Nave_Central_Murete_Este",
+            "PA_Charlie_Transicion_Talud"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PA_Descanso1_Cubierta": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 24.651,
+      "wz_range": [
+        7.705,
+        7.705
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Descanso1_Cubierta",
+          "face_index": 5,
+          "area_m2": 24.651,
+          "wz_mean": 7.705,
+          "samples": 31,
+          "clear_50m": 25,
+          "clear_2m": 25,
+          "sky_visible_ratio": 0.8065,
+          "exposed_area_m2": 19.88,
+          "blockers_50m": [
+            "Nave_Central_Murete_Este",
+            "PA_Charlie_Transicion_Talud"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PA_Descanso1_Terraza_Roja": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 39.855,
+      "wz_range": [
+        4.715,
+        4.715
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Descanso1_Terraza_Roja",
+          "face_index": 5,
+          "area_m2": 39.855,
+          "wz_mean": 4.715,
+          "samples": 45,
+          "clear_50m": 36,
+          "clear_2m": 40,
+          "sky_visible_ratio": 0.8,
+          "exposed_area_m2": 31.884,
+          "blockers_50m": [
+            "PA_Descanso1_Cubierta",
+            "PA_Descanso1_Murete_Albardilla",
+            "Torre_Escalera_Roja_Tramo1"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PA_Espina_Central": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 10,
+      "area_m2": 49.56,
+      "wz_range": [
+        9.305,
+        9.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 5,
+          "area_m2": 49.56,
+          "wz_mean": 9.305,
+          "samples": 56,
+          "clear_50m": 56,
+          "clear_2m": 56,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 49.56,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 11,
+          "area_m2": 0.77,
+          "wz_mean": 8.245,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Espina_Central"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 17,
+          "area_m2": 0.114,
+          "wz_mean": 8.245,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Espina_Central"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 23,
+          "area_m2": 13.68,
+          "wz_mean": 8.245,
+          "samples": 23,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA_Espina_Central"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 29,
+          "area_m2": 14.184,
+          "wz_mean": 4.545,
+          "samples": 23,
+          "clear_50m": 0,
+          "clear_2m": 22,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Drawers.001",
+            "PA4_Charlie_Cierre_Oeste_Ext",
+            "PA4_Charlie_Muro_O_SegEnd",
+            "PA4_Charlie_Puerta_Entrada_Hoja",
+            "PA_Espina_Central",
+            "Techo_cl_PA4_Charlie_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 35,
+          "area_m2": 1.742,
+          "wz_mean": 4.485,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int3A_MuroN_Gris",
+            "Int3A_Vestibulo_Piso"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 41,
+          "area_m2": 12.959,
+          "wz_mean": 4.485,
+          "samples": 21,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int3A_Vestibulo_Piso"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 47,
+          "area_m2": 2.669,
+          "wz_mean": 4.485,
+          "samples": 13,
+          "clear_50m": 0,
+          "clear_2m": 6,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int3A_Vestibulo_Piso",
+            "Int3B_Pasillo_Piso",
+            "Int5A_Pasillo12_Piso_S",
+            "PA_Espina_Central"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 53,
+          "area_m2": 8.26,
+          "wz_mean": 4.485,
+          "samples": 17,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int3A_Umbral_Piso_Sello_L10_6",
+            "Int3A_Vestibulo_Piso",
+            "Int5A_P12_MuroE_S_Gris",
+            "Int5A_Pasillo12_Piso_S"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Espina_Central",
+          "face_index": 59,
+          "area_m2": 6.89,
+          "wz_mean": 4.485,
+          "samples": 15,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int3A_Vestibulo_Piso"
+          ],
+          "included": false
+        }
+      ]
+    },
+    "PA_Espina_Este_Banda_Sup": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 1.189,
+      "wz_range": [
+        9.305,
+        9.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Espina_Este_Banda_Sup",
+          "face_index": 5,
+          "area_m2": 1.189,
+          "wz_mean": 9.305,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.189,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Espina_Este_Norte_Charlie": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        1,
+        19
+      ],
+      "face_count": 2,
+      "total_up_faces_in_obj": 2,
+      "area_m2": 1.254,
+      "wz_range": [
+        9.305,
+        9.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Espina_Este_Norte_Charlie",
+          "face_index": 1,
+          "area_m2": 0.1,
+          "wz_mean": 9.305,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.1,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Espina_Este_Norte_Charlie",
+          "face_index": 19,
+          "area_m2": 1.154,
+          "wz_mean": 9.305,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 1.154,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Espina_Este_Sobre_Pretil": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 0.097,
+      "wz_range": [
+        9.305,
+        9.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Espina_Este_Sobre_Pretil",
+          "face_index": 5,
+          "area_m2": 0.097,
+          "wz_mean": 9.305,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.097,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Este_Aula_Charlie_Cuerpo": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        1,
+        19
+      ],
+      "face_count": 2,
+      "total_up_faces_in_obj": 2,
+      "area_m2": 19.09,
+      "wz_range": [
+        8.505,
+        8.505
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Este_Aula_Charlie_Cuerpo",
+          "face_index": 1,
+          "area_m2": 0.622,
+          "wz_mean": 8.505,
+          "samples": 11,
+          "clear_50m": 11,
+          "clear_2m": 11,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.622,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PA_Este_Aula_Charlie_Cuerpo",
+          "face_index": 19,
+          "area_m2": 18.468,
+          "wz_mean": 8.505,
+          "samples": 25,
+          "clear_50m": 25,
+          "clear_2m": 25,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 18.468,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PA_Galeria_Oeste_Cubierta": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 11.88,
+      "wz_range": [
+        7.705,
+        7.705
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Galeria_Oeste_Cubierta",
+          "face_index": 5,
+          "area_m2": 11.88,
+          "wz_mean": 7.705,
+          "samples": 20,
+          "clear_50m": 19,
+          "clear_2m": 19,
+          "sky_visible_ratio": 0.95,
+          "exposed_area_m2": 11.286,
+          "blockers_50m": [
+            "Nave_Central_Cubierta_Nervada_Losa"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PA_Oeste_Terraza_Bajo_Curva": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 4.017,
+      "wz_range": [
+        4.56,
+        4.56
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Oeste_Terraza_Bajo_Curva",
+          "face_index": 5,
+          "area_m2": 4.017,
+          "wz_mean": 4.56,
+          "samples": 13,
+          "clear_50m": 8,
+          "clear_2m": 13,
+          "sky_visible_ratio": 0.6154,
+          "exposed_area_m2": 2.472,
+          "blockers_50m": [
+            "Int3B_Pasillo_Techo",
+            "PA_Oeste_Curva_Ext_Azul",
+            "Techo_PA_Oeste_Curva"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PA_Oeste_Terraza_Guardia_Fill": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 6.63,
+      "wz_range": [
+        4.56,
+        4.56
+      ],
+      "faces_detail": [
+        {
+          "object": "PA_Oeste_Terraza_Guardia_Fill",
+          "face_index": 5,
+          "area_m2": 6.63,
+          "wz_mean": 4.56,
+          "samples": 15,
+          "clear_50m": 14,
+          "clear_2m": 14,
+          "sky_visible_ratio": 0.9333,
+          "exposed_area_m2": 6.188,
+          "blockers_50m": [
+            "Guardia_Frente_Friso_Sup"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Airside_Norte": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 812.752,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Airside_Norte",
+          "face_index": 5,
+          "area_m2": 812.752,
+          "wz_mean": 4.005,
+          "samples": 97,
+          "clear_50m": 84,
+          "clear_2m": 87,
+          "sky_visible_ratio": 0.866,
+          "exposed_area_m2": 703.827,
+          "blockers_50m": [
+            "Airside_Friso_Superior",
+            "Airside_Norte_Zocalo_Este",
+            "Azotea_Muro_Divisorio_Airside",
+            "PA_Airside_Aula_Eco_Zocalo_Base",
+            "Piso2_Mirador_Entrecalle_6.20",
+            "Torre_Antigua_Nucleo_Int"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Airside_SW_E": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 189.557,
+      "wz_range": [
+        4.155,
+        4.155
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Airside_SW_E",
+          "face_index": 5,
+          "area_m2": 189.557,
+          "wz_mean": 4.155,
+          "samples": 125,
+          "clear_50m": 81,
+          "clear_2m": 124,
+          "sky_visible_ratio": 0.648,
+          "exposed_area_m2": 122.833,
+          "blockers_50m": [
+            "Guardia_2P_Volado_Losa_Inf",
+            "PA_Bloque_GNB_NW_Ventanas",
+            "PA_Bloque_GNB_Norte",
+            "PA_Bloque_Oeste_Intermedio",
+            "PA_Oeste_Interm_Entrecalle_E"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Airside_SW_W": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 135.727,
+      "wz_range": [
+        4.155,
+        4.155
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Airside_SW_W",
+          "face_index": 5,
+          "area_m2": 135.727,
+          "wz_mean": 4.155,
+          "samples": 115,
+          "clear_50m": 63,
+          "clear_2m": 63,
+          "sky_visible_ratio": 0.5478,
+          "exposed_area_m2": 74.355,
+          "blockers_50m": [
+            "Azotea_Equipo_HVAC_03",
+            "Guardia_2P_Volado_Losa_Inf",
+            "Guardia_2P_Volado_Nucleo",
+            "IUAC_LD3_HVAC_Louver_Azotea_Equipo_HVAC_03"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Bahia_Oeste_Media": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 148.639,
+      "wz_range": [
+        4.305,
+        4.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Bahia_Oeste_Media",
+          "face_index": 5,
+          "area_m2": 148.639,
+          "wz_mean": 4.305,
+          "samples": 88,
+          "clear_50m": 79,
+          "clear_2m": 79,
+          "sky_visible_ratio": 0.8977,
+          "exposed_area_m2": 133.437,
+          "blockers_50m": [
+            "Azotea_Canal_Caja_Beige",
+            "Azotea_Canal_Split_Base",
+            "Azotea_Este_Semimuro_Zocalo_Rojo",
+            "Azotea_Este_Zocalo_Oeste_01",
+            "Azotea_HVAC_Oeste_Base_1",
+            "Azotea_HVAC_Oeste_Base_2"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Canal_Norte_Este": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 84.8,
+      "wz_range": [
+        4.305,
+        4.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Canal_Norte_Este",
+          "face_index": 5,
+          "area_m2": 84.8,
+          "wz_mean": 4.305,
+          "samples": 87,
+          "clear_50m": 83,
+          "clear_2m": 83,
+          "sky_visible_ratio": 0.954,
+          "exposed_area_m2": 80.901,
+          "blockers_50m": [
+            "Azotea_Muro_Div_Zocalo"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Este_Baja_y_EsquinaDer": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 96.39,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Este_Baja_y_EsquinaDer",
+          "face_index": 5,
+          "area_m2": 96.39,
+          "wz_mean": 4.005,
+          "samples": 91,
+          "clear_50m": 84,
+          "clear_2m": 84,
+          "sky_visible_ratio": 0.9231,
+          "exposed_area_m2": 88.975,
+          "blockers_50m": [
+            "Azotea_Este_Semimuro_Z2_Centro",
+            "Azotea_Este_Zocalo_L_1",
+            "Azotea_Este_Zocalo_L_2"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Este_Modificada_34v": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        1
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 189.963,
+      "wz_range": [
+        3.995,
+        3.995
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Este_Modificada_34v",
+          "face_index": 1,
+          "area_m2": 189.963,
+          "wz_mean": 3.995,
+          "samples": 110,
+          "clear_50m": 97,
+          "clear_2m": 97,
+          "sky_visible_ratio": 0.8818,
+          "exposed_area_m2": 167.512,
+          "blockers_50m": [
+            "Azotea_Muro_Divisorio_Airside",
+            "IUAC_34v_Coping_u7_u8",
+            "IUAC_34v_Coping_u9_u10",
+            "IUAC_34v_Pretil_Zocalo_Rojo",
+            "PB_Azotea_Canal_Norte_Este"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Este_Sello_Mid_L10_6": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 166.051,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Este_Sello_Mid_L10_6",
+          "face_index": 5,
+          "area_m2": 166.051,
+          "wz_mean": 4.005,
+          "samples": 111,
+          "clear_50m": 92,
+          "clear_2m": 92,
+          "sky_visible_ratio": 0.8288,
+          "exposed_area_m2": 137.627,
+          "blockers_50m": [
+            "Azotea_Este_Semimuro_Z2_Centro",
+            "Azotea_Este_Semimuro_Z3_Este",
+            "Azotea_Este_Zocalo_Centro_02",
+            "IUAC_34v_Coping_u4_u5",
+            "PB_Azotea_Canal_Norte_Este"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Este_Sello_Mid_Sal_L10_6": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 21.735,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Este_Sello_Mid_Sal_L10_6",
+          "face_index": 5,
+          "area_m2": 21.735,
+          "wz_mean": 4.005,
+          "samples": 31,
+          "clear_50m": 29,
+          "clear_2m": 29,
+          "sky_visible_ratio": 0.9355,
+          "exposed_area_m2": 20.333,
+          "blockers_50m": [
+            "IUAC_34v_Coping_u5_u6",
+            "IUAC_34v_Coping_u6_u7"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Este_Sello_SE_L10_6": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 52.805,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Este_Sello_SE_L10_6",
+          "face_index": 5,
+          "area_m2": 52.805,
+          "wz_mean": 4.005,
+          "samples": 56,
+          "clear_50m": 53,
+          "clear_2m": 53,
+          "sky_visible_ratio": 0.9464,
+          "exposed_area_m2": 49.976,
+          "blockers_50m": [
+            "IUAC_34v_Coping_u0_u1",
+            "PB_Losa_Cubierta_Desnivel_Frontal"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Este_Sello_SE_Sal_L10_6": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 15.6,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Este_Sello_SE_Sal_L10_6",
+          "face_index": 5,
+          "area_m2": 15.6,
+          "wz_mean": 4.005,
+          "samples": 21,
+          "clear_50m": 18,
+          "clear_2m": 18,
+          "sky_visible_ratio": 0.8571,
+          "exposed_area_m2": 13.371,
+          "blockers_50m": [
+            "IUAC_34v_Coping_u1_u2",
+            "IUAC_34v_Pretil_Zocalo_Rojo"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Frontal_Zocalo_Sur": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 19.266,
+      "wz_range": [
+        4.715,
+        4.715
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Frontal_Zocalo_Sur",
+          "face_index": 5,
+          "area_m2": 19.266,
+          "wz_mean": 4.715,
+          "samples": 23,
+          "clear_50m": 23,
+          "clear_2m": 23,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 19.266,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Guardia_Central_Alta": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 414.065,
+      "wz_range": [
+        4.555,
+        4.555
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Guardia_Central_Alta",
+          "face_index": 5,
+          "area_m2": 414.065,
+          "wz_mean": 4.555,
+          "samples": 125,
+          "clear_50m": 6,
+          "clear_2m": 112,
+          "sky_visible_ratio": 0.048,
+          "exposed_area_m2": 19.875,
+          "blockers_50m": [
+            "Int3B_Pasillo_Techo",
+            "Int4_GNB_Corr_Techo",
+            "Int4_Galeria_Techo",
+            "M1_Int3B_MuroN_East_Rodapie",
+            "M1_Int4_Vestibulo_Techo",
+            "Murete_Divisor_Gris_Oeste"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Guardia_Frontal_Sur": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 85.293,
+      "wz_range": [
+        4.555,
+        4.555
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Guardia_Frontal_Sur",
+          "face_index": 5,
+          "area_m2": 85.293,
+          "wz_mean": 4.555,
+          "samples": 92,
+          "clear_50m": 89,
+          "clear_2m": 89,
+          "sky_visible_ratio": 0.9674,
+          "exposed_area_m2": 82.512,
+          "blockers_50m": [
+            "Guardia_Muro_Retranqueo_Sup",
+            "PatioAC_Oeste_Murete_Sur",
+            "PatioAC_Oeste_Murete_Sur_Albardilla"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Guardia_Lateral_Oeste": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 70.0,
+      "wz_range": [
+        4.555,
+        4.555
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Guardia_Lateral_Oeste",
+          "face_index": 5,
+          "area_m2": 70.0,
+          "wz_mean": 4.555,
+          "samples": 72,
+          "clear_50m": 59,
+          "clear_2m": 67,
+          "sky_visible_ratio": 0.8194,
+          "exposed_area_m2": 57.361,
+          "blockers_50m": [
+            "Cube.009",
+            "Murete_Patio_AC_Oeste",
+            "PA_Bloque_Oeste_Intermedio"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Azotea_Norte_PatioAC_Enlace": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 15.82,
+      "wz_range": [
+        4.005,
+        4.005
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Azotea_Norte_PatioAC_Enlace",
+          "face_index": 5,
+          "area_m2": 15.82,
+          "wz_mean": 4.005,
+          "samples": 23,
+          "clear_50m": 22,
+          "clear_2m": 22,
+          "sky_visible_ratio": 0.9565,
+          "exposed_area_m2": 15.132,
+          "blockers_50m": [
+            "Plane.090"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_HallAvion_Claraboya_Sofito": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        1,
+        7,
+        13,
+        19
+      ],
+      "face_count": 4,
+      "total_up_faces_in_obj": 4,
+      "area_m2": 14.495,
+      "wz_range": [
+        4.555,
+        4.555
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_HallAvion_Claraboya_Sofito",
+          "face_index": 1,
+          "area_m2": 5.775,
+          "wz_mean": 4.555,
+          "samples": 15,
+          "clear_50m": 10,
+          "clear_2m": 10,
+          "sky_visible_ratio": 0.6667,
+          "exposed_area_m2": 3.85,
+          "blockers_50m": [
+            "PB_HallAvion_Claraboya_Ext_Marco"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_HallAvion_Claraboya_Sofito",
+          "face_index": 7,
+          "area_m2": 5.775,
+          "wz_mean": 4.555,
+          "samples": 15,
+          "clear_50m": 10,
+          "clear_2m": 10,
+          "sky_visible_ratio": 0.6667,
+          "exposed_area_m2": 3.85,
+          "blockers_50m": [
+            "PB_HallAvion_Claraboya_Ext_Marco"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_HallAvion_Claraboya_Sofito",
+          "face_index": 13,
+          "area_m2": 1.395,
+          "wz_mean": 4.555,
+          "samples": 11,
+          "clear_50m": 6,
+          "clear_2m": 6,
+          "sky_visible_ratio": 0.5455,
+          "exposed_area_m2": 0.761,
+          "blockers_50m": [
+            "PB_HallAvion_Claraboya_Ext_Marco"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_HallAvion_Claraboya_Sofito",
+          "face_index": 19,
+          "area_m2": 1.55,
+          "wz_mean": 4.555,
+          "samples": 11,
+          "clear_50m": 6,
+          "clear_2m": 6,
+          "sky_visible_ratio": 0.5455,
+          "exposed_area_m2": 0.845,
+          "blockers_50m": [
+            "PB_HallAvion_Claraboya_Ext_Marco"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "PB_Losa_Cubierta_Desnivel_Frontal": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "face_count": 8,
+      "total_up_faces_in_obj": 8,
+      "area_m2": 106.804,
+      "wz_range": [
+        4.555,
+        4.555
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 0,
+          "area_m2": 26.11,
+          "wz_mean": 4.555,
+          "samples": 34,
+          "clear_50m": 21,
+          "clear_2m": 21,
+          "sky_visible_ratio": 0.6176,
+          "exposed_area_m2": 16.126,
+          "blockers_50m": [
+            "Azotea_HVAC_Frontal_Zocalo",
+            "PB_Azotea_Frontal_Zocalo_Sur"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 2,
+          "area_m2": 17.843,
+          "wz_mean": 4.555,
+          "samples": 25,
+          "clear_50m": 24,
+          "clear_2m": 24,
+          "sky_visible_ratio": 0.96,
+          "exposed_area_m2": 17.129,
+          "blockers_50m": [
+            "Azotea_Frontal_Caja_EMT"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 4,
+          "area_m2": 0.218,
+          "wz_mean": 4.555,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.218,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 6,
+          "area_m2": 54.326,
+          "wz_mean": 4.555,
+          "samples": 56,
+          "clear_50m": 39,
+          "clear_2m": 39,
+          "sky_visible_ratio": 0.6964,
+          "exposed_area_m2": 37.834,
+          "blockers_50m": [
+            "Azotea_HVAC_Frontal_Caja",
+            "IUAC_LD3_HVAC_Louver_Azotea_HVAC_Frontal_Caja",
+            "PB_Azotea_Frontal_Zocalo_Sur"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 8,
+          "area_m2": 0.454,
+          "wz_mean": 4.555,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.454,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 10,
+          "area_m2": 4.642,
+          "wz_mean": 4.555,
+          "samples": 13,
+          "clear_50m": 10,
+          "clear_2m": 10,
+          "sky_visible_ratio": 0.7692,
+          "exposed_area_m2": 3.571,
+          "blockers_50m": [
+            "PB_Azotea_Frontal_Zocalo_Sur"
+          ],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 12,
+          "area_m2": 3.172,
+          "wz_mean": 4.555,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 3.172,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+          "face_index": 14,
+          "area_m2": 0.039,
+          "wz_mean": 4.555,
+          "samples": 9,
+          "clear_50m": 9,
+          "clear_2m": 9,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 0.039,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PB_Losa_Cubierta_Desnivel_Frontal_O": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 4.706,
+      "wz_range": [
+        4.305,
+        4.305
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Losa_Cubierta_Desnivel_Frontal_O",
+          "face_index": 5,
+          "area_m2": 4.706,
+          "wz_mean": 4.305,
+          "samples": 13,
+          "clear_50m": 13,
+          "clear_2m": 13,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 4.706,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "PB_Losa_Cubierta_Principal": {
+      "collection": "05_Ext_Fachada_Airside",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "face_indices": [
+        1
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 3103.417,
+      "wz_range": [
+        3.855,
+        3.855
+      ],
+      "faces_detail": [
+        {
+          "object": "PB_Losa_Cubierta_Principal",
+          "face_index": 1,
+          "area_m2": 3103.417,
+          "wz_mean": 3.855,
+          "samples": 109,
+          "clear_50m": 6,
+          "clear_2m": 7,
+          "sky_visible_ratio": 0.055,
+          "exposed_area_m2": 170.83,
+          "blockers_50m": [
+            "Airside_SW_Pretil_Muro2",
+            "Azotea_Muro_Divisorio_Airside",
+            "Guardia_2P_Volado_Losa_Inf",
+            "Int3B_Pasillo_Piso",
+            "Int5A_Pasillo12_Piso_N",
+            "Nave_Central_Cubierta_Nervada_Losa"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "Piso2_Base_Bloque": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        7,
+        16,
+        22,
+        25,
+        34
+      ],
+      "face_count": 5,
+      "total_up_faces_in_obj": 12,
+      "area_m2": 26.04,
+      "wz_range": [
+        8.105,
+        8.105
+      ],
+      "faces_detail": [
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 3,
+          "area_m2": 26.04,
+          "wz_mean": 4.54,
+          "samples": 31,
+          "clear_50m": 0,
+          "clear_2m": 12,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int5A_Pasillo12_Techo_S",
+            "PA5A_Dep2_MuroE_SegEnd",
+            "Piso2_Base_Bloque",
+            "fl_dep1",
+            "fl_dep2"
+          ],
+          "included": false
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 7,
+          "area_m2": 9.744,
+          "wz_mean": 8.105,
+          "samples": 19,
+          "clear_50m": 14,
+          "clear_2m": 18,
+          "sky_visible_ratio": 0.7368,
+          "exposed_area_m2": 7.18,
+          "blockers_50m": [
+            "Nave_Murete_Tuberia_Verde",
+            "Torre_Escalera_Roja_Tramo2"
+          ],
+          "included": true
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 16,
+          "area_m2": 0.588,
+          "wz_mean": 8.105,
+          "samples": 11,
+          "clear_50m": 8,
+          "clear_2m": 8,
+          "sky_visible_ratio": 0.7273,
+          "exposed_area_m2": 0.428,
+          "blockers_50m": [
+            "Piso2_Jaula_Seguridad_Roja"
+          ],
+          "included": true
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 22,
+          "area_m2": 0.374,
+          "wz_mean": 8.105,
+          "samples": 11,
+          "clear_50m": 10,
+          "clear_2m": 10,
+          "sky_visible_ratio": 0.9091,
+          "exposed_area_m2": 0.34,
+          "blockers_50m": [
+            "Piso2_Jaula_Seguridad_Roja"
+          ],
+          "included": true
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 25,
+          "area_m2": 8.078,
+          "wz_mean": 8.105,
+          "samples": 17,
+          "clear_50m": 7,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.4118,
+          "exposed_area_m2": 3.326,
+          "blockers_50m": [
+            "Piso2_Puerta_Interior_Plataforma",
+            "Torre_Escalera_Roja_Tramo2"
+          ],
+          "included": true
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 34,
+          "area_m2": 7.256,
+          "wz_mean": 8.105,
+          "samples": 17,
+          "clear_50m": 17,
+          "clear_2m": 17,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 7.256,
+          "blockers_50m": [],
+          "included": true
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 37,
+          "area_m2": 0.091,
+          "wz_mean": 7.325,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA5A_Dep1_MuroE_Seg1_Sup",
+            "Piso2_Base_Bloque",
+            "Techo_Dep1"
+          ],
+          "included": false
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 43,
+          "area_m2": 0.371,
+          "wz_mean": 7.325,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Piso2_Base_Bloque",
+            "Techo_Dep1"
+          ],
+          "included": false
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 55,
+          "area_m2": 0.126,
+          "wz_mean": 7.325,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA5A_Dep1_MuroE_Dint_WinE",
+            "Piso2_Base_Bloque"
+          ],
+          "included": false
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 61,
+          "area_m2": 0.37,
+          "wz_mean": 7.325,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "PA5A_Dep1_MuroS_SegEnd_Sup",
+            "Piso2_Base_Bloque"
+          ],
+          "included": false
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 67,
+          "area_m2": 0.296,
+          "wz_mean": 7.325,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Piso2_Base_Bloque"
+          ],
+          "included": false
+        },
+        {
+          "object": "Piso2_Base_Bloque",
+          "face_index": 79,
+          "area_m2": 7.696,
+          "wz_mean": 7.325,
+          "samples": 17,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Piso2_Base_Bloque"
+          ],
+          "included": false
+        }
+      ]
+    },
+    "Piso2_Mirador_Losa": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        1
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 23.223,
+      "wz_range": [
+        8.145,
+        8.145
+      ],
+      "faces_detail": [
+        {
+          "object": "Piso2_Mirador_Losa",
+          "face_index": 1,
+          "area_m2": 23.223,
+          "wz_mean": 8.145,
+          "samples": 40,
+          "clear_50m": 39,
+          "clear_2m": 39,
+          "sky_visible_ratio": 0.975,
+          "exposed_area_m2": 22.643,
+          "blockers_50m": [
+            "Piso2_Mirador_Barandal"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "Piso3_Pasarela_Losa_Tope": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 47.27,
+      "wz_range": [
+        13.205,
+        13.205
+      ],
+      "faces_detail": [
+        {
+          "object": "Piso3_Pasarela_Losa_Tope",
+          "face_index": 5,
+          "area_m2": 47.27,
+          "wz_mean": 13.205,
+          "samples": 51,
+          "clear_50m": 19,
+          "clear_2m": 25,
+          "sky_visible_ratio": 0.3725,
+          "exposed_area_m2": 17.61,
+          "blockers_50m": [
+            "M2_Sim_Cajon_Puerta_Oeste",
+            "TWR_Base_Este",
+            "TWR_Base_Norte",
+            "TWR_Base_Oeste_Norte",
+            "TWR_Base_Sur",
+            "TWR_Carpinteria_Roja"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "Piso3_Terraza_Sur": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        5
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 16.64,
+      "wz_range": [
+        11.905,
+        11.905
+      ],
+      "faces_detail": [
+        {
+          "object": "Piso3_Terraza_Sur",
+          "face_index": 5,
+          "area_m2": 16.64,
+          "wz_mean": 11.905,
+          "samples": 21,
+          "clear_50m": 19,
+          "clear_2m": 19,
+          "sky_visible_ratio": 0.9048,
+          "exposed_area_m2": 15.055,
+          "blockers_50m": [
+            "Piso3_Escalera_Metalica"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "TWR_Cornisa_Roja": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        2
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 29.062,
+      "wz_range": [
+        16.655,
+        16.655
+      ],
+      "faces_detail": [
+        {
+          "object": "TWR_Cornisa_Roja",
+          "face_index": 2,
+          "area_m2": 29.062,
+          "wz_mean": 16.655,
+          "samples": 37,
+          "clear_50m": 36,
+          "clear_2m": 36,
+          "sky_visible_ratio": 0.973,
+          "exposed_area_m2": 28.277,
+          "blockers_50m": [
+            "TWR_Antenas_Mastiles"
+          ],
+          "included": true
+        }
+      ]
+    },
+    "Techo_PA_Oeste_Curva": {
+      "collection": "03_Ext_Cuerpo_Central_BAER",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "face_indices": [
+        1
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 2.888,
+      "wz_range": [
+        8.257,
+        8.257
+      ],
+      "faces_detail": [
+        {
+          "object": "Techo_PA_Oeste_Curva",
+          "face_index": 1,
+          "area_m2": 2.888,
+          "wz_mean": 8.257,
+          "samples": 21,
+          "clear_50m": 21,
+          "clear_2m": 21,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 2.888,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    },
+    "Torre_Losa_Azotea": {
+      "collection": "02_Ext_Torre_Vidrio_y_TWR",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "face_indices": [
+        1
+      ],
+      "face_count": 1,
+      "total_up_faces_in_obj": 1,
+      "area_m2": 21.764,
+      "wz_range": [
+        9.303,
+        9.303
+      ],
+      "faces_detail": [
+        {
+          "object": "Torre_Losa_Azotea",
+          "face_index": 1,
+          "area_m2": 21.764,
+          "wz_mean": 9.303,
+          "samples": 38,
+          "clear_50m": 38,
+          "clear_2m": 38,
+          "sky_visible_ratio": 1.0,
+          "exposed_area_m2": 21.764,
+          "blockers_50m": [],
+          "included": true
+        }
+      ]
+    }
+  },
+  "excluded_objects": [
+    {
+      "name": "Airside_HVAC_Zocalo_01",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 4.4,
+      "vert_area_m2": 1.512,
+      "reason": "excluded_zocalo"
+    },
+    {
+      "name": "Airside_HVAC_Zocalo_02",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.68,
+      "vert_area_m2": 0.728,
+      "reason": "excluded_zocalo"
+    },
+    {
+      "name": "Azotea_Canal_Tuberias_Tacos",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 5,
+      "up_area_m2": 0.128,
+      "vert_area_m2": 0.448,
+      "reason": "excluded_azotea_soporte_hvac"
+    },
+    {
+      "name": "Azotea_Este_Semimuro_Zocalo_Rojo",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 6,
+      "up_area_m2": 1.429,
+      "vert_area_m2": 17.174,
+      "reason": "excluded_zocalo"
+    },
+    {
+      "name": "Azotea_Frontal_Conduit_Tacos",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 4,
+      "up_area_m2": 0.043,
+      "vert_area_m2": 0.218,
+      "reason": "excluded_azotea_soporte_hvac"
+    },
+    {
+      "name": "Azotea_HVAC_Frontal_Zocalo",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.61,
+      "vert_area_m2": 1.17,
+      "reason": "excluded_zocalo"
+    },
+    {
+      "name": "Azotea_HVAC_Oeste_Base_1",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.63,
+      "vert_area_m2": 0.925,
+      "reason": "excluded_azotea_soporte_hvac"
+    },
+    {
+      "name": "Azotea_HVAC_Oeste_Base_2",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.63,
+      "vert_area_m2": 0.925,
+      "reason": "excluded_azotea_soporte_hvac"
+    },
+    {
+      "name": "Azotea_Muro_Div_Zocalo",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 6.492,
+      "vert_area_m2": 8.316,
+      "reason": "excluded_zocalo"
+    },
+    {
+      "name": "BAER_Portico_Techo_Trasero",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        2
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 16.368,
+      "vert_area_m2": 0.0,
+      "reason": "occluded_by_upper_structure_50m",
+      "faces_detail": [
+        {
+          "object": "BAER_Portico_Techo_Trasero",
+          "face_index": 5,
+          "area_m2": 16.368,
+          "wz_mean": 3.685,
+          "samples": 25,
+          "clear_50m": 0,
+          "clear_2m": 0,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "BAER_Marquesina_Cuerpo"
+          ],
+          "included": false
+        }
+      ]
+    },
+    {
+      "name": "Contexto_Garita_Oeste_Techo_Top",
+      "collections": [
+        "06_Ext_Vialidad_y_Entorno"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 11.962,
+      "vert_area_m2": 1.107,
+      "reason": "outside_allowed_cols:['06_Ext_Vialidad_y_Entorno']"
+    },
+    {
+      "name": "IUAC_34v_Pretil_Zocalo_Rojo",
+      "collections": [
+        "Fachada_Este_34v_Modificada"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 14,
+      "up_area_m2": 3.667,
+      "vert_area_m2": 39.251,
+      "reason": "excluded_exact"
+    },
+    {
+      "name": "IUAC_Pretil_Zocalo_Rojo",
+      "collections": [
+        "01_Ext_Ala_Derecha_IUAC"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.278,
+      "vert_area_m2": 2.233,
+      "reason": "excluded_exact"
+    },
+    {
+      "name": "IUAC_SE_Alero_Zocalo_Rojo",
+      "collections": [
+        "Fachada_Este_34v_Modificada"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 2,
+      "up_area_m2": 0.208,
+      "vert_area_m2": 2.234,
+      "reason": "excluded_exact"
+    },
+    {
+      "name": "Nave_Central_Tragaluces_Pilastras_Este",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 12,
+      "up_area_m2": 0.389,
+      "vert_area_m2": 3.629,
+      "reason": "excluded_nave_pilastras"
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_01_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734,
+      "reason": "excluded_nave_viga_inv"
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_02_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734,
+      "reason": "excluded_nave_viga_inv"
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_03_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734,
+      "reason": "excluded_nave_viga_inv"
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_04_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734,
+      "reason": "excluded_nave_viga_inv"
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_05_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 35.136,
+      "vert_area_m2": 14.146,
+      "reason": "excluded_nave_viga_inv"
+    },
+    {
+      "name": "PA_Area_Descanso_2_Losa",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 28.0,
+      "vert_area_m2": 22.72,
+      "reason": "occluded_by_upper_structure_50m",
+      "faces_detail": [
+        {
+          "object": "PA_Area_Descanso_2_Losa",
+          "face_index": 5,
+          "area_m2": 28.0,
+          "wz_mean": 4.715,
+          "samples": 35,
+          "clear_50m": 0,
+          "clear_2m": 31,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int5B_Banca_LED_02_Difusor",
+            "Int5B_Banca_MuroN_Blanco_Inf",
+            "Int5B_Banca_Techo",
+            "Int5B_Banca_Turquesa_Asiento_1",
+            "Int5B_Mueble_Bajo_Blanco",
+            "PA_Area_Descanso_2_Antepecho_S"
+          ],
+          "included": false
+        }
+      ]
+    },
+    {
+      "name": "PA_Descanso1_Borde_Impermeable",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.635,
+      "vert_area_m2": 0.532,
+      "reason": "occluded_by_upper_structure_50m",
+      "faces_detail": [
+        {
+          "object": "PA_Descanso1_Borde_Impermeable",
+          "face_index": 5,
+          "area_m2": 0.635,
+          "wz_mean": 4.55,
+          "samples": 11,
+          "clear_50m": 0,
+          "clear_2m": 5,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Int5A_Pasillo12_Techo_S",
+            "PA_Descanso1_Reja_Norte",
+            "PA_Descanso1_Terraza_Roja"
+          ],
+          "included": false
+        }
+      ]
+    },
+    {
+      "name": "PA_Eco_Torre_Sello_Junta_Ext",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 3,
+      "up_area_m2": 0.95,
+      "vert_area_m2": 0.0,
+      "reason": "occluded_by_upper_structure_50m",
+      "faces_detail": [
+        {
+          "object": "PA_Eco_Torre_Sello_Junta_Ext",
+          "face_index": 5,
+          "area_m2": 0.313,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Piso3_Pasarela_Losa",
+            "Piso3_Terraza_Sur"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Eco_Torre_Sello_Junta_Ext",
+          "face_index": 11,
+          "area_m2": 0.408,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Piso3_Pasarela_Losa"
+          ],
+          "included": false
+        },
+        {
+          "object": "PA_Eco_Torre_Sello_Junta_Ext",
+          "face_index": 23,
+          "area_m2": 0.228,
+          "wz_mean": 8.055,
+          "samples": 9,
+          "clear_50m": 0,
+          "clear_2m": 9,
+          "sky_visible_ratio": 0.0,
+          "exposed_area_m2": 0.0,
+          "blockers_50m": [
+            "Piso3_Pasarela_Losa"
+          ],
+          "included": false
+        }
+      ]
+    },
+    {
+      "name": "PB_HallAvion_Claraboya_Ext_Marco",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 4,
+      "up_area_m2": 3.874,
+      "vert_area_m2": 4.822,
+      "reason": "excluded_exact"
+    },
+    {
+      "name": "TWR_Puerta_Umbral",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.208,
+      "vert_area_m2": 0.059,
+      "reason": "excluded_exact"
+    },
+    {
+      "name": "Torre_Antigua_Este_Corb_N",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.779,
+      "vert_area_m2": 0.0,
+      "reason": "excluded_torre_antigua_corb"
+    },
+    {
+      "name": "Torre_Antigua_Nucleo_Corb_N",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 42.486,
+      "vert_area_m2": 0.0,
+      "reason": "excluded_torre_antigua_corb"
+    },
+    {
+      "name": "Torre_Antigua_Nucleo_Int",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 13,
+      "up_area_m2": 119.979,
+      "vert_area_m2": 0.0,
+      "reason": "excluded_exact"
+    }
+  ],
+  "mixed_faces_audit": [
+    {
+      "object": "Central_PB_Alero_Izq",
+      "face_index": 5,
+      "area_m2": 65.792,
+      "wz_mean": 3.585,
+      "samples": 70,
+      "clear_50m": 49,
+      "clear_2m": 49,
+      "sky_visible_ratio": 0.7,
+      "exposed_area_m2": 46.054,
+      "blockers_50m": [
+        "PA2_Bano_Piso",
+        "PA_Central_Base",
+        "PA_Central_HVAC_PB_Ducto",
+        "PA_Central_HVAC_PB_Izq",
+        "PA_Oeste_Conduit_TramoY_01",
+        "fl_pa2_jefatura"
+      ],
+      "included": true
+    },
+    {
+      "object": "Nave_Central_Cubierta_Nervada_Losa",
+      "face_index": 5,
+      "area_m2": 281.16,
+      "wz_mean": 8.805,
+      "samples": 125,
+      "clear_50m": 23,
+      "clear_2m": 23,
+      "sky_visible_ratio": 0.184,
+      "exposed_area_m2": 51.733,
+      "blockers_50m": [
+        "Nave_Central_Viga_Inv_01",
+        "Nave_Central_Viga_Inv_01_Alma",
+        "Nave_Central_Viga_Inv_02",
+        "Nave_Central_Viga_Inv_02_Alma",
+        "Nave_Central_Viga_Inv_03",
+        "Nave_Central_Viga_Inv_03_Alma"
+      ],
+      "included": true
+    },
+    {
+      "object": "PA_Airside_Aula_Eco",
+      "face_index": 6,
+      "area_m2": 0.5,
+      "wz_mean": 8.055,
+      "samples": 9,
+      "clear_50m": 5,
+      "clear_2m": 9,
+      "sky_visible_ratio": 0.5556,
+      "exposed_area_m2": 0.278,
+      "blockers_50m": [
+        "Piso3_Pasarela_Losa",
+        "Piso3_Pasarela_Losa_Tope",
+        "Piso3_Terraza_Sur"
+      ],
+      "included": true
+    },
+    {
+      "object": "PA_Bloque_Curvo_Oeste",
+      "face_index": 2,
+      "area_m2": 36.608,
+      "wz_mean": 8.255,
+      "samples": 43,
+      "clear_50m": 19,
+      "clear_2m": 19,
+      "sky_visible_ratio": 0.4419,
+      "exposed_area_m2": 16.175,
+      "blockers_50m": [
+        "PA_Bloque_Retranqueado_Oeste"
+      ],
+      "included": true
+    },
+    {
+      "object": "PA_Charlie_Transicion_Talud",
+      "face_index": 0,
+      "area_m2": 2.984,
+      "wz_mean": 8.105,
+      "samples": 13,
+      "clear_50m": 9,
+      "clear_2m": 9,
+      "sky_visible_ratio": 0.6923,
+      "exposed_area_m2": 2.066,
+      "blockers_50m": [
+        "Nave_Central_Murete_Este",
+        "PA_Charlie_Transicion_Talud"
+      ],
+      "included": true
+    },
+    {
+      "object": "PA_Descanso1_Cubierta",
+      "face_index": 5,
+      "area_m2": 24.651,
+      "wz_mean": 7.705,
+      "samples": 31,
+      "clear_50m": 25,
+      "clear_2m": 25,
+      "sky_visible_ratio": 0.8065,
+      "exposed_area_m2": 19.88,
+      "blockers_50m": [
+        "Nave_Central_Murete_Este",
+        "PA_Charlie_Transicion_Talud"
+      ],
+      "included": true
+    },
+    {
+      "object": "PA_Descanso1_Terraza_Roja",
+      "face_index": 5,
+      "area_m2": 39.855,
+      "wz_mean": 4.715,
+      "samples": 45,
+      "clear_50m": 36,
+      "clear_2m": 40,
+      "sky_visible_ratio": 0.8,
+      "exposed_area_m2": 31.884,
+      "blockers_50m": [
+        "PA_Descanso1_Cubierta",
+        "PA_Descanso1_Murete_Albardilla",
+        "Torre_Escalera_Roja_Tramo1"
+      ],
+      "included": true
+    },
+    {
+      "object": "PA_Oeste_Terraza_Bajo_Curva",
+      "face_index": 5,
+      "area_m2": 4.017,
+      "wz_mean": 4.56,
+      "samples": 13,
+      "clear_50m": 8,
+      "clear_2m": 13,
+      "sky_visible_ratio": 0.6154,
+      "exposed_area_m2": 2.472,
+      "blockers_50m": [
+        "Int3B_Pasillo_Techo",
+        "PA_Oeste_Curva_Ext_Azul",
+        "Techo_PA_Oeste_Curva"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Azotea_Airside_SW_E",
+      "face_index": 5,
+      "area_m2": 189.557,
+      "wz_mean": 4.155,
+      "samples": 125,
+      "clear_50m": 81,
+      "clear_2m": 124,
+      "sky_visible_ratio": 0.648,
+      "exposed_area_m2": 122.833,
+      "blockers_50m": [
+        "Guardia_2P_Volado_Losa_Inf",
+        "PA_Bloque_GNB_NW_Ventanas",
+        "PA_Bloque_GNB_Norte",
+        "PA_Bloque_Oeste_Intermedio",
+        "PA_Oeste_Interm_Entrecalle_E"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Azotea_Airside_SW_W",
+      "face_index": 5,
+      "area_m2": 135.727,
+      "wz_mean": 4.155,
+      "samples": 115,
+      "clear_50m": 63,
+      "clear_2m": 63,
+      "sky_visible_ratio": 0.5478,
+      "exposed_area_m2": 74.355,
+      "blockers_50m": [
+        "Azotea_Equipo_HVAC_03",
+        "Guardia_2P_Volado_Losa_Inf",
+        "Guardia_2P_Volado_Nucleo",
+        "IUAC_LD3_HVAC_Louver_Azotea_Equipo_HVAC_03"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Azotea_Este_Sello_Mid_L10_6",
+      "face_index": 5,
+      "area_m2": 166.051,
+      "wz_mean": 4.005,
+      "samples": 111,
+      "clear_50m": 92,
+      "clear_2m": 92,
+      "sky_visible_ratio": 0.8288,
+      "exposed_area_m2": 137.627,
+      "blockers_50m": [
+        "Azotea_Este_Semimuro_Z2_Centro",
+        "Azotea_Este_Semimuro_Z3_Este",
+        "Azotea_Este_Zocalo_Centro_02",
+        "IUAC_34v_Coping_u4_u5",
+        "PB_Azotea_Canal_Norte_Este"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Azotea_Guardia_Central_Alta",
+      "face_index": 5,
+      "area_m2": 414.065,
+      "wz_mean": 4.555,
+      "samples": 125,
+      "clear_50m": 6,
+      "clear_2m": 112,
+      "sky_visible_ratio": 0.048,
+      "exposed_area_m2": 19.875,
+      "blockers_50m": [
+        "Int3B_Pasillo_Techo",
+        "Int4_GNB_Corr_Techo",
+        "Int4_Galeria_Techo",
+        "M1_Int3B_MuroN_East_Rodapie",
+        "M1_Int4_Vestibulo_Techo",
+        "Murete_Divisor_Gris_Oeste"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Azotea_Guardia_Lateral_Oeste",
+      "face_index": 5,
+      "area_m2": 70.0,
+      "wz_mean": 4.555,
+      "samples": 72,
+      "clear_50m": 59,
+      "clear_2m": 67,
+      "sky_visible_ratio": 0.8194,
+      "exposed_area_m2": 57.361,
+      "blockers_50m": [
+        "Cube.009",
+        "Murete_Patio_AC_Oeste",
+        "PA_Bloque_Oeste_Intermedio"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_HallAvion_Claraboya_Sofito",
+      "face_index": 1,
+      "area_m2": 5.775,
+      "wz_mean": 4.555,
+      "samples": 15,
+      "clear_50m": 10,
+      "clear_2m": 10,
+      "sky_visible_ratio": 0.6667,
+      "exposed_area_m2": 3.85,
+      "blockers_50m": [
+        "PB_HallAvion_Claraboya_Ext_Marco"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_HallAvion_Claraboya_Sofito",
+      "face_index": 7,
+      "area_m2": 5.775,
+      "wz_mean": 4.555,
+      "samples": 15,
+      "clear_50m": 10,
+      "clear_2m": 10,
+      "sky_visible_ratio": 0.6667,
+      "exposed_area_m2": 3.85,
+      "blockers_50m": [
+        "PB_HallAvion_Claraboya_Ext_Marco"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_HallAvion_Claraboya_Sofito",
+      "face_index": 13,
+      "area_m2": 1.395,
+      "wz_mean": 4.555,
+      "samples": 11,
+      "clear_50m": 6,
+      "clear_2m": 6,
+      "sky_visible_ratio": 0.5455,
+      "exposed_area_m2": 0.761,
+      "blockers_50m": [
+        "PB_HallAvion_Claraboya_Ext_Marco"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_HallAvion_Claraboya_Sofito",
+      "face_index": 19,
+      "area_m2": 1.55,
+      "wz_mean": 4.555,
+      "samples": 11,
+      "clear_50m": 6,
+      "clear_2m": 6,
+      "sky_visible_ratio": 0.5455,
+      "exposed_area_m2": 0.845,
+      "blockers_50m": [
+        "PB_HallAvion_Claraboya_Ext_Marco"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+      "face_index": 0,
+      "area_m2": 26.11,
+      "wz_mean": 4.555,
+      "samples": 34,
+      "clear_50m": 21,
+      "clear_2m": 21,
+      "sky_visible_ratio": 0.6176,
+      "exposed_area_m2": 16.126,
+      "blockers_50m": [
+        "Azotea_HVAC_Frontal_Zocalo",
+        "PB_Azotea_Frontal_Zocalo_Sur"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+      "face_index": 6,
+      "area_m2": 54.326,
+      "wz_mean": 4.555,
+      "samples": 56,
+      "clear_50m": 39,
+      "clear_2m": 39,
+      "sky_visible_ratio": 0.6964,
+      "exposed_area_m2": 37.834,
+      "blockers_50m": [
+        "Azotea_HVAC_Frontal_Caja",
+        "IUAC_LD3_HVAC_Louver_Azotea_HVAC_Frontal_Caja",
+        "PB_Azotea_Frontal_Zocalo_Sur"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Losa_Cubierta_Desnivel_Frontal",
+      "face_index": 10,
+      "area_m2": 4.642,
+      "wz_mean": 4.555,
+      "samples": 13,
+      "clear_50m": 10,
+      "clear_2m": 10,
+      "sky_visible_ratio": 0.7692,
+      "exposed_area_m2": 3.571,
+      "blockers_50m": [
+        "PB_Azotea_Frontal_Zocalo_Sur"
+      ],
+      "included": true
+    },
+    {
+      "object": "PB_Losa_Cubierta_Principal",
+      "face_index": 1,
+      "area_m2": 3103.417,
+      "wz_mean": 3.855,
+      "samples": 109,
+      "clear_50m": 6,
+      "clear_2m": 7,
+      "sky_visible_ratio": 0.055,
+      "exposed_area_m2": 170.83,
+      "blockers_50m": [
+        "Airside_SW_Pretil_Muro2",
+        "Azotea_Muro_Divisorio_Airside",
+        "Guardia_2P_Volado_Losa_Inf",
+        "Int3B_Pasillo_Piso",
+        "Int5A_Pasillo12_Piso_N",
+        "Nave_Central_Cubierta_Nervada_Losa"
+      ],
+      "included": true
+    },
+    {
+      "object": "Piso2_Base_Bloque",
+      "face_index": 7,
+      "area_m2": 9.744,
+      "wz_mean": 8.105,
+      "samples": 19,
+      "clear_50m": 14,
+      "clear_2m": 18,
+      "sky_visible_ratio": 0.7368,
+      "exposed_area_m2": 7.18,
+      "blockers_50m": [
+        "Nave_Murete_Tuberia_Verde",
+        "Torre_Escalera_Roja_Tramo2"
+      ],
+      "included": true
+    },
+    {
+      "object": "Piso2_Base_Bloque",
+      "face_index": 16,
+      "area_m2": 0.588,
+      "wz_mean": 8.105,
+      "samples": 11,
+      "clear_50m": 8,
+      "clear_2m": 8,
+      "sky_visible_ratio": 0.7273,
+      "exposed_area_m2": 0.428,
+      "blockers_50m": [
+        "Piso2_Jaula_Seguridad_Roja"
+      ],
+      "included": true
+    },
+    {
+      "object": "Piso2_Base_Bloque",
+      "face_index": 25,
+      "area_m2": 8.078,
+      "wz_mean": 8.105,
+      "samples": 17,
+      "clear_50m": 7,
+      "clear_2m": 9,
+      "sky_visible_ratio": 0.4118,
+      "exposed_area_m2": 3.326,
+      "blockers_50m": [
+        "Piso2_Puerta_Interior_Plataforma",
+        "Torre_Escalera_Roja_Tramo2"
+      ],
+      "included": true
+    },
+    {
+      "object": "Piso3_Pasarela_Losa_Tope",
+      "face_index": 5,
+      "area_m2": 47.27,
+      "wz_mean": 13.205,
+      "samples": 51,
+      "clear_50m": 19,
+      "clear_2m": 25,
+      "sky_visible_ratio": 0.3725,
+      "exposed_area_m2": 17.61,
+      "blockers_50m": [
+        "M2_Sim_Cajon_Puerta_Oeste",
+        "TWR_Base_Este",
+        "TWR_Base_Norte",
+        "TWR_Base_Oeste_Norte",
+        "TWR_Base_Sur",
+        "TWR_Carpinteria_Roja"
+      ],
+      "included": true
+    }
+  ],
+  "all_users": [
+    {
+      "name": "Airside_HVAC_Zocalo_01",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 4.4,
+      "vert_area_m2": 1.512
+    },
+    {
+      "name": "Airside_HVAC_Zocalo_02",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.68,
+      "vert_area_m2": 0.728
+    },
+    {
+      "name": "Airside_Norte_Zocalo_Este",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.52,
+      "vert_area_m2": 1.536
+    },
+    {
+      "name": "Azotea_Canal_Tuberias_Tacos",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 5,
+      "up_area_m2": 0.128,
+      "vert_area_m2": 0.448
+    },
+    {
+      "name": "Azotea_Este_Semimuro_Zocalo_Rojo",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 6,
+      "up_area_m2": 1.429,
+      "vert_area_m2": 17.174
+    },
+    {
+      "name": "Azotea_Este_Zocalo_Centro_02",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.56,
+      "vert_area_m2": 1.28
+    },
+    {
+      "name": "Azotea_Este_Zocalo_Centro_03",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.81,
+      "vert_area_m2": 0.72
+    },
+    {
+      "name": "Azotea_Este_Zocalo_L_1",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.8,
+      "vert_area_m2": 1.276
+    },
+    {
+      "name": "Azotea_Este_Zocalo_L_2",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.26,
+      "vert_area_m2": 1.012
+    },
+    {
+      "name": "Azotea_Este_Zocalo_Oeste_01",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.05,
+      "vert_area_m2": 0.946
+    },
+    {
+      "name": "Azotea_Este_Zocalo_Oeste_02",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.91,
+      "vert_area_m2": 0.902
+    },
+    {
+      "name": "Azotea_Frontal_Conduit_Tacos",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 4,
+      "up_area_m2": 0.043,
+      "vert_area_m2": 0.218
+    },
+    {
+      "name": "Azotea_HVAC_Frontal_Zocalo",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.61,
+      "vert_area_m2": 1.17
+    },
+    {
+      "name": "Azotea_HVAC_Oeste_Base_1",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.63,
+      "vert_area_m2": 0.925
+    },
+    {
+      "name": "Azotea_HVAC_Oeste_Base_2",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.63,
+      "vert_area_m2": 0.925
+    },
+    {
+      "name": "Azotea_Muro_Div_Zocalo",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 6.492,
+      "vert_area_m2": 8.316
+    },
+    {
+      "name": "BAER_Marquesina_Cuerpo",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 223.447,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "BAER_Portico_Techo_Trasero",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        2
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 16.368,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Central_PB_Alero_Izq",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 65.792,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Contexto_Garita_Oeste_Techo_Top",
+      "collections": [
+        "06_Ext_Vialidad_y_Entorno"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 11.962,
+      "vert_area_m2": 1.107
+    },
+    {
+      "name": "Guardia_2P_Volado_Remate_Sup",
+      "collections": [
+        "04_Ext_Ala_Izquierda_Guardia"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 238.209,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "IUAC_34v_Pretil_Zocalo_Rojo",
+      "collections": [
+        "Fachada_Este_34v_Modificada"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 14,
+      "up_area_m2": 3.667,
+      "vert_area_m2": 39.251
+    },
+    {
+      "name": "IUAC_Pretil_Zocalo_Rojo",
+      "collections": [
+        "01_Ext_Ala_Derecha_IUAC"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.278,
+      "vert_area_m2": 2.233
+    },
+    {
+      "name": "IUAC_SE_Alero_Zocalo_Rojo",
+      "collections": [
+        "Fachada_Este_34v_Modificada"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 2,
+      "up_area_m2": 0.208,
+      "vert_area_m2": 2.234
+    },
+    {
+      "name": "IUAC_SE_Cobertizo_Techo_Rojo_L10_6",
+      "collections": [
+        "Fachada_Este_34v_Modificada"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 23.662,
+      "vert_area_m2": 3.64
+    },
+    {
+      "name": "M1_Int4_Vestibulo_Cubierta_N",
+      "collections": [
+        "M1_Empalmes_y_Huecos"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.788,
+      "vert_area_m2": 0.784
+    },
+    {
+      "name": "M1_Int4_Vestibulo_Cubierta_O",
+      "collections": [
+        "M1_Empalmes_y_Huecos"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.062,
+      "vert_area_m2": 0.761
+    },
+    {
+      "name": "Nave_Central_Cubierta_Nervada_Losa",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 281.16,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Nave_Central_Tragaluces_Pilastras_Este",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 12,
+      "up_area_m2": 0.389,
+      "vert_area_m2": 3.629
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_01",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 9,
+      "up_area_m2": 46.257,
+      "vert_area_m2": 3.698
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_01_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_02",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 9,
+      "up_area_m2": 46.257,
+      "vert_area_m2": 3.698
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_02_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_03",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 9,
+      "up_area_m2": 46.257,
+      "vert_area_m2": 3.698
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_03_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_04",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 9,
+      "up_area_m2": 46.257,
+      "vert_area_m2": 3.698
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_04_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 36.844,
+      "vert_area_m2": 14.734
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_05",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 9,
+      "up_area_m2": 43.731,
+      "vert_area_m2": 3.528
+    },
+    {
+      "name": "Nave_Central_Viga_Inv_05_Alma",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 35.136,
+      "vert_area_m2": 14.146
+    },
+    {
+      "name": "PA4_Charlie_Norte_RoofCap",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.734,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Airside_Aula_Eco",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 9,
+      "up_area_m2": 69.413,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Airside_Eco_Vent2_Dintel_Sello",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 2,
+      "up_area_m2": 0.459,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Area_Descanso_2_Cubierta",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        2
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 28.36,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Area_Descanso_2_Losa",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 28.0,
+      "vert_area_m2": 22.72
+    },
+    {
+      "name": "PA_Bloque_Curvo_Oeste",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 10,
+      "up_area_m2": 58.818,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Bloque_GNB_NW_Ventanas",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 44.525,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Bloque_GNB_Norte",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 7,
+      "up_area_m2": 64.504,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Bloque_Oeste_Intermedio",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 28.8,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Bloque_Retranqueado_Oeste",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 10,
+      "up_area_m2": 28.669,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Central_Superior",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 4,
+      "up_area_m2": 95.15,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Central_Transicion_Losa",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 3,
+      "up_area_m2": 60.28,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Charlie_Frente_Sup",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.656,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Charlie_Terraza_Losa",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 24.791,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Charlie_Transicion_Talud",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.984,
+      "vert_area_m2": 2.77
+    },
+    {
+      "name": "PA_Descanso1_Borde_Impermeable",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.635,
+      "vert_area_m2": 0.532
+    },
+    {
+      "name": "PA_Descanso1_Cubierta",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        2
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 24.651,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Descanso1_Terraza_Roja",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 39.855,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Eco_Torre_Sello_Junta_Ext",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 3,
+      "up_area_m2": 0.95,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Espina_Central",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 10,
+      "up_area_m2": 110.829,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Espina_Este_Banda_Sup",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 1.189,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Espina_Este_Norte_Charlie",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 2,
+      "up_area_m2": 1.254,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Espina_Este_Sobre_Pretil",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.097,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Este_Aula_Charlie_Cuerpo",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 2,
+      "up_area_m2": 19.09,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Galeria_Oeste_Cubierta",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        2
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 11.88,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Oeste_Terraza_Bajo_Curva",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 4.017,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PA_Oeste_Terraza_Guardia_Fill",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 6.63,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Airside_Norte",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 812.752,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Airside_SW_E",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 189.557,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Airside_SW_W",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 135.727,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Bahia_Oeste_Media",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 148.639,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Canal_Norte_Este",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 84.8,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Este_Baja_y_EsquinaDer",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 96.39,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Este_Modificada_34v",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 189.963,
+      "vert_area_m2": 26.805
+    },
+    {
+      "name": "PB_Azotea_Este_Sello_Mid_L10_6",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 166.051,
+      "vert_area_m2": 9.482
+    },
+    {
+      "name": "PB_Azotea_Este_Sello_Mid_Sal_L10_6",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 21.735,
+      "vert_area_m2": 3.87
+    },
+    {
+      "name": "PB_Azotea_Este_Sello_SE_L10_6",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 52.805,
+      "vert_area_m2": 5.346
+    },
+    {
+      "name": "PB_Azotea_Este_Sello_SE_Sal_L10_6",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 15.6,
+      "vert_area_m2": 2.844
+    },
+    {
+      "name": "PB_Azotea_Frontal_Zocalo_Sur",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 19.266,
+      "vert_area_m2": 4.614
+    },
+    {
+      "name": "PB_Azotea_Guardia_Central_Alta",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 414.065,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Guardia_Frontal_Sur",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 85.293,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Guardia_Lateral_Oeste",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 70.0,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Azotea_Norte_PatioAC_Enlace",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 15.82,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_HallAvion_Claraboya_Ext_Marco",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 4,
+      "up_area_m2": 3.874,
+      "vert_area_m2": 4.822
+    },
+    {
+      "name": "PB_HallAvion_Claraboya_Sofito",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 4,
+      "up_area_m2": 14.495,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Losa_Cubierta_Desnivel_Frontal",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 8,
+      "up_area_m2": 106.804,
+      "vert_area_m2": 51.534
+    },
+    {
+      "name": "PB_Losa_Cubierta_Desnivel_Frontal_O",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 4.706,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "PB_Losa_Cubierta_Principal",
+      "collections": [
+        "05_Ext_Fachada_Airside"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 3103.417,
+      "vert_area_m2": 2.061
+    },
+    {
+      "name": "Piso2_Base_Bloque",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 12,
+      "up_area_m2": 61.03,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Piso2_Mirador_Losa",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 23.223,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Piso3_Pasarela_Losa_Tope",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 47.27,
+      "vert_area_m2": 2.205
+    },
+    {
+      "name": "Piso3_Terraza_Sur",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 16.64,
+      "vert_area_m2": 1.6
+    },
+    {
+      "name": "TWR_Cornisa_Roja",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 29.062,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "TWR_Puerta_Umbral",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.208,
+      "vert_area_m2": 0.059
+    },
+    {
+      "name": "Techo_PA_Oeste_Curva",
+      "collections": [
+        "03_Ext_Cuerpo_Central_BAER"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 2.888,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Torre_Antigua_Este_Corb_N",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 0.779,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Torre_Antigua_Nucleo_Corb_N",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 42.486,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Torre_Antigua_Nucleo_Int",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        1
+      ],
+      "up_faces_count": 13,
+      "up_area_m2": 119.979,
+      "vert_area_m2": 0.0
+    },
+    {
+      "name": "Torre_Losa_Azotea",
+      "collections": [
+        "02_Ext_Torre_Vidrio_y_TWR"
+      ],
+      "hide_render": false,
+      "slots": [
+        0
+      ],
+      "up_faces_count": 1,
+      "up_area_m2": 21.764,
+      "vert_area_m2": 0.0
+    }
+  ]
+}

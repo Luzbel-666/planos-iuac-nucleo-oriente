@@ -1688,3 +1688,99 @@ def test_storyboard_3_0_pool_16xt4_and_ai_enhanced_html_contracts(tmp_path: Path
     assert not re.search(r"L10|10_MAESTRO|11_MAESTRO|3D L4", html_v3)
 
 
+def test_techo_terminal_real_4k_swap_mapping_and_agx_sanity(tmp_path: Path) -> None:
+    from iuac_core import agx_ocio
+
+    # 1. Clasificacion exacta de slots (height EXR != hdri, micro != macro)
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_albedo.png") == "diff"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_height.exr") == "height"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_nor_gl.png") == "nor_gl"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_rough.png") == "rough"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_ao.png") == "ao"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_masks.png") == "masks"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_micro_nor_gl.png") == "micro_nor_gl"
+    assert texture_swap_4k._detect_slot("techo_terminal_2k_micro_rough.png") == "micro_rough"
+
+    # 2. Swap 2K -> 4K usando catalogo real y manifest temporal
+    sub4k = tmp_path / "ext_techo_terminal_real"
+    sub4k.mkdir(parents=True)
+    files_map = {
+        "albedo": ("techo_terminal_4k_albedo.png", "RGB", 4096, 3276, 51.2),
+        "height": ("techo_terminal_4k_height.exr", "RGB", 4096, 3276, 102.4),
+        "nor_gl": ("techo_terminal_4k_nor_gl.png", "RGB", 4096, 3276, 51.2),
+        "rough": ("techo_terminal_4k_rough.png", "L", 4096, 3276, 12.8),
+        "ao": ("techo_terminal_4k_ao.png", "L", 4096, 3276, 12.8),
+        "masks": ("techo_terminal_4k_masks.png", "RGBA", 4096, 3276, 51.2),
+    }
+    manifest = {"entries": {"ext_techo_terminal_real": {}}}
+    for slot, (fname, mode, w, h, vram) in files_map.items():
+        (sub4k / fname).write_bytes(b"ok")
+        manifest["entries"]["ext_techo_terminal_real"][slot] = {
+            "w": w, "h": h, "mode": mode, "disk_mb": 1.0, "vram_mb": vram, "file": f"ext_techo_terminal_real/{fname}"
+        }
+    (tmp_path / "manifest_4k_hero.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    class _FakeImg:
+        def __init__(self, name: str, cs: str) -> None:
+            self.name = name
+            self.filepath = f"/tex/{name}"
+            self.filepath_raw = self.filepath
+            self.source = "FILE"
+            self.packed_file = None
+            self.colorspace_settings = SimpleNamespace(name=cs)
+            self.size = (2048, 1638)
+            self.depth = 32
+            self.reloaded = False
+
+        def reload(self) -> None:
+            self.reloaded = True
+
+    names_cs = [
+        ("techo_terminal_2k_albedo.png", "sRGB"),
+        ("techo_terminal_2k_height.exr", "Non-Color"),
+        ("techo_terminal_2k_nor_gl.png", "Non-Color"),
+        ("techo_terminal_2k_rough.png", "Non-Color"),
+        ("techo_terminal_2k_ao.png", "Non-Color"),
+        ("techo_terminal_2k_masks.png", "Non-Color"),
+        ("techo_terminal_2k_micro_nor_gl.png", "Non-Color"),
+        ("techo_terminal_2k_micro_rough.png", "Non-Color"),
+        ("manto_asfaltico_rojo_diff.jpg", "sRGB"),
+    ]
+    imgs = [_FakeImg(n, cs) for n, cs in names_cs]
+    by_name = {i.name: i for i in imgs}
+    fake_nodes_v2 = [SimpleNamespace(type="TEX_IMAGE", image=i) for i in imgs[:-1]]
+    fake_nodes_old = [SimpleNamespace(type="TEX_IMAGE", image=imgs[-1])]
+    fake_mats = [
+        SimpleNamespace(name="Membrana_Techo_Terminal_Real_L10_7", use_nodes=True, node_tree=SimpleNamespace(nodes=fake_nodes_v2)),
+        SimpleNamespace(name="Membrana_Azotea_Rojo_Terracota_PBR", use_nodes=True, node_tree=SimpleNamespace(nodes=fake_nodes_old)),
+    ]
+    fake_bpy = SimpleNamespace(
+        data=SimpleNamespace(images=imgs, materials=fake_mats),
+        context=SimpleNamespace(scene=SimpleNamespace(world=None)),
+    )
+    res = texture_swap_4k.apply_hero_4k_swap(
+        fake_bpy, tex4k_dir=tmp_path, zone="exterior", max_extra_vram_mb=1200.0
+    )
+    assert res["swapped_count"] == 6
+    swapped_by_img = {s["image"]: s for s in res["swapped_images"]}
+    for slot, (fname, _m, _w, _h, _v) in files_map.items():
+        ext = ".exr" if slot == "height" else ".png"
+        k2 = f"techo_terminal_2k_{slot}{ext}"
+        assert k2 in swapped_by_img
+        assert swapped_by_img[k2]["target"] == fname
+    assert by_name["techo_terminal_2k_albedo.png"].colorspace_settings.name == "sRGB"
+    assert by_name["techo_terminal_2k_height.exr"].colorspace_settings.name == "Non-Color"
+    # Micro 2K y material legado intactos
+    assert "techo_terminal_2k_micro_nor_gl.png" not in swapped_by_img
+    assert "techo_terminal_2k_micro_rough.png" not in swapped_by_img
+    assert "manto_asfaltico_rojo_diff.jpg" not in swapped_by_img
+
+    # 3. Sanity de agx_ocio
+    import numpy as np
+    lin_mid = np.array([0.18, 0.18, 0.18])
+    out_agx = agx_ocio.linear_to_agx_mhc(lin_mid, exposure=0.0)
+    assert 0.35 <= float(out_agx.mean()) <= 0.55
+    assert float(agx_ocio.delta_e_2000(agx_ocio.srgb_to_lab(np.array([0.5, 0.25, 0.2])), agx_ocio.srgb_to_lab(np.array([0.5, 0.25, 0.2])))) == pytest.approx(0.0, abs=1e-6)
+
+
+

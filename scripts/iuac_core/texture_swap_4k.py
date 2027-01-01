@@ -49,8 +49,18 @@ def _mem_rss_mb() -> float:
 def _detect_slot(image_name: str, filepath: str = "") -> str | None:
     base = filepath.replace(chr(92), "/").rsplit("/", 1)[-1]
     txt = f"{image_name} {base}".lower()
+    if "_micro_" in txt:
+        if any(k in txt for k in ("nor_gl", "normalgl", "_normal", "_nor_")):
+            return "micro_nor_gl"
+        if any(k in txt for k in ("roughness", "_rough", "rough.")):
+            return "micro_rough"
+        return None
+    if any(k in txt for k in ("_height", "height.", "_disp", "displacement")):
+        return "height"
+    if any(k in txt for k in ("_masks", "masks.", "_mask.")):
+        return "masks"
     if txt.endswith(".exr") or "puresky" in txt or "hdri" in txt:
-        if "rough" not in txt and "nor" not in txt and "disp" not in txt:
+        if "rough" not in txt and "nor" not in txt and "disp" not in txt and "height" not in txt:
             return "hdri"
     if "smoothness" in txt:
         return "smoothness"
@@ -73,7 +83,7 @@ def _detect_slot(image_name: str, filepath: str = "") -> str | None:
 def _est_image_vram_mb(w: int, h: int, slot: str, is_single_channel: bool = False) -> float:
     if w <= 0 or h <= 0:
         return 0.0
-    if slot == "hdri":
+    if slot in ("hdri", "height"):
         bpp = 8  # half-float 16-bit EXR
     elif is_single_channel:
         bpp = 1  # 8-bit grayscale L
@@ -172,6 +182,12 @@ def _resolve_target_file(
                 is_l = slot in ("rough", "ao", "metal", "smoothness", "gloss")
                 res = 2048 if slot in ("ao", "metal") else 4096
                 return cand, _est_image_vram_mb(res, res, slot, is_single_channel=is_l)
+        for pf in entry.get("image_prefixes", []):
+            for ext in (".jpg", ".png", ".exr"):
+                cand = sub / f"{pf}4k_{slot_key}{ext}"
+                if cand.is_file():
+                    is_l = slot in ("rough", "ao", "metal", "smoothness", "gloss")
+                    return cand, _est_image_vram_mb(4096, 4096, slot, is_single_channel=is_l)
     return None, 0.0
 
 
@@ -271,6 +287,8 @@ def apply_hero_4k_swap(
             slot = "hdri" if is_world_entry else _detect_slot(img_name, getattr(im, "filepath", ""))
             if not slot:
                 continue
+            if slot == "diff" and "albedo" in allowed_slots and "diff" not in allowed_slots:
+                slot = "albedo"
             if allowed_slots and slot not in allowed_slots:
                 continue
 
