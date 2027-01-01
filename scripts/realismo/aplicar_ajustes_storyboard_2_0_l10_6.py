@@ -1891,7 +1891,7 @@ def fix_v1_5_apron_and_terrain(R_inv: Matrix | None = None) -> dict[str, Any]:
         return min(105.0, lim)
 
     step = 2.0
-    xs_grid = [24.0 + i * step for i in range(int((105.0 - 24.0) / step) + 1)]
+    xs_grid = [20.0 + i * step for i in range(int((105.0 - 20.0) / step) + 1)]
     if xs_grid[-1] < 105.0:
         xs_grid.append(105.0)
     ys_grid = [22.0 + j * step for j in range(int((58.0 - 22.0) / step) + 1)]
@@ -1900,7 +1900,7 @@ def fix_v1_5_apron_and_terrain(R_inv: Matrix | None = None) -> dict[str, Any]:
 
     def _in_cuna(lx: float, ly: float) -> bool:
         ly_s, ly_n = _cuna_bounds_at_x(lx)
-        return (24.0 - 1e-6 <= lx <= _cuna_east_limit(ly) + 1e-6) and (ly_s - 1e-6 <= ly <= ly_n + 1e-6)
+        return (20.0 - 1e-6 <= lx <= _cuna_east_limit(ly) + 1e-6) and (ly_s - 1e-6 <= ly <= ly_n + 1e-6)
 
     lz_cuna = -0.1720
     bm_c = bmesh.new()
@@ -1912,7 +1912,7 @@ def fix_v1_5_apron_and_terrain(R_inv: Matrix | None = None) -> dict[str, Any]:
         if key not in v_cache:
             lx, ly = xs_grid[ix], ys_grid[iy]
             v = bm_c.verts.new(R_mat @ Vector((lx, ly, lz_cuna)))
-            v[ea_c] = 1.0 if lx >= 33.0 else _smoothstep(24.0, 33.0, lx)
+            v[ea_c] = 1.0
             v_cache[key] = v
         return v_cache[key]
 
@@ -4912,6 +4912,112 @@ def _hash_all_geom_and_non_target_faces(target_faces_by_obj: dict[str, set[int]]
     return hg.hexdigest(), hf.hexdigest()
 
 
+def fix_airside_north_sidewalk_and_remove_dirt_car(
+    root: bpy.types.Object, R: Matrix, R_inv: Matrix
+) -> dict[str, Any]:
+    """Oculta el vehiculo sobre tierra (GaritaNE_PatioOeste_Vehiculo_Gris) y crea acera norte con INT_FINAL_Zocalo_Concreto."""
+    car = bpy.data.objects.get("GaritaNE_PatioOeste_Vehiculo_Gris")
+    assert car is not None, "Falta GaritaNE_PatioOeste_Vehiculo_Gris"
+    car.hide_viewport = True
+    car.hide_render = True
+
+    mat_conc = bpy.data.materials.get("INT_FINAL_Zocalo_Concreto")
+    assert mat_conc is not None, "Falta material INT_FINAL_Zocalo_Concreto"
+
+    col_air = bpy.data.collections.get("05_Ext_Fachada_Airside")
+    assert col_air is not None, "Falta coleccion 05_Ext_Fachada_Airside"
+
+    sw_name = "Airside_Acera_Norte_Concreto_L10_6"
+    old_sw = bpy.data.objects.get(sw_name)
+    if old_sw is not None:
+        old_me = old_sw.data
+        bpy.data.objects.remove(old_sw, do_unlink=True)
+        if old_me and old_me.users == 0:
+            bpy.data.meshes.remove(old_me)
+
+    x_min, x_max = -28.05, 21.20
+    y_south = 45.35
+    y_n0 = 47.574 + 0.041304 * x_min + 0.13
+    y_n1 = 47.574 + 0.041304 * x_max + 0.13
+    z_bot, z_top = -0.250, -0.004
+
+    bm = bmesh.new()
+    v_b0 = bm.verts.new(Vector((x_min, y_south, z_bot)))
+    v_b1 = bm.verts.new(Vector((x_max, y_south, z_bot)))
+    v_b2 = bm.verts.new(Vector((x_max, y_n1, z_bot)))
+    v_b3 = bm.verts.new(Vector((x_min, y_n0, z_bot)))
+    v_t0 = bm.verts.new(Vector((x_min, y_south, z_top)))
+    v_t1 = bm.verts.new(Vector((x_max, y_south, z_top)))
+    v_t2 = bm.verts.new(Vector((x_max, y_n1, z_top)))
+    v_t3 = bm.verts.new(Vector((x_min, y_n0, z_top)))
+
+    bm.faces.new([v_t0, v_t1, v_t2, v_t3])
+    bm.faces.new([v_b0, v_b3, v_b2, v_b1])
+    bm.faces.new([v_b0, v_b1, v_t1, v_t0])
+    bm.faces.new([v_b1, v_b2, v_t2, v_t1])
+    bm.faces.new([v_b2, v_b3, v_t3, v_t2])
+    bm.faces.new([v_b3, v_b0, v_t0, v_t3])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    uv_layer = bm.loops.layers.uv.verify()
+    top_nz_ok = False
+    for f in bm.faces:
+        f.material_index = 0
+        f.normal_update()
+        n = f.normal
+        if n.z > 0.99:
+            top_nz_ok = True
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for lp in f.loops:
+            co = lp.vert.co
+            if az >= ax and az >= ay:
+                lp[uv_layer].uv = (co.x / 2.0, co.y / 2.0)
+            elif ax >= ay:
+                lp[uv_layer].uv = (co.y / 2.0, co.z / 2.0)
+            else:
+                lp[uv_layer].uv = (co.x / 2.0, co.z / 2.0)
+    assert top_nz_ok, "La cara superior de Airside_Acera_Norte_Concreto_L10_6 no apunta a +Z"
+
+    me = bpy.data.meshes.new(f"{sw_name}_Mesh")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat_conc)
+    ob_sw = bpy.data.objects.new(sw_name, me)
+    col_air.objects.link(ob_sw)
+    ob_sw.parent = root
+    ob_sw.matrix_parent_inverse = Matrix.Identity(4)
+    ob_sw.matrix_basis = Matrix.Identity(4)
+    me.update()
+
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    sc = bpy.context.scene
+    down_w = (R.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
+    ortho_hits: list[dict[str, Any]] = []
+    for x in range(-27, 25):
+        for yi in range(0, 8):
+            y = 45.6 + yi * 0.4
+            ok, hloc, _hn, _hi, hob, _hm = sc.ray_cast(dg, R @ Vector((float(x), y, 1.5)), down_w, distance=5.0)
+            if ok and hob is not None and "Ortofoto" in hob.name:
+                hl = R_inv @ hloc
+                ortho_hits.append({"x": x, "y": round(y, 2), "hit": hob.name, "z": round(hl.z, 3)})
+
+    return {
+        "car_hidden": bool(car.hide_viewport and car.hide_render),
+        "car_object": car.name,
+        "sidewalk_object": sw_name,
+        "sidewalk_material": mat_conc.name,
+        "collection": col_air.name,
+        "x_range": [x_min, x_max],
+        "y_south": y_south,
+        "y_north_range": [round(y_n0, 3), round(y_n1, 3)],
+        "z_range": [z_bot, z_top],
+        "exposed_ortho_hits": len(ortho_hits),
+        "exposed_ortho_samples": ortho_hits[:10],
+        "new_images": 0,
+    }
+
+
 def fix_terminal_roof_real_l10_7(
     root: bpy.types.Object, R: Matrix, R_inv: Matrix
 ) -> dict[str, Any]:
@@ -5077,6 +5183,7 @@ def main() -> int:
     report["fixes"]["pb_zona1_bench_blenderkit"] = fix_pb_zona1_bench_blenderkit(root, R, R_inv)
     report["fixes"]["se_cobertizo_rejas_l10_6"] = fix_se_cobertizo_rejas_l10_6(root, R, R_inv)
     report["fixes"]["pa1_alfa_bravo_windows_and_ceiling"] = fix_pa1_alfa_bravo_windows_and_ceiling(root, R, R_inv)
+    report["fixes"]["airside_north_sidewalk_and_dirt_car"] = fix_airside_north_sidewalk_and_remove_dirt_car(root, R, R_inv)
     report["fixes"]["terminal_roof_real_l10_7"] = fix_terminal_roof_real_l10_7(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)
