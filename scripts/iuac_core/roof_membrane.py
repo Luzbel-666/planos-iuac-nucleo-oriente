@@ -29,8 +29,8 @@ MACRO_TILE_H_M = 8.0
 MICRO_TILE_M = 0.50
 
 DEFAULT_PARAMS: dict[str, Any] = {
-    "spec_level": 0.13,
-    "gloss_mix_nadir": 1.00,
+    "spec_level": 0.06,
+    "gloss_mix_nadir": 0.35,
     "gloss_mix_grazing": 0.00,
     "gloss_facing_min": 0.58,
     "gloss_facing_max": 0.69,
@@ -39,7 +39,7 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "bump_strength": 1.0,
     "ao_mix": 0.65,
     "rough_micro_mix": 0.15,
-    "rough_min": 0.34,
+    "rough_min": 0.68,
     "rough_max": 0.94,
     "macro_var_amp": 0.07,
     "albedo_gain": (0.94, 0.89, 0.85),

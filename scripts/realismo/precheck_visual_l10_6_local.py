@@ -214,27 +214,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
                 o.hide_viewport = True
                 o.hide_render = True
 
-    if zone == "exterior_golden" and GOLDEN_EXR.is_file():
-        w = scene.world
-        img = bpy.data.images.load(str(GOLDEN_EXR), check_existing=True)
-        for n in w.node_tree.nodes:
-            if n.type == "TEX_ENVIRONMENT":
-                n.image = img
-            elif n.type == "BACKGROUND":
-                ci = n.inputs.get("Color")
-                if ci and ci.is_linked and ci.links[0].from_node.type == "TEX_ENVIRONMENT":
-                    n.inputs["Strength"].default_value = 0.72
-                else:
-                    n.inputs["Strength"].default_value = 1.55
-            elif n.type == "MAPPING":
-                rx, ry, _ = n.inputs["Rotation"].default_value[:]
-                n.inputs["Rotation"].default_value = (rx, ry, math.radians(120.0))
-        sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
-        if sun and sun.type == "LIGHT":
-            sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
-            sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
-            sun.data.energy = 5.8
-            sun.data.color = (1.0, 0.74, 0.45)
+    # Todas las tomas (incluidas v7_1/v7_2) usan el cielo y sol 8:00 AM VET del maestro.
 
     # Specs exactas de precheck
     specs: dict[str, dict[str, Any]] = {
@@ -270,8 +250,8 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         "v6_3": {"loc": bw(-1.97, 28.75, 14.79), "tgt": bw(-3.40, 32.10, 14.95), "lens": 17.0, "exp": 0.15},
         "v6_4": {"loc": bw(-2.60, 28.69, 14.79), "tgt": bw(-3.05, 32.10, 14.85), "lens": 17.0, "exp": 0.15},
         "v6_7": {"loc": bw(-1.85, 29.20, 14.82), "tgt": bw(-6.20, 29.05, 14.35), "lens": 22.0, "exp": 0.15, "hide": ["M2_Sim_Blackout_", "IUAC_LD2_Vol_", "IUAC_LD2_CloudGobo"]},
-        "v7_1": {"loc": bw(-12.5, 36.5, 16.0), "tgt": bw(-1.5, 28.0, 14.2), "lens": 24.0, "exp": -0.10},
-        "v7_2": {"loc": Vector((-95.0, 48.0, 44.0)), "tgt": Vector((75.0, -25.0, 6.0)), "lens": 26.0, "exp": -0.18},
+        "v7_1": {"loc": bw(-12.5, 36.5, 16.0), "tgt": bw(-1.5, 28.0, 14.2), "lens": 24.0, "exp": -0.22},
+        "v7_2": {"loc": Vector((-95.0, 48.0, 44.0)), "tgt": Vector((75.0, -25.0, 6.0)), "lens": 26.0, "exp": -0.22},
     }
 
     shot_ids = list(BATCHES[zone]["shots"])

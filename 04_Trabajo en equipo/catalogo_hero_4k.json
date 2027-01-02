@@ -134,7 +134,12 @@
       "polyhaven_slug": "gravel_concrete_03",
       "polyhaven_alt_slugs": ["gravel_concrete", "concrete_pavement_03"],
       "ambientcg_fallback_id": "Concrete034",
-      "materials": ["Ext_Concreto_Patio_Terrazas_PBR", "Concreto_Lavado_Terrazas_PBR"],
+      "materials": [
+        "Ext_Concreto_Patio_Terrazas_PBR",
+        "Concreto_Lavado_Terrazas_PBR",
+        "Mat_Hangares_Norte_Losas_Concreto_6x6",
+        "Mat_Via_Acceso_Concreto_Claro_SVBC"
+      ],
       "image_prefixes": ["gravel_concrete_03_"],
       "nor_res": 2048,
       "maps": ["diff", "nor_gl", "rough"]
@@ -298,11 +303,11 @@
       "id": "hdri_sky_day_4k",
       "zone": "world",
       "asset_type": "hdri",
-      "polyhaven_slug": "kloofendal_48d_partly_cloudy_puresky",
-      "local_source": "escenas/assets/polyhaven_realismo/hdris/kloofendal_48d_partly_cloudy_puresky_4k.exr",
-      "output_filename": "kloofendal_48d_partly_cloudy_puresky_4k_half16_zip.exr",
+      "polyhaven_slug": "rustig_koppie_puresky",
+      "local_source": "escenas/assets/polyhaven_realismo/hdris/rustig_koppie_puresky_4k.exr",
+      "output_filename": "rustig_koppie_puresky_4k_half16_zip.exr",
       "materials": ["SVBC_Daylight_World"],
-      "image_prefixes": ["kloofendal_48d_partly_cloudy_puresky_4k"],
+      "image_prefixes": ["rustig_koppie_puresky_", "kloofendal_48d_partly_cloudy_puresky_4k"],
       "maps": ["hdri"]
     },
     {

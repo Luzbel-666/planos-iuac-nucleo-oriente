@@ -5377,6 +5377,648 @@ def fix_airside_black_mirror_glass_l10_6() -> dict[str, Any]:
     }
 
 
+def _rebuild_weathered_light_concrete_nt(
+    mat: bpy.types.Material,
+    rot_z_rad: float,
+    mode: str,
+    imgs: dict[str, bpy.types.Image],
+) -> None:
+    """Reconstruye shader de concreto claro envejecido con relieve desgastado y suciedad sutil (0 imagenes nuevas)."""
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    def _mix_rgba(blend_type: str, loc: tuple[float, float], fac: float | None = None, name: str = ""):
+        nd = nt.nodes.new("ShaderNodeMix")
+        nd.data_type = "RGBA"
+        nd.blend_type = blend_type
+        nd.clamp_factor = True
+        if name:
+            nd.name = name
+        nd.location = loc
+        if fac is not None:
+            nd.inputs[0].default_value = fac
+        return nd, nd.inputs[0], nd.inputs[6], nd.inputs[7], nd.outputs[2]
+
+    def _mix_float(loc: tuple[float, float], fac: float | None = None, name: str = ""):
+        nd = nt.nodes.new("ShaderNodeMix")
+        nd.data_type = "FLOAT"
+        nd.clamp_factor = True
+        if name:
+            nd.name = name
+        nd.location = loc
+        if fac is not None:
+            nd.inputs[0].default_value = fac
+        return nd, nd.inputs[0], nd.inputs[2], nd.inputs[3], nd.outputs[0]
+
+    def _tex_box(img: bpy.types.Image, vec_sock: Any, loc: tuple[float, float], name: str):
+        nd = nt.nodes.new("ShaderNodeTexImage")
+        nd.name = name
+        nd.location = loc
+        nd.image = img
+        nd.projection = "BOX"
+        nd.projection_blend = 0.20
+        nt.links.new(vec_sock, nd.inputs["Vector"])
+        return nd
+
+    def _seam_1d(coord_sock: Any, from_min: float, from_max: float, y_off: float, prefix: str):
+        fr = nt.nodes.new("ShaderNodeMath")
+        fr.name = f"{prefix}_Fract"
+        fr.operation = "FRACT"
+        fr.location = (-1320, y_off)
+        nt.links.new(coord_sock, fr.inputs[0])
+
+        inv = nt.nodes.new("ShaderNodeMath")
+        inv.name = f"{prefix}_Inv"
+        inv.operation = "SUBTRACT"
+        inv.location = (-1160, y_off - 60)
+        inv.inputs[0].default_value = 1.0
+        nt.links.new(fr.outputs["Value"], inv.inputs[1])
+
+        mn = nt.nodes.new("ShaderNodeMath")
+        mn.name = f"{prefix}_Min"
+        mn.operation = "MINIMUM"
+        mn.location = (-1000, y_off)
+        nt.links.new(fr.outputs["Value"], mn.inputs[0])
+        nt.links.new(inv.outputs["Value"], mn.inputs[1])
+
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.name = f"{prefix}_Range"
+        mr.clamp = True
+        mr.location = (-840, y_off)
+        mr.inputs["From Min"].default_value = from_min
+        mr.inputs["From Max"].default_value = from_max
+        mr.inputs["To Min"].default_value = 1.0
+        mr.inputs["To Max"].default_value = 0.0
+        nt.links.new(mn.outputs["Value"], mr.inputs["Value"])
+        return mr.outputs["Result"]
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (1760, 0)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (1460, 0)
+    _set_bsdf_input(bsdf, ("Metallic",), 0.0)
+    _set_bsdf_input(bsdf, ("Specular IOR Level", "Specular"), 0.28)
+    _set_bsdf_input(bsdf, ("Coat Weight", "Clearcoat"), 0.0)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    # Coordenadas World-Space base
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    geom.name = "Conc_Geom"
+    geom.location = (-2360, 0)
+
+    mp1 = nt.nodes.new("ShaderNodeMapping")
+    mp1.name = "Conc_Map1"
+    mp1.location = (-2060, -240)
+    mp1.inputs["Scale"].default_value = (0.14, 0.14, 0.14)
+    mp1.inputs["Rotation"].default_value = (0.0, 0.0, rot_z_rad)
+    nt.links.new(geom.outputs["Position"], mp1.inputs["Vector"])
+
+    mp2 = nt.nodes.new("ShaderNodeMapping")
+    mp2.name = "Conc_Map2"
+    mp2.location = (-2060, -520)
+    mp2.inputs["Scale"].default_value = (0.075, 0.075, 0.075)
+    mp2.inputs["Rotation"].default_value = (0.0, 0.0, rot_z_rad + 0.6458)
+    nt.links.new(geom.outputs["Position"], mp2.inputs["Vector"])
+
+    n_blend = nt.nodes.new("ShaderNodeTexNoise")
+    n_blend.name = "Conc_DualBlendNoise"
+    n_blend.location = (-2060, -800)
+    n_blend.inputs["Scale"].default_value = 0.045
+    n_blend.inputs["Detail"].default_value = 4.0
+    nt.links.new(geom.outputs["Position"], n_blend.inputs["Vector"])
+
+    # 1. Base concreta clara anti-tiling (gravel_concrete_03 + gravel_concrete_02)
+    t_gc3_d1 = _tex_box(imgs["gc3_d"], mp1.outputs["Vector"], (-1760, -140), "Conc_GC3_Diff1")
+    t_gc3_d2 = _tex_box(imgs["gc3_d"], mp2.outputs["Vector"], (-1760, -340), "Conc_GC3_Diff2")
+    _, bf, ba, bb, gc3_dual = _mix_rgba("MIX", (-1440, -220), name="Conc_GC3_Dual")
+    nt.links.new(n_blend.outputs["Fac"], bf)
+    nt.links.new(t_gc3_d1.outputs["Color"], ba)
+    nt.links.new(t_gc3_d2.outputs["Color"], bb)
+
+    t_gc2_d = _tex_box(imgs["gc2_d"], mp1.outputs["Vector"], (-1760, -580), "Conc_GC2_Diff")
+    _, cf, ca, cb, conc_raw = _mix_rgba("MIX", (-1180, -260), fac=0.50, name="Conc_BaseBlend")
+    nt.links.new(gc3_dual, ca)
+    nt.links.new(t_gc2_d.outputs["Color"], cb)
+
+    hsv = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv.name = "Conc_LightHSV"
+    hsv.location = (-940, -260)
+    hsv.inputs["Hue"].default_value = 0.50
+    hsv.inputs["Saturation"].default_value = 0.78
+    hsv.inputs["Value"].default_value = 2.45
+    hsv.inputs["Fac"].default_value = 1.0
+    nt.links.new(conc_raw, hsv.inputs["Color"])
+
+    _, pf, pa, pb, conc_light = _mix_rgba("MIX", (-720, -260), fac=0.22, name="Conc_BleachLift")
+    pb.default_value = (0.74, 0.71, 0.64, 1.0)
+    nt.links.new(hsv.outputs["Color"], pa)
+
+    # 2. Juntas de dilatacion suavizadas y erosionadas (NO grilla negra marcada)
+    n_break = nt.nodes.new("ShaderNodeTexNoise")
+    n_break.name = "Conc_SeamBreakNoise"
+    n_break.location = (-1320, 420)
+    n_break.inputs["Scale"].default_value = 0.18
+    n_break.inputs["Detail"].default_value = 5.0
+    n_break.inputs["Roughness"].default_value = 0.65
+    nt.links.new(geom.outputs["Position"], n_break.inputs["Vector"])
+
+    mr_break = nt.nodes.new("ShaderNodeMapRange")
+    mr_break.name = "Conc_SeamBreakRng"
+    mr_break.clamp = True
+    mr_break.location = (-1080, 420)
+    mr_break.inputs["From Min"].default_value = 0.28
+    mr_break.inputs["From Max"].default_value = 0.74
+    mr_break.inputs["To Min"].default_value = 0.25
+    mr_break.inputs["To Max"].default_value = 0.85
+    nt.links.new(n_break.outputs["Fac"], mr_break.inputs["Value"])
+
+    if mode == "slabs_6x6":
+        mp_g = nt.nodes.new("ShaderNodeMapping")
+        mp_g.name = "Conc_Grid6x6Map"
+        mp_g.location = (-2060, 740)
+        mp_g.inputs["Rotation"].default_value = (0.0, 0.0, rot_z_rad)
+        mp_g.inputs["Scale"].default_value = (1.0 / 6.0, 1.0 / 6.0, 1.0)
+        nt.links.new(geom.outputs["Position"], mp_g.inputs["Vector"])
+
+        sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
+        sep_g.name = "Conc_GridSep"
+        sep_g.location = (-1860, 740)
+        nt.links.new(mp_g.outputs["Vector"], sep_g.inputs["Vector"])
+
+        # Micro-perturbacion de borde de junta para aspecto desgastado
+        n_edge = nt.nodes.new("ShaderNodeTexNoise")
+        n_edge.name = "Conc_SeamEdgeNoise"
+        n_edge.location = (-1860, 520)
+        n_edge.inputs["Scale"].default_value = 1.6
+        n_edge.inputs["Detail"].default_value = 5.0
+        n_edge.inputs["Roughness"].default_value = 0.60
+        nt.links.new(geom.outputs["Position"], n_edge.inputs["Vector"])
+
+        mr_edge = nt.nodes.new("ShaderNodeMapRange")
+        mr_edge.name = "Conc_SeamEdgeRng"
+        mr_edge.clamp = True
+        mr_edge.location = (-1680, 520)
+        mr_edge.inputs["From Min"].default_value = 0.0
+        mr_edge.inputs["From Max"].default_value = 1.0
+        mr_edge.inputs["To Min"].default_value = -0.0018
+        mr_edge.inputs["To Max"].default_value = 0.0018
+        nt.links.new(n_edge.outputs["Fac"], mr_edge.inputs["Value"])
+
+        ax = nt.nodes.new("ShaderNodeMath")
+        ax.operation = "ADD"
+        ax.location = (-1500, 820)
+        nt.links.new(sep_g.outputs["X"], ax.inputs[0])
+        nt.links.new(mr_edge.outputs["Result"], ax.inputs[1])
+
+        ay = nt.nodes.new("ShaderNodeMath")
+        ay.operation = "ADD"
+        ay.location = (-1500, 620)
+        nt.links.new(sep_g.outputs["Y"], ay.inputs[0])
+        nt.links.new(mr_edge.outputs["Result"], ay.inputs[1])
+
+        sx = _seam_1d(ax.outputs["Value"], 0.004, 0.012, 820, "Conc_SX")
+        sy = _seam_1d(ay.outputs["Value"], 0.004, 0.012, 620, "Conc_SY")
+        s_raw = nt.nodes.new("ShaderNodeMath")
+        s_raw.name = "Conc_SeamMax"
+        s_raw.operation = "MAXIMUM"
+        s_raw.location = (-660, 720)
+        nt.links.new(sx, s_raw.inputs[0])
+        nt.links.new(sy, s_raw.inputs[1])
+        seam_raw_sock = s_raw.outputs["Value"]
+
+        # Variacion sutil +-5% por losa (sin ajedrezado brusco)
+        fl_x = nt.nodes.new("ShaderNodeMath")
+        fl_x.operation = "FLOOR"
+        fl_x.location = (-1500, 220)
+        nt.links.new(sep_g.outputs["X"], fl_x.inputs[0])
+        fl_y = nt.nodes.new("ShaderNodeMath")
+        fl_y.operation = "FLOOR"
+        fl_y.location = (-1500, 80)
+        nt.links.new(sep_g.outputs["Y"], fl_y.inputs[0])
+        cid = nt.nodes.new("ShaderNodeCombineXYZ")
+        cid.location = (-1320, 160)
+        nt.links.new(fl_x.outputs["Value"], cid.inputs["X"])
+        nt.links.new(fl_y.outputs["Value"], cid.inputs["Y"])
+        wn = nt.nodes.new("ShaderNodeTexWhiteNoise")
+        wn.location = (-1140, 160)
+        nt.links.new(cid.outputs["Vector"], wn.inputs["Vector"])
+        mr_sl = nt.nodes.new("ShaderNodeMapRange")
+        mr_sl.name = "Conc_SlabVarRng"
+        mr_sl.clamp = True
+        mr_sl.location = (-940, 160)
+        mr_sl.inputs["To Min"].default_value = 0.94
+        mr_sl.inputs["To Max"].default_value = 1.05
+        nt.links.new(wn.outputs["Value"], mr_sl.inputs["Value"])
+
+        _, svf, sva, svb, color_after_var = _mix_rgba("MULTIPLY", (-460, -180), fac=1.0, name="Conc_SlabVarMul")
+        nt.links.new(conc_light, sva)
+        nt.links.new(mr_sl.outputs["Result"], svb)
+        seam_tint = (0.64, 0.62, 0.58, 1.0)
+    else:
+        uv_n = nt.nodes.new("ShaderNodeTexCoord")
+        uv_n.name = "Conc_RoadUV"
+        uv_n.location = (-2060, 740)
+        sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+        sep_uv.location = (-1860, 740)
+        nt.links.new(uv_n.outputs["UV"], sep_uv.inputs["Vector"])
+
+        v_div = nt.nodes.new("ShaderNodeMath")
+        v_div.operation = "MULTIPLY"
+        v_div.location = (-1620, 820)
+        v_div.inputs[1].default_value = 0.20  # juntas cada 5.0 m
+        nt.links.new(sep_uv.outputs["Y"], v_div.inputs[0])
+        jv = _seam_1d(v_div.outputs["Value"], 0.003, 0.010, 820, "Conc_RoadJV")
+
+        abs_u = nt.nodes.new("ShaderNodeMath")
+        abs_u.operation = "ABSOLUTE"
+        abs_u.location = (-1620, 600)
+        nt.links.new(sep_uv.outputs["X"], abs_u.inputs[0])
+        mr_ju = nt.nodes.new("ShaderNodeMapRange")
+        mr_ju.clamp = True
+        mr_ju.location = (-1000, 600)
+        mr_ju.inputs["From Min"].default_value = 0.012
+        mr_ju.inputs["From Max"].default_value = 0.038
+        mr_ju.inputs["To Min"].default_value = 0.55
+        mr_ju.inputs["To Max"].default_value = 0.0
+        nt.links.new(abs_u.outputs["Value"], mr_ju.inputs["Value"])
+
+        s_raw = nt.nodes.new("ShaderNodeMath")
+        s_raw.name = "Conc_SeamMax"
+        s_raw.operation = "MAXIMUM"
+        s_raw.location = (-660, 720)
+        nt.links.new(jv, s_raw.inputs[0])
+        nt.links.new(mr_ju.outputs["Result"], s_raw.inputs[1])
+        seam_raw_sock = s_raw.outputs["Value"]
+
+        # Huella de rodadura sutil en |U| ~ 1.65 m
+        sub_tr = nt.nodes.new("ShaderNodeMath")
+        sub_tr.operation = "SUBTRACT"
+        sub_tr.location = (-1320, 180)
+        sub_tr.inputs[1].default_value = 1.65
+        nt.links.new(abs_u.outputs["Value"], sub_tr.inputs[0])
+        abs_tr = nt.nodes.new("ShaderNodeMath")
+        abs_tr.operation = "ABSOLUTE"
+        abs_tr.location = (-1140, 180)
+        nt.links.new(sub_tr.outputs["Value"], abs_tr.inputs[0])
+        mr_tr = nt.nodes.new("ShaderNodeMapRange")
+        mr_tr.clamp = True
+        mr_tr.location = (-940, 180)
+        mr_tr.inputs["From Min"].default_value = 0.0
+        mr_tr.inputs["From Max"].default_value = 0.85
+        mr_tr.inputs["To Min"].default_value = 0.93
+        mr_tr.inputs["To Max"].default_value = 1.00
+        nt.links.new(abs_tr.outputs["Value"], mr_tr.inputs["Value"])
+
+        _, svf, sva, svb, color_after_var = _mix_rgba("MULTIPLY", (-460, -180), fac=1.0, name="Conc_TrackMul")
+        nt.links.new(conc_light, sva)
+        nt.links.new(mr_tr.outputs["Result"], svb)
+        seam_tint = (0.64, 0.62, 0.58, 1.0)
+
+    seam_w = nt.nodes.new("ShaderNodeMath")
+    seam_w.name = "Conc_SeamWeathered"
+    seam_w.operation = "MULTIPLY"
+    seam_w.location = (-440, 560)
+    nt.links.new(seam_raw_sock, seam_w.inputs[0])
+    nt.links.new(mr_break.outputs["Result"], seam_w.inputs[1])
+
+    _, jmf, jma, jmb, color_after_seam = _mix_rgba("MULTIPLY", (-180, -120), name="Conc_SeamTintMul")
+    jmb.default_value = seam_tint
+    nt.links.new(seam_w.outputs["Value"], jmf)
+    nt.links.new(color_after_var, jma)
+
+    # 3. Suciedad sutil ("un poquitito de sucio"): polvo calido + manchas suaves de caucho/aceite + AO
+    n_dust_m = nt.nodes.new("ShaderNodeTexNoise")
+    n_dust_m.name = "Conc_DustMacro"
+    n_dust_m.location = (-460, 260)
+    n_dust_m.inputs["Scale"].default_value = 0.024
+    n_dust_m.inputs["Detail"].default_value = 6.0
+    n_dust_m.inputs["Roughness"].default_value = 0.65
+    nt.links.new(geom.outputs["Position"], n_dust_m.inputs["Vector"])
+
+    n_dust_d = nt.nodes.new("ShaderNodeTexNoise")
+    n_dust_d.name = "Conc_DustDetail"
+    n_dust_d.location = (-460, 40)
+    n_dust_d.inputs["Scale"].default_value = 0.085
+    n_dust_d.inputs["Detail"].default_value = 7.0
+    n_dust_d.inputs["Roughness"].default_value = 0.68
+    nt.links.new(geom.outputs["Position"], n_dust_d.inputs["Vector"])
+
+    d_m1 = nt.nodes.new("ShaderNodeMath")
+    d_m1.operation = "MULTIPLY"
+    d_m1.location = (-240, 260)
+    d_m1.inputs[1].default_value = 0.60
+    nt.links.new(n_dust_m.outputs["Fac"], d_m1.inputs[0])
+
+    d_comb = nt.nodes.new("ShaderNodeMath")
+    d_comb.operation = "MULTIPLY_ADD"
+    d_comb.location = (-60, 220)
+    d_comb.inputs[1].default_value = 0.40
+    nt.links.new(n_dust_d.outputs["Fac"], d_comb.inputs[0])
+    nt.links.new(d_m1.outputs["Value"], d_comb.inputs[2])
+
+    mr_dust = nt.nodes.new("ShaderNodeMapRange")
+    mr_dust.name = "Conc_DustMask"
+    mr_dust.clamp = True
+    mr_dust.location = (140, 220)
+    mr_dust.inputs["From Min"].default_value = 0.40
+    mr_dust.inputs["From Max"].default_value = 0.72
+    mr_dust.inputs["To Min"].default_value = 0.0
+    mr_dust.inputs["To Max"].default_value = 0.38
+    nt.links.new(d_comb.outputs["Value"], mr_dust.inputs["Value"])
+
+    _, dsf, dsa, dsb, color_after_dust = _mix_rgba("MIX", (380, 40), name="Conc_DustMix")
+    dsb.default_value = (0.44, 0.36, 0.25, 1.0)
+    nt.links.new(mr_dust.outputs["Result"], dsf)
+    nt.links.new(color_after_seam, dsa)
+
+    mp_grime = nt.nodes.new("ShaderNodeMapping")
+    mp_grime.name = "Conc_GrimeMap"
+    mp_grime.location = (-460, -480)
+    mp_grime.inputs["Scale"].default_value = (0.15, 0.045, 0.10)
+    mp_grime.inputs["Rotation"].default_value = (0.0, 0.0, rot_z_rad)
+    nt.links.new(geom.outputs["Position"], mp_grime.inputs["Vector"])
+
+    n_grime_s = nt.nodes.new("ShaderNodeTexNoise")
+    n_grime_s.name = "Conc_GrimeStreak"
+    n_grime_s.location = (-240, -480)
+    n_grime_s.inputs["Scale"].default_value = 1.0
+    n_grime_s.inputs["Detail"].default_value = 6.0
+    n_grime_s.inputs["Roughness"].default_value = 0.65
+    nt.links.new(mp_grime.outputs["Vector"], n_grime_s.inputs["Vector"])
+
+    n_grime_m = nt.nodes.new("ShaderNodeTexNoise")
+    n_grime_m.name = "Conc_GrimeMacro"
+    n_grime_m.location = (-240, -680)
+    n_grime_m.inputs["Scale"].default_value = 0.09
+    n_grime_m.inputs["Detail"].default_value = 5.0
+    nt.links.new(geom.outputs["Position"], n_grime_m.inputs["Vector"])
+
+    g_mul = nt.nodes.new("ShaderNodeMath")
+    g_mul.operation = "MULTIPLY"
+    g_mul.location = (-20, -540)
+    nt.links.new(n_grime_s.outputs["Fac"], g_mul.inputs[0])
+    nt.links.new(n_grime_m.outputs["Fac"], g_mul.inputs[1])
+
+    mr_grime = nt.nodes.new("ShaderNodeMapRange")
+    mr_grime.name = "Conc_GrimeMask"
+    mr_grime.clamp = True
+    mr_grime.location = (180, -540)
+    mr_grime.inputs["From Min"].default_value = 0.25
+    mr_grime.inputs["From Max"].default_value = 0.55
+    mr_grime.inputs["To Min"].default_value = 0.0
+    mr_grime.inputs["To Max"].default_value = 0.38
+    nt.links.new(g_mul.outputs["Value"], mr_grime.inputs["Value"])
+
+    _, gmf, gma, gmb, color_after_grime = _mix_rgba("MULTIPLY", (640, 40), name="Conc_GrimeMul")
+    gmb.default_value = (0.36, 0.33, 0.30, 1.0)
+    nt.links.new(mr_grime.outputs["Result"], gmf)
+    nt.links.new(color_after_dust, gma)
+
+    ao_nd = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao_nd.name = "Conc_AO"
+    ao_nd.samples = 8
+    ao_nd.inputs["Distance"].default_value = 1.8
+    ao_nd.location = (640, 300)
+
+    # 4. Rugosidad (polvo mas mate 0.95, zonas de caucho/grime 0.54)
+    t_gc3_r = _tex_box(imgs["gc3_r"], mp1.outputs["Vector"], (-1760, -880), "Conc_GC3_Rough")
+    t_gc2_r = _tex_box(imgs["gc2_r"], mp1.outputs["Vector"], (-1760, -1080), "Conc_GC2_Rough")
+    _, rf_b, ra_b, rb_b, r_blend = _mix_float((-1380, -960), fac=0.50, name="Conc_RoughBlend")
+    nt.links.new(t_gc3_r.outputs["Color"], ra_b)
+    nt.links.new(t_gc2_r.outputs["Color"], rb_b)
+
+    mr_r = nt.nodes.new("ShaderNodeMapRange")
+    mr_r.name = "Conc_RoughRng"
+    mr_r.clamp = True
+    mr_r.location = (-1080, -960)
+    mr_r.inputs["From Min"].default_value = 0.20
+    mr_r.inputs["From Max"].default_value = 0.95
+    mr_r.inputs["To Min"].default_value = 0.68
+    mr_r.inputs["To Max"].default_value = 0.92
+    nt.links.new(r_blend, mr_r.inputs["Value"])
+
+    _, rdf, rda, rdb, r_dust = _mix_float((460, -320), name="Conc_RoughDust")
+    rdb.default_value = 0.95
+    nt.links.new(mr_dust.outputs["Result"], rdf)
+    nt.links.new(mr_r.outputs["Result"], rda)
+
+    _, rgf, rga, rgb_r, r_final = _mix_float((820, -320), name="Conc_RoughGrime")
+    rgb_r.default_value = 0.54
+    nt.links.new(mr_grime.outputs["Result"], rgf)
+    nt.links.new(r_dust, rga)
+    nt.links.new(r_final, bsdf.inputs["Roughness"])
+
+    # 5. Relieve desgastado World-Space (erosion macro + pitting/dano + microfisuras localizadas + junta suavizada)
+    t_gc3_ao = _tex_box(imgs["gc3_ao"], mp1.outputs["Vector"], (-1760, -1320), "Conc_GC3_AO_H")
+    n_spall = nt.nodes.new("ShaderNodeTexNoise")
+    n_spall.name = "Conc_SpallNoise"
+    n_spall.location = (-1760, -1560)
+    n_spall.inputs["Scale"].default_value = 0.45
+    n_spall.inputs["Detail"].default_value = 8.0
+    n_spall.inputs["Roughness"].default_value = 0.72
+    nt.links.new(geom.outputs["Position"], n_spall.inputs["Vector"])
+
+    _, hm_f, hm_a, hm_b, h_macro = _mix_float((-1380, -1420), fac=0.45, name="Conc_H_Macro")
+    nt.links.new(t_gc3_ao.outputs["Color"], hm_a)
+    nt.links.new(n_spall.outputs["Fac"], hm_b)
+
+    bump1 = nt.nodes.new("ShaderNodeBump")
+    bump1.name = "Conc_Bump1_MacroWear"
+    bump1.location = (220, -980)
+    bump1.inputs["Strength"].default_value = 0.65
+    bump1.inputs["Distance"].default_value = 0.028
+    nt.links.new(h_macro, bump1.inputs["Height"])
+
+    mp_dmg = nt.nodes.new("ShaderNodeMapping")
+    mp_dmg.name = "Conc_DmgMap"
+    mp_dmg.location = (-1980, -1820)
+    mp_dmg.inputs["Scale"].default_value = (0.28, 0.28, 0.28)
+    mp_dmg.inputs["Rotation"].default_value = (0.0, 0.0, rot_z_rad)
+    nt.links.new(geom.outputs["Position"], mp_dmg.inputs["Vector"])
+
+    t_dmg = _tex_box(imgs["dmg_r"], mp_dmg.outputs["Vector"], (-1760, -1820), "Conc_DmgRough_H")
+    n_grit = nt.nodes.new("ShaderNodeTexNoise")
+    n_grit.name = "Conc_GritNoise"
+    n_grit.location = (-1760, -2060)
+    n_grit.inputs["Scale"].default_value = 3.2
+    n_grit.inputs["Detail"].default_value = 10.0
+    n_grit.inputs["Roughness"].default_value = 0.76
+    nt.links.new(geom.outputs["Position"], n_grit.inputs["Vector"])
+
+    _, hg_f, hg_a, hg_b, h_grit = _mix_float((-1380, -1900), fac=0.45, name="Conc_H_Grit")
+    nt.links.new(t_dmg.outputs["Color"], hg_a)
+    nt.links.new(n_grit.outputs["Fac"], hg_b)
+
+    # Microfisuras localizadas solo en zonas desgastadas
+    n_warp = nt.nodes.new("ShaderNodeTexNoise")
+    n_warp.name = "Conc_CrackWarpNoise"
+    n_warp.location = (-1760, -2300)
+    n_warp.inputs["Scale"].default_value = 1.8
+    n_warp.inputs["Detail"].default_value = 4.0
+    nt.links.new(geom.outputs["Position"], n_warp.inputs["Vector"])
+
+    v_warp_s = nt.nodes.new("ShaderNodeVectorMath")
+    v_warp_s.operation = "SCALE"
+    v_warp_s.location = (-1560, -2300)
+    v_warp_s.inputs["Scale"].default_value = 0.12
+    nt.links.new(n_warp.outputs["Color"], v_warp_s.inputs[0])
+
+    v_warp_a = nt.nodes.new("ShaderNodeVectorMath")
+    v_warp_a.operation = "ADD"
+    v_warp_a.location = (-1380, -2260)
+    nt.links.new(geom.outputs["Position"], v_warp_a.inputs[0])
+    nt.links.new(v_warp_s.outputs["Vector"], v_warp_a.inputs[1])
+
+    vor_c = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor_c.name = "Conc_CrackVoronoi"
+    vor_c.feature = "DISTANCE_TO_EDGE"
+    vor_c.location = (-1180, -2260)
+    vor_c.inputs["Scale"].default_value = 0.55
+    nt.links.new(v_warp_a.outputs["Vector"], vor_c.inputs["Vector"])
+
+    mr_c = nt.nodes.new("ShaderNodeMapRange")
+    mr_c.name = "Conc_CrackEdge"
+    mr_c.clamp = True
+    mr_c.location = (-980, -2260)
+    mr_c.inputs["From Min"].default_value = 0.0
+    mr_c.inputs["From Max"].default_value = 0.018
+    mr_c.inputs["To Min"].default_value = 1.0  # 1.0 = sobre la fisura
+    mr_c.inputs["To Max"].default_value = 0.0
+    nt.links.new(vor_c.outputs["Distance"], mr_c.inputs["Value"])
+
+    n_cp = nt.nodes.new("ShaderNodeTexNoise")
+    n_cp.name = "Conc_CrackPatchNoise"
+    n_cp.location = (-1180, -2520)
+    n_cp.inputs["Scale"].default_value = 0.075
+    n_cp.inputs["Detail"].default_value = 4.0
+    nt.links.new(geom.outputs["Position"], n_cp.inputs["Vector"])
+
+    mr_cp = nt.nodes.new("ShaderNodeMapRange")
+    mr_cp.name = "Conc_CrackPatchMask"
+    mr_cp.clamp = True
+    mr_cp.location = (-980, -2520)
+    mr_cp.inputs["From Min"].default_value = 0.46
+    mr_cp.inputs["From Max"].default_value = 0.68
+    mr_cp.inputs["To Min"].default_value = 0.0
+    mr_cp.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_cp.outputs["Fac"], mr_cp.inputs["Value"])
+
+    c_mask = nt.nodes.new("ShaderNodeMath")
+    c_mask.name = "Conc_CrackMask"
+    c_mask.operation = "MULTIPLY"
+    c_mask.location = (-740, -2360)
+    nt.links.new(mr_c.outputs["Result"], c_mask.inputs[0])
+    nt.links.new(mr_cp.outputs["Result"], c_mask.inputs[1])
+
+    # Contraste visual sutil de desgaste/erosion (h_macro) y microfisuras (c_mask * 0.45) en albedo
+    _, wmf, wma, wmb, color_after_wear = _mix_rgba("MULTIPLY", (820, 80), fac=0.22, name="Conc_WearAlbedoMul")
+    nt.links.new(color_after_grime, wma)
+    nt.links.new(h_macro, wmb)
+
+    c_alb_fac = nt.nodes.new("ShaderNodeMath")
+    c_alb_fac.name = "Conc_CrackAlbedoFac"
+    c_alb_fac.operation = "MULTIPLY"
+    c_alb_fac.location = (640, -160)
+    c_alb_fac.inputs[1].default_value = 0.45
+    nt.links.new(c_mask.outputs["Value"], c_alb_fac.inputs[0])
+
+    _, cmf, cma, cmb, color_after_cracks = _mix_rgba("MULTIPLY", (920, 40), name="Conc_CrackAlbedoMul")
+    cmb.default_value = (0.45, 0.43, 0.40, 1.0)
+    nt.links.new(c_alb_fac.outputs["Value"], cmf)
+    nt.links.new(color_after_wear, cma)
+
+    _, aof, aoa, aob, color_final = _mix_rgba("MULTIPLY", (1140, 120), fac=0.20, name="Conc_AOMul")
+    nt.links.new(color_after_cracks, aoa)
+    nt.links.new(ao_nd.outputs["Color"], aob)
+    nt.links.new(color_final, bsdf.inputs["Base Color"])
+
+    h_grit_cracks = nt.nodes.new("ShaderNodeMath")
+    h_grit_cracks.name = "Conc_H_GritMinusCracks"
+    h_grit_cracks.operation = "MULTIPLY_ADD"
+    h_grit_cracks.location = (-460, -1960)
+    h_grit_cracks.inputs[1].default_value = -0.80
+    nt.links.new(c_mask.outputs["Value"], h_grit_cracks.inputs[0])
+    nt.links.new(h_grit, h_grit_cracks.inputs[2])
+
+    bump2 = nt.nodes.new("ShaderNodeBump")
+    bump2.name = "Conc_Bump2_PittingCracks"
+    bump2.location = (580, -980)
+    bump2.inputs["Strength"].default_value = 0.85
+    bump2.inputs["Distance"].default_value = 0.016
+    nt.links.new(h_grit_cracks.outputs["Value"], bump2.inputs["Height"])
+    nt.links.new(bump1.outputs["Normal"], bump2.inputs["Normal"])
+
+    inv_s = nt.nodes.new("ShaderNodeMath")
+    inv_s.name = "Conc_SeamInv"
+    inv_s.operation = "SUBTRACT"
+    inv_s.location = (600, -680)
+    inv_s.inputs[0].default_value = 1.0
+    nt.links.new(seam_w.outputs["Value"], inv_s.inputs[1])
+
+    bump3 = nt.nodes.new("ShaderNodeBump")
+    bump3.name = "Conc_Bump3_Seam"
+    bump3.location = (960, -920)
+    bump3.inputs["Strength"].default_value = 0.28
+    bump3.inputs["Distance"].default_value = 0.014
+    nt.links.new(inv_s.outputs["Value"], bump3.inputs["Height"])
+    nt.links.new(bump2.outputs["Normal"], bump3.inputs["Normal"])
+    nt.links.new(bump3.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def fix_hangares_concrete_weathered_light_l10_6() -> dict[str, Any]:
+    """Aclara losas de concreto de Hangares Norte, suaviza juntas 6x6 m y agrega desgaste en relieve + suciedad sutil."""
+    imgs_before = {im.name for im in bpy.data.images}
+    req_imgs = {
+        "gc3_d": "gravel_concrete_03_diff_2k.jpg",
+        "gc3_r": "gravel_concrete_03_rough_2k.jpg",
+        "gc3_ao": "gravel_concrete_03_ao_2k.jpg",
+        "gc2_d": "gravel_concrete_02_diff_2k.jpg",
+        "gc2_r": "gravel_concrete_02_rough_2k.jpg",
+        "dmg_r": "micro_road_damaged_clean_rough_2k.jpg",
+    }
+    imgs: dict[str, bpy.types.Image] = {}
+    for k, inm in req_imgs.items():
+        im = bpy.data.images.get(inm)
+        assert im is not None, f"Falta imagen empaquetada requerida para concreto hangares: {inm}"
+        imgs[k] = im
+
+    targets = [
+        ("Mat_Hangares_Norte_Losas_Concreto_6x6", math.radians(12.80), "slabs_6x6"),
+        ("Mat_Via_Acceso_Concreto_Claro_SVBC", -math.atan2(69.5, 16.6), "access_road"),
+    ]
+    rebuilt = []
+    for mname, rz, mode in targets:
+        mat = bpy.data.materials.get(mname)
+        assert mat is not None, f"Falta material objetivo: {mname}"
+        _rebuild_weathered_light_concrete_nt(mat, rz, mode, imgs)
+        rebuilt.append({
+            "material": mname,
+            "mode": mode,
+            "users": mat.users,
+            "nodes": len(mat.node_tree.nodes),
+            "links": len(mat.node_tree.links),
+        })
+
+    new_images = sorted({im.name for im in bpy.data.images} - imgs_before)
+    assert new_images == [], f"Imagenes inesperadas creadas en hangares_concrete: {new_images}"
+
+    return {
+        "materials": rebuilt,
+        "textures_reused": sorted(req_imgs.values()),
+        "new_images_count": 0,
+        "hsv_s_v": [0.78, 2.45],
+        "bleach_lift_mix": 0.22,
+        "seam_range_6x6": [0.004, 0.012],
+        "seam_tint_multiply": [0.64, 0.62, 0.58],
+        "dust_max_mix": 0.38,
+        "grime_max_mul": 0.38,
+        "wear_albedo_mul": 0.22,
+        "crack_albedo_mul": 0.45,
+        "bump_strengths": [0.65, 0.85, 0.28],
+    }
+
+
 def fix_terminal_roof_real_l10_7(
     root: bpy.types.Object, R: Matrix, R_inv: Matrix
 ) -> dict[str, Any]:
@@ -5471,27 +6113,76 @@ def fix_terminal_roof_real_l10_7(
 
 
 def fix_global_exterior_lighting() -> dict[str, Any]:
-    """Global: Balancea Sol y cielo diurno para evitar exteriores quemados."""
+    """Global: Hora real 8:00 AM VET en SVBC (rustig_koppie_puresky, Este ~94.5 deg, elev 28.257 deg)."""
+    elev_deg = 28.257
+    u_sun_measured = 0.59717
+    az_compass_deg = 94.5
+    sun_energy = 5.90
+    sun_color = (1.0, 0.925, 0.805)
+    sun_angle_deg = 0.55
+    bg_gi_val = 1.05
+    bg_sky_val = 1.50
+    sky_hsv_val = (0.500, 1.10, 0.96)
+
+    el_r = math.radians(elev_deg)
+    az_r = math.radians(az_compass_deg)
+    to_sun_world = Vector(
+        (math.cos(el_r) * math.sin(az_r), math.cos(el_r) * math.cos(az_r), math.sin(el_r))
+    ).normalized()
+
+    phi_tex_sun_deg = (0.5 - u_sun_measured) * 360.0
+    az_math_deg = math.degrees(math.atan2(to_sun_world.y, to_sun_world.x))
+    rot_z_deg = (phi_tex_sun_deg - az_math_deg) % 360.0
+
+    morning_hdri_path = TEX_L10_6 / "rustig_koppie_puresky_2k.exr"
+    img_morning = _load_image(morning_hdri_path, colorspace="Linear", pack=True)
+
     sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
     if sun and sun.type == "LIGHT":
-        sun.data.energy = 5.30
+        sun.hide_render = False
+        sun.hide_viewport = False
+        sun.rotation_euler = (-to_sun_world).to_track_quat("-Z", "Y").to_euler()
+        sun.data.energy = sun_energy
+        sun.data.color = sun_color
+        sun.data.angle = math.radians(sun_angle_deg)
+
     bg_gi = None
     bg_sky = None
     w = bpy.context.scene.world
     if w and w.use_nodes:
         for n in w.node_tree.nodes:
-            if n.type == "BACKGROUND":
+            if n.type == "TEX_ENVIRONMENT":
+                n.image = img_morning
+            elif n.type == "MAPPING":
+                n.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(rot_z_deg))
+            elif n.type == "BACKGROUND":
                 ci = n.inputs.get("Color")
                 if ci and ci.is_linked and ci.links[0].from_node.type == "TEX_ENVIRONMENT":
-                    n.inputs["Strength"].default_value = 0.60
-                    bg_gi = 0.60
+                    n.inputs["Strength"].default_value = bg_gi_val
+                    bg_gi = bg_gi_val
                 else:
-                    n.inputs["Strength"].default_value = 1.75
-                    bg_sky = 1.75
+                    n.inputs["Strength"].default_value = bg_sky_val
+                    bg_sky = bg_sky_val
             elif n.type == "HUE_SAT" and n.name == "IUAC_L5_SkyHSV":
-                n.inputs["Saturation"].default_value = 1.26
-                n.inputs["Value"].default_value = 0.94
-    return {"sun_energy": 5.30, "bg_gi": bg_gi, "bg_sky": bg_sky}
+                n.inputs["Hue"].default_value = sky_hsv_val[0]
+                n.inputs["Saturation"].default_value = sky_hsv_val[1]
+                n.inputs["Value"].default_value = sky_hsv_val[2]
+
+    return {
+        "time_of_day": "08:00_VET_SVBC",
+        "hdri_image": img_morning.name,
+        "sun_elev_deg": elev_deg,
+        "sun_az_compass_deg": az_compass_deg,
+        "u_sun_measured": u_sun_measured,
+        "mapping_rot_z_deg": round(rot_z_deg, 3),
+        "to_sun_world": [round(float(c), 4) for c in to_sun_world],
+        "sun_energy": sun_energy,
+        "sun_color": list(sun_color),
+        "sun_angle_deg": sun_angle_deg,
+        "bg_gi": bg_gi,
+        "bg_sky": bg_sky,
+        "sky_hsv": list(sky_hsv_val),
+    }
 
 
 def main() -> int:
@@ -5545,6 +6236,7 @@ def main() -> int:
     report["fixes"]["airside_north_sidewalk_and_dirt_car"] = fix_airside_north_sidewalk_and_remove_dirt_car(root, R, R_inv)
     report["fixes"]["unify_blue_walls_to_tower_l10_6"] = fix_unify_blue_walls_to_tower_l10_6()
     report["fixes"]["airside_black_mirror_glass_l10_6"] = fix_airside_black_mirror_glass_l10_6()
+    report["fixes"]["hangares_concrete_weathered_light_l10_6"] = fix_hangares_concrete_weathered_light_l10_6()
     report["fixes"]["terminal_roof_real_l10_7"] = fix_terminal_roof_real_l10_7(root, R, R_inv)
     report["fixes"]["global_exterior_lighting"] = fix_global_exterior_lighting()
     report["fixes"]["storyboard_doors_rig_and_open"] = rig_and_open_all_storyboard_doors(bpy, root, R, R_inv)

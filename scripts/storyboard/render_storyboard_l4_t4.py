@@ -1633,7 +1633,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         print(f"[SB_L4_BL] TWR_TRANSITION mode={mode} frac={frac} info={info}", flush=True)
         return info
 
-    # Lookdev L5 en memoria para v6_7 (Torre Real -> Balconcillo al atardecer dorado)
+    # Lookdev L5 en memoria para v6_7 (Torre Real -> Balconcillo a las 8:00 AM VET)
     v6_7_l5_applied = False
 
     def _apply_v6_7_l5_lookdev() -> None:
@@ -1641,48 +1641,25 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         if v6_7_l5_applied or raycast_only:
             return
         v6_7_l5_applied = True
-        sun_old = bpy.data.objects.get("Sol_SVBC_Barcelona")
-        if sun_old is not None and sun_old.type == "LIGHT":
-            sun_old.hide_render = True
-            sun_old.hide_viewport = True
+        # Preservar SVBC_Daylight_World y Sol_SVBC_Barcelona del maestro (8:00 AM VET)
+        sun_obj = bpy.data.objects.get("Sol_SVBC_Barcelona")
+        if sun_obj is not None and sun_obj.type == "LIGHT":
+            sun_obj.hide_render = False
+            sun_obj.hide_viewport = False
 
         world = scene.world
-        if world is None:
-            world = bpy.data.worlds.new("World_L5_Nishita")
-            scene.world = world
-        world.use_nodes = True
-        wnt = world.node_tree
-        wnt.nodes.clear()
-        n_sky = wnt.nodes.new("ShaderNodeTexSky")
-        n_sky.name = "L5_Nishita_Sky"
-        n_sky.sky_type = "NISHITA"
-        n_sky.sun_disc = True
-        n_sky.sun_size = math.radians(0.75)
-        n_sky.sun_intensity = 1.05
-        n_sky.sun_elevation = math.radians(10.5)
-        n_sky.sun_rotation = math.radians(255.0)
-        n_sky.altitude = 15.0
-        n_sky.air_density = 1.35
-        n_sky.dust_density = 1.95
-        n_sky.ozone_density = 1.50
-        n_bg = wnt.nodes.new("ShaderNodeBackground")
-        n_bg.inputs["Strength"].default_value = 0.55
-        n_wout = wnt.nodes.new("ShaderNodeOutputWorld")
-        wnt.links.new(n_sky.outputs["Color"], n_bg.inputs["Color"])
-        wnt.links.new(n_bg.outputs["Background"], n_wout.inputs["Surface"])
-
         target_vl.use_pass_mist = True
-        if hasattr(world, "mist_settings"):
+        if world is not None and hasattr(world, "mist_settings"):
             world.mist_settings.start = 650.0
-            world.mist_settings.depth = 9500.0
+            world.mist_settings.depth = 12000.0
             world.mist_settings.falloff = "QUADRATIC"
 
-        # Luces interiores rebalanceadas sin reflejos rectangulares en cristales
+        # Luces interiores rebalanceadas sin reflejos rectangulares en cristales (tono matutino neutro)
         for lname, (en, col_rgb) in {
-            "M2_Luz_Techo_Norte": (2.5, (1.0, 0.93, 0.84)),
-            "M2_Luz_Techo_Sur": (2.05, (1.0, 0.93, 0.84)),
-            "M2_Luz_Consola_O": (1.2, (0.95, 0.93, 0.90)),
-            "M2_Luz_Consola_E": (1.2, (0.95, 0.93, 0.90)),
+            "M2_Luz_Techo_Norte": (2.5, (0.98, 0.99, 1.0)),
+            "M2_Luz_Techo_Sur": (2.05, (0.98, 0.99, 1.0)),
+            "M2_Luz_Consola_O": (1.2, (0.98, 0.99, 1.0)),
+            "M2_Luz_Consola_E": (1.2, (0.98, 0.99, 1.0)),
         }.items():
             lo = bpy.data.objects.get(lname)
             if lo is not None and lo.type == "LIGHT":
@@ -1877,7 +1854,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             rl.layer = target_vl.name
             mr_dist = cnt.nodes.new("CompositorNodeMapRange")
             mr_dist.use_clamp = True
-            mr_dist.inputs["To Max"].default_value = 0.10
+            mr_dist.inputs["To Max"].default_value = 0.06
             cnt.links.new(rl.outputs["Mist"], mr_dist.inputs["Value"])
             sky_cut = cnt.nodes.new("CompositorNodeMapRange")
             sky_cut.use_clamp = True
@@ -1895,27 +1872,27 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             if bpy.app.version >= (4, 0, 0):
                 mx_m.data_type = "RGBA"
                 mx_m.blend_type = "MIX"
-                mx_m.inputs[7].default_value = (1.0, 0.87, 0.70, 1.0)
+                mx_m.inputs[7].default_value = (0.84, 0.90, 0.98, 1.0)
                 cnt.links.new(mul_m.outputs["Value"], mx_m.inputs[0])
                 cnt.links.new(rl.outputs["Image"], mx_m.inputs[6])
                 m_out = mx_m.outputs[2]
             else:
                 mx_m.blend_type = "MIX"
-                mx_m.inputs[2].default_value = (1.0, 0.87, 0.70, 1.0)
+                mx_m.inputs[2].default_value = (0.84, 0.90, 0.98, 1.0)
                 cnt.links.new(mul_m.outputs["Value"], mx_m.inputs[0])
                 cnt.links.new(rl.outputs["Image"], mx_m.inputs[1])
                 m_out = mx_m.outputs[0]
             cb = cnt.nodes.new("CompositorNodeColorBalance")
             cb.correction_method = "LIFT_GAMMA_GAIN"
-            cb.lift = (0.992, 0.996, 1.004)
-            cb.gamma = (1.008, 1.002, 0.992)
-            cb.gain = (1.032, 1.008, 0.972)
+            cb.lift = (1.0, 1.0, 1.0)
+            cb.gamma = (1.0, 1.0, 1.0)
+            cb.gain = (1.01, 1.005, 0.995)
             cnt.links.new(m_out, cb.inputs["Image"])
             comp = cnt.nodes.new("CompositorNodeComposite")
             cnt.links.new(cb.outputs["Image"], comp.inputs["Image"])
         except Exception as exc:
             print(f"[SB_L4_BL] WARN compositor L5 v6_7: {exc}", flush=True)
-        print("[SB_L4_BL] V6_7_L5_LOOKDEV aplicado en memoria (Nishita sunset + portals + glass + sill cap).", flush=True)
+        print("[SB_L4_BL] V6_7_L5_LOOKDEV aplicado en memoria (8:00 AM VET + portals + glass + sill cap).", flush=True)
 
     # Catalogo exacto de las 44 tomas 3D (1.5 -> 7.5, alineado 1:1 con build_storyboard_html.py)
     catalog: dict[str, dict[str, Any]] = {
@@ -1982,7 +1959,7 @@ def _run_in_blender(args: argparse.Namespace) -> int:
         },
         "v3_2": {
             "zone": "planta_alta", "loc": bw(-15.42, 1.72, 6.12), "tgt": bw(-20.90, -0.55, 5.55),
-            "lens": 17.5, "fstop": 4.0, "exp": 0.15, "golden": False, "p4_sunbeams": True, "tlights": [],
+            "lens": 17.5, "fstop": 4.0, "exp": 0.15, "golden": False, "p4_sunbeams": False, "tlights": [],
         },
         "v3_3": {
             "zone": "planta_alta", "loc": bw(-12.15, -0.68, 6.05), "tgt": bw(-6.50, 0.55, 5.45),
@@ -2134,26 +2111,26 @@ def _run_in_blender(args: argparse.Namespace) -> int:
             "tlights": [],
         },
 
-        # --- ZONA 9: EXTERIORES ATARDECER DORADO (5 shots, 0% mar) ---
+        # --- ZONA 9: EXTERIORES 8:00 AM VET (5 shots, 0% mar; zona conservada por contrato pool_t4) ---
         "v7_1": {
             "zone": "exterior_golden", "loc": bw(-12.5, 36.5, 16.0), "tgt": bw(-1.5, 28.0, 14.2),
-            "lens": 24.0, "fstop": 5.6, "exp": -0.10, "golden": True, "golden_rot": 110.0, "tlights": [],
+            "lens": 24.0, "fstop": 5.6, "exp": -0.22, "golden": False, "golden_rot": 110.0, "tlights": [],
         },
         "v7_2": {
             "zone": "exterior_golden", "loc": Vector((-95.0, 48.0, 44.0)), "tgt": Vector((75.0, -25.0, 6.0)),
-            "lens": 26.0, "fstop": 7.1, "exp": -0.18, "golden": True, "golden_rot": 120.0, "tlights": [],
+            "lens": 26.0, "fstop": 7.1, "exp": -0.22, "golden": False, "golden_rot": 120.0, "tlights": [],
         },
         "v7_3": {
             "zone": "exterior_golden", "loc": Vector((-160.0, 65.0, 72.0)), "tgt": Vector((240.0, -85.0, 46.0)),
-            "lens": 24.0, "fstop": 7.1, "exp": -0.15, "golden": True, "golden_rot": 125.0, "tlights": [],
+            "lens": 24.0, "fstop": 7.1, "exp": -0.22, "golden": False, "golden_rot": 125.0, "tlights": [],
         },
         "v7_4": {
             "zone": "exterior_golden", "loc": Vector((-190.0, 75.0, 82.0)), "tgt": Vector((260.0, -95.0, 195.0)),
-            "lens": 24.0, "fstop": 8.0, "exp": -0.10, "golden": True, "golden_rot": 120.0, "tlights": [],
+            "lens": 24.0, "fstop": 8.0, "exp": -0.22, "golden": False, "golden_rot": 120.0, "tlights": [],
         },
         "v7_5": {
             "zone": "exterior_golden", "loc": Vector((-210.0, 82.0, 110.0)), "tgt": Vector((260.0, -95.0, 265.0)),
-            "lens": 24.0, "fstop": 8.0, "exp": -0.10, "golden": True, "golden_rot": 120.0, "tlights": [],
+            "lens": 24.0, "fstop": 8.0, "exp": -0.22, "golden": False, "golden_rot": 120.0, "tlights": [],
         },
     }
 
