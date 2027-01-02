@@ -1783,4 +1783,153 @@ def test_techo_terminal_real_4k_swap_mapping_and_agx_sanity(tmp_path: Path) -> N
     assert float(agx_ocio.delta_e_2000(agx_ocio.srgb_to_lab(np.array([0.5, 0.25, 0.2])), agx_ocio.srgb_to_lab(np.array([0.5, 0.25, 0.2])))) == pytest.approx(0.0, abs=1e-6)
 
 
+def test_video_continuo_auto_queue_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import datetime as _dt
+
+    colab_dir = REPO_ROOT / "colab"
+    if str(colab_dir) not in sys.path:
+        sys.path.insert(0, str(colab_dir))
+    import colab_video_render  # noqa: E402
+    import pool_t4_manager  # noqa: E402
+    import pool_t4_worker  # noqa: E402
+
+    # 1. Sharding part_XX/frame_XXXXX.png
+    assert colab_video_render.frame_rel_path(1, 1000).as_posix() == "part_00/frame_00001.png"
+    assert colab_video_render.frame_rel_path(1000, 1000).as_posix() == "part_00/frame_01000.png"
+    assert colab_video_render.frame_rel_path(1001, 1000).as_posix() == "part_01/frame_01001.png"
+    assert colab_video_render.frame_rel_path(9772, 1000).as_posix() == "part_09/frame_09772.png"
+    assert colab_video_render.frame_rel_path(42, 0).as_posix() == "frame_0042.png"
+    assert "VIDEO_CONTINUO_AUTO_QUEUE" in colab_video_render.PRESETS
+
+    # 2. Encolado mixto mono-zona (256 spp / 20f vs 512 spp / 10f) + 1 piloto por zona (p10) + resto p20 + ttl=360
+    vid_cur = tmp_path / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "VIDEO_CONTINUO_30FPS_CURRENT.json"
+    vid_cur.parent.mkdir(parents=True)
+    vid_cur.write_text(json.dumps({"blend_rel": "escenas/trabajo/00_realismo/render_pkg_t4/releases/TEST_VID.blend"}), encoding="utf-8")
+    meta_p = tmp_path / "meta.json"
+    meta_p.write_text(json.dumps({
+        "fps": 30,
+        "res_x": 1280,
+        "res_y": 720,
+        "blocks": [
+            {"name": "B01_Ext", "zone": "exterior_day", "start": 1, "end": 45, "dark_interior": False},
+            {"name": "B04B_Dir", "zone": "pb_02b", "start": 46, "end": 68, "dark_interior": True},
+            {"name": "B04C_Ind", "zone": "pb_02b", "start": 69, "end": 100, "dark_interior": False},
+            {"name": "B07A_TWR", "zone": "twr_transition", "start": 101, "end": 115, "dark_interior": True},
+        ],
+    }), encoding="utf-8")
+    ns_enq = SimpleNamespace(
+        project_root=str(tmp_path),
+        stage_dir="",
+        preset="VIDEO_CONTINUO_AUTO_QUEUE",
+        meta_json=str(meta_p),
+        meta_json_rel="renders/trabajo/qa_video_30fps_local/video_continuo_30fps_meta.json",
+        frame_start=0,
+        frame_end=0,
+        chunk_frames=120,
+        chunk_frames_256=20,
+        chunk_frames_512=10,
+        frame_step=1,
+        fps=30,
+        shutter=0.35,
+        samples=0,
+        res_x=1280,
+        res_y=720,
+        tex_limit="",
+        shard_size=1000,
+        sync_every=4,
+        ttl_s=360,
+        blend_rel="auto_video",
+        out_rel_dir="renders/video_produccion/test_vid",
+        priority=20,
+        pilot_priority=10,
+        max_retries=2,
+        clean_video_pending=True,
+    )
+    assert pool_t4_manager.cmd_enqueue_video(ns_enq) == 0
+    pend_dir = tmp_path / "renders" / "trabajo" / "_pool_t4" / "pending"
+    jobs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(pend_dir.glob("vid30_*.json"))]
+    # B01: 45f/20 -> 3; B04B: 23f/10 -> 3; B04C: 32f/20 -> 2; B07A: 15f/10 -> 2 => 10 chunks
+    assert len(jobs) == 10
+    assert all(j["ttl_s"] == 360 and j["fps"] == 30 and j["tex_limit"] == "OFF" and j["shard_size"] == 1000 for j in jobs)
+    assert all(j["blend_rel"].endswith("TEST_VID.blend") for j in jobs)
+    j256 = [j for j in jobs if not j["dark_interior"]]
+    j512 = [j for j in jobs if j["dark_interior"]]
+    assert len(j256) == 5 and all(j["samples"] == 256 and j["adaptive_threshold"] == 0.010 and (j["frame_end"] - j["frame_start"] + 1) <= 20 for j in j256)
+    assert len(j512) == 5 and all(j["samples"] == 512 and j["adaptive_threshold"] == 0.006 and (j["frame_end"] - j["frame_start"] + 1) <= 10 for j in j512)
+    pilots = [j for j in jobs if j["priority"] == 10]
+    normals = [j for j in jobs if j["priority"] == 20]
+    assert {j["zone"] for j in pilots} == {"exterior_day", "pb_02b", "twr_transition"}
+    assert len(pilots) == 3 and len(normals) == 7
+
+    # 3. list_pending_jobs agrupa por prioridad ascendente y mezcla dentro de la misma prioridad
+    seen_orders = set()
+    for _ in range(12):
+        ordered = pool_t4_worker.list_pending_jobs(pend_dir, shuffle_within_priority=True)
+        prios = [x[2]["priority"] for x in ordered]
+        assert prios == sorted(prios)
+        seen_orders.add(tuple(x[2]["job_id"] for x in ordered if x[2]["priority"] == 20))
+    assert len(seen_orders) >= 2
+
+    # 4. cleanup_stale_locks respeta heartbeat_utc con ttl_s=360
+    clmd = tmp_path / "claimed"
+    clmd.mkdir()
+    now_dt = _dt.datetime(2027, 1, 2, 12, 0, 0, tzinfo=_dt.timezone.utc)
+    fresh = clmd / "job_fresh.w1.lock"
+    stale = clmd / "job_stale.w2.lock"
+    fresh.write_text(json.dumps({"job_id": "job_fresh", "worker_id": "w1", "heartbeat_utc": "2027-01-02T11:57:00Z", "ttl_s": 360}), encoding="utf-8")
+    stale.write_text(json.dumps({"job_id": "job_stale", "worker_id": "w2", "heartbeat_utc": "2027-01-02T11:53:00Z", "ttl_s": 360}), encoding="utf-8")
+    assert pool_t4_worker.cleanup_stale_locks(clmd, now_dt) == 1
+    assert fresh.is_file() and not stale.exists()
+
+    # 5. run_video_chunk agnostico a calidad pasa todos los parametros CLI + skip-existing shardeado
+    fake_repo = tmp_path / "repo"
+    (fake_repo / "colab").mkdir(parents=True)
+    (fake_repo / "colab" / "colab_video_render.py").write_text("# stub\n", encoding="utf-8")
+    fake_blend = tmp_path / "TEST_VID.blend"
+    fake_blend.write_bytes(b"B")
+    fake_hdri = tmp_path / "gold.exr"
+    fake_hdri.write_bytes(b"H")
+    captured_cmds: list[list[str]] = []
+
+    def _fake_call(cmd: list[str]) -> int:
+        captured_cmds.append(list(cmd))
+        out_drive = tmp_path / "renders" / "video_produccion" / "test_vid"
+        for f in range(46, 56):
+            fp = out_drive / colab_video_render.frame_rel_path(f, 1000)
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_bytes(b"PNGDATA" * 2000)
+        return 0
+
+    monkeypatch.setattr(pool_t4_worker, "_is_gpu_healthy", lambda: True)
+    monkeypatch.setattr(pool_t4_worker, "ensure_local_blend", lambda *a, **kw: fake_blend)
+    monkeypatch.setattr(pool_t4_worker, "ensure_local_tex4k", lambda *a, **kw: None)
+    monkeypatch.setattr(pool_t4_worker, "POOL_WORK_DIR", tmp_path / "pool_work")
+    monkeypatch.setattr(pool_t4_worker.subprocess, "call", _fake_call)
+
+    sample_job = next(j for j in j512 if j["frame_start"] == 46)
+    res = pool_t4_worker.run_video_chunk(tmp_path, sample_job, fake_hdri, repo_dir=fake_repo, worker_id="t4_test")
+    assert res["frames_expected"] == 10 and res["samples"] == 512 and res["fps"] == 30 and res["shard_size"] == 1000
+    cmd = captured_cmds[0]
+    for tok in ("--fps", "30", "--samples", "512", "--noise-threshold", "0.006", "--adaptive-min-samples", "64", "--shard-size", "1000", "--sync-drive-dir", "--zone-override", "pb_02b", "--prune-excluded", "--no-placeholder"):
+        assert tok in cmd, f"Falta {tok} en cmd video_chunk"
+    ok_all, ok_cnt = pool_t4_worker.video_chunk_all_frames_exist(tmp_path, sample_job)
+    assert ok_all is True and ok_cnt == 10
+
+    # 6. Contrato del notebook universal 29x T4
+    nb_path = REPO_ROOT / "colab" / "video_pool_auto_queue_T4.ipynb"
+    assert nb_path.is_file()
+    raw_nb = nb_path.read_text(encoding="utf-8")
+    nb = json.loads(raw_nb)
+    assert len(nb["cells"]) == 3
+    for tok in ("29", "4.5.9", "AgX", "OPENIMAGEDENOISE", "VIDEO_CONTINUO_30FPS_CURRENT.json", "--drain-and-exit", "--stagger-max-s", "runtime.unassign()", "planos-iuac-nucleo-oriente.git"):
+        assert tok in raw_nb, f"Falta {tok} en video_pool_auto_queue_T4.ipynb"
+    assert not re.search(r'denoiser\s*=\s*["\']OPTIX["\']', raw_nb, re.IGNORECASE)
+
+    # 7. exportar_paquete_render_t4 soporta --current-pointer sin sobrescribir CURRENT.json
+    exp_src = (REPO_ROOT / "scripts" / "realismo" / "exportar_paquete_render_t4.py").read_text(encoding="utf-8")
+    assert "--current-pointer" in exp_src
+    assert 'if eff_pointer == "CURRENT.json":' in exp_src
+
+
+
 

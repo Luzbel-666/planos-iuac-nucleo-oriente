@@ -106,6 +106,15 @@ def _iter_target_files(repo_root: Path, target: str, release_id: str) -> list[Pa
             rm = d / "README_EQUIPO.md"
             if rm.is_file():
                 out.append(rm)
+    elif t == "video_queue":
+        qa_dir = repo_root / "renders" / "trabajo" / "qa_video_30fps_local"
+        for nm in ("video_continuo_30fps_meta.json", "auditoria_ruta_30fps.json"):
+            p = qa_dir / nm
+            if p.is_file():
+                out.append(p)
+        pend_dir = repo_root / "renders" / "trabajo" / "_pool_t4" / "pending"
+        if pend_dir.is_dir():
+            out.extend(sorted(p for p in pend_dir.glob("vid30_*.json") if p.is_file()))
     else:
         raise ValueError(f"Target desconocido: {t!r}")
     return out
@@ -244,7 +253,7 @@ def _cleanup_legacy(repo_root: Path, drive_root: Path | None, apply_delete: bool
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Sincronizacion incremental a Google Drive y limpieza segura de legado.")
-    ap.add_argument("--targets", default="", help="Lista separada por comas: render_pkg_shared,textures_4k_hero,library,qa_reports,ssot")
+    ap.add_argument("--targets", default="", help="Lista separada por comas: render_pkg_shared,textures_4k_hero,library,qa_reports,ssot,video_queue")
     ap.add_argument("--release-id", default="")
     ap.add_argument("--drive-root", default="")
     ap.add_argument("--verify-hash", action="store_true")

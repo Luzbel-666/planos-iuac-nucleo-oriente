@@ -29,16 +29,77 @@ import argparse
 import ctypes
 import gc
 import json
+import os
+import shutil
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import bpy
+try:
+    import bpy  # type: ignore
+except ImportError:
+    bpy = None  # Allows pure-Python helpers (e.g. frame_rel_path) to be tested without Blender
 
+
+def frame_rel_path(frame_num: int, shard_size: int = 0) -> Path:
+    """Devuelve la ruta relativa de un frame, con sharding part_XX/frame_XXXXX.png si shard_size > 0."""
+    f = int(frame_num)
+    ss = int(shard_size or 0)
+    if ss > 0:
+        part_idx = max(0, (f - 1) // ss)
+        return Path(f"part_{part_idx:02d}") / f"frame_{f:05d}.png"
+    return Path(f"frame_{f:04d}.png")
+
+
+def _copy_atomic_retry(src: Path, dst: Path, retries: int = 3, base_delay: float = 1.0) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            tmp = dst.with_suffix(dst.suffix + f".{os.getpid()}.part")
+            shutil.copy2(src, tmp)
+            if tmp.stat().st_size != src.stat().st_size:
+                tmp.unlink(missing_ok=True)
+                raise IOError(f"Incomplete copy: {src} -> {dst}")
+            os.replace(tmp, dst)
+            return
+        except OSError as exc:
+            last_exc = exc
+            if attempt + 1 < retries:
+                time.sleep(base_delay * (2 ** attempt))
+    if last_exc is not None:
+        raise last_exc
+
+
+VL_MAP_10: dict[str, str] = {
+    "exterior_day": "VL_Exterior_Aereo_50km",
+    "exterior_golden": "VL_Exterior_Aereo_50km",
+    "staircase_fpv": "VL_Interior_PA",
+    "planta_alta": "VL_Interior_PA",
+    "pb_02b": "VL_Interior_PB_Ala_Este",
+    "pb_02b_extview": "VL_Interior_PB_Ala_Este",
+    "app_m5": "VL_Interior_APP",
+    "twr_transition": "VL_Interior_TWR",
+    "twr_sim": "VL_Interior_TWR",
+    "twr_real_golden": "VL_Interior_TWR",
+}
 
 PRESETS: dict[str, dict[str, Any]] = {
+    "VIDEO_CONTINUO_AUTO_QUEUE": {
+        "subdir": "recorrido_continuo_720p_256_512spp_30fps",
+        "start": 1,
+        "end": 9772,
+        "frames": None,
+        "samples": 256,
+        "noise_threshold": 0.010,
+        "max_bounces": 10,
+        "diffuse_bounces": 4,
+        "glossy_bounces": 5,
+        "transmission_bounces": 8,
+        "transparent_max_bounces": 16,
+    },
     "VIDEO1_INSTITUCIONAL": {
         "subdir": "video1_institucional",
         "start": 1,
@@ -118,9 +179,17 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--end", type=int, default=0, help="Override frame final (0 = preset).")
     p.add_argument("--samples", type=int, default=0, help="Override muestras (0 = preset).")
     p.add_argument("--noise-threshold", type=float, default=0.0, help="Override noise threshold (0 = preset).")
+    p.add_argument("--adaptive-min-samples", type=int, default=0, help="Override adaptive_min_samples (0 = auto).")
+    p.add_argument("--fps", type=int, default=0, help="Override fps (0 = preservar fps de la escena).")
     p.add_argument("--step", type=int, default=1, help="Paso de frames (default: 1; use 2 en --rife-mode).")
     p.add_argument("--res-x", type=int, default=1920, help="Resolución horizontal (default: 1920).")
     p.add_argument("--res-y", type=int, default=1080, help="Resolución vertical (default: 1080).")
+    p.add_argument("--meta-json", default="", help="Ruta a video_continuo_30fps_meta.json para mapeo frame->zona.")
+    p.add_argument("--zone-override", default="", help="Fuerza una de las 10 zonas reales para todo el chunk.")
+    p.add_argument("--golden-hdri", default="", help="Ruta a HDRI Golden EXR para twr_real_golden / exterior_golden.")
+    p.add_argument("--sync-drive-dir", default="", help="Destino Google Drive para sync atomico periodico.")
+    p.add_argument("--sync-every", type=int, default=4, help="Sincronizar frames nuevos a Drive cada N frames.")
+    p.add_argument("--shard-size", type=int, default=0, help="Si >0, guarda en part_XX/frame_XXXXX.png.")
     p.add_argument("--filter-width", type=float, default=1.00, help="Blackman-Harris pixel filter width (default: 1.00).")
     p.add_argument("--tile-size", type=int, default=0, help="Cycles auto-tile size (0=auto: 512 en >=3200px, 1024 en <=2560px).")
     p.add_argument("--shutter", type=float, default=0.0, help="Motion blur shutter (0=auto: 0.25 en RIFE/step>=2, 0.50 en step=1).")
@@ -439,7 +508,7 @@ def _prune_excluded_in_memory_for_vl(target_vl: bpy.types.LayerCollection | None
         if o is not None and (nm != "SVBC_Pistas_15_33_y_02_20" or not (protected is None)):
             protected_objs.add(o)
     for o in bpy.data.objects:
-        if o.type == "CAMERA":
+        if o.type == "CAMERA" or o.name.startswith(("SB_TWR_", "M2_Sim_", "M2_EB810E_", "M2_Silla_Evaluador_")):
             protected_objs.add(o)
 
     template_cols: set[bpy.types.Collection] = set()
@@ -540,7 +609,297 @@ def _find_marker_cam_name(scene: bpy.types.Scene, frame: int) -> str:
     return scene.camera.name if scene.camera else ""
 
 
-def classify_zone(frame: int, cam_name: str = "") -> str:
+def _load_meta_zone_lookup(meta_json_path: str) -> list[tuple[int, int, str]]:
+    if not meta_json_path:
+        return []
+    mp = Path(meta_json_path)
+    if not mp.is_file():
+        return []
+    try:
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        out: list[tuple[int, int, str]] = []
+        for b in data.get("blocks", []):
+            z = str(b.get("zone") or "").strip().lower()
+            if z:
+                out.append((int(b["start"]), int(b["end"]), z))
+        return out
+    except Exception as exc:
+        print(f"[video_render] WARN no se pudo leer --meta-json ({exc})")
+        return []
+
+
+def _unexclude_branch(target_vl: bpy.types.LayerCollection, col_name: str) -> None:
+    c = bpy.data.collections.get(col_name)
+    if c is not None:
+        c.hide_viewport = False
+        c.hide_render = False
+    on_path: set[str] = set()
+
+    def _find(lc):
+        hit = (lc.collection.name == col_name)
+        for ch in lc.children:
+            if _find(ch):
+                hit = True
+        if hit:
+            on_path.add(lc.collection.name)
+        return hit
+
+    _find(target_vl)
+    if not on_path:
+        return
+
+    def _apply(lc):
+        cn = lc.collection.name
+        if cn == col_name:
+            lc.exclude = False
+            lc.collection.hide_render = False
+            return
+        if cn in on_path:
+            if lc.exclude:
+                lc.exclude = False
+                lc.collection.hide_render = False
+                for ch in lc.children:
+                    if ch.collection.name not in on_path:
+                        ch.exclude = True
+            for ch in lc.children:
+                if ch.collection.name in on_path:
+                    _apply(ch)
+
+    _apply(target_vl)
+
+
+def _snapshot_world_env(scene: bpy.types.Scene) -> dict[str, Any]:
+    snap: dict[str, Any] = {"nodes": [], "sun": None, "mix_node": None, "bg_sky": None, "sky_hsv": None, "mapping": None}
+    wnt = scene.world.node_tree if (scene.world and scene.world.use_nodes and scene.world.node_tree) else None
+    if wnt is not None:
+        for nd in wnt.nodes:
+            if nd.type == "TEX_ENVIRONMENT":
+                snap["nodes"].append((nd, nd.image))
+            elif nd.type == "MAPPING" and snap["mapping"] is None:
+                snap["mapping"] = (nd, tuple(nd.inputs["Rotation"].default_value))
+            elif nd.type == "MIX_SHADER" and snap["mix_node"] is None:
+                snap["mix_node"] = nd
+                fac_in = nd.inputs["Fac"]
+                snap["mix_fac_val"] = float(fac_in.default_value)
+                snap["mix_fac_link"] = (fac_in.links[0].from_node, fac_in.links[0].from_socket.name) if fac_in.is_linked else None
+                if nd.inputs[2].is_linked and nd.inputs[2].links[0].from_node.type == "BACKGROUND":
+                    bg2 = nd.inputs[2].links[0].from_node
+                    snap["bg_sky"] = (bg2, float(bg2.inputs["Strength"].default_value))
+            elif nd.type == "BACKGROUND" and nd.name == "Background":
+                snap["bg"] = (nd, float(nd.inputs["Strength"].default_value))
+            elif nd.type == "HUE_SAT" and "SkyHSV" in nd.name:
+                snap["sky_hsv"] = (
+                    nd,
+                    float(nd.inputs["Saturation"].default_value),
+                    float(nd.inputs["Value"].default_value),
+                )
+    sun = bpy.data.objects.get("Sol_SVBC_Barcelona")
+    if sun is not None and sun.type == "LIGHT":
+        snap["sun"] = (
+            sun,
+            sun.rotation_euler.copy(),
+            float(sun.data.energy),
+            tuple(sun.data.color),
+            float(sun.data.angle),
+        )
+    return snap
+
+
+def _apply_golden_world(scene: bpy.types.Scene, snap: dict[str, Any], active: bool, golden_hdri_arg: str, rot_z_deg: float = 120.0) -> None:
+    import math
+    from mathutils import Vector
+
+    wnt = scene.world.node_tree if (scene.world and scene.world.use_nodes and scene.world.node_tree) else None
+    if wnt is not None:
+        for nd in list(wnt.nodes):
+            if nd.name.startswith("IUAC_VID_GoldSky_"):
+                wnt.nodes.remove(nd)
+    resolved_hdri: Path | None = None
+    if active:
+        cands = []
+        if golden_hdri_arg:
+            cands.append(Path(golden_hdri_arg))
+        cands.extend([
+            Path("/content/pool_cache/textures_4k_hero/hdris/evening_road_01_puresky_4k_half16_zip.exr"),
+            Path("/content/l4_assets/evening_road_01_puresky_4k.exr"),
+            Path("/content/l4_assets/evening_road_01_puresky_2k.exr"),
+        ])
+        resolved_hdri = next((p for p in cands if p.is_file() and p.stat().st_size > 1_000_000), None)
+
+    if active and resolved_hdri is not None:
+        img = bpy.data.images.load(str(resolved_hdri), check_existing=True)
+        for cs in ("Linear Rec.709", "Linear", "Non-Color"):
+            try:
+                img.colorspace_settings.name = cs
+                break
+            except Exception:
+                pass
+        for n, _orig in snap["nodes"]:
+            n.image = img
+        if snap.get("mix_node") is not None and wnt is not None:
+            if snap.get("bg_sky") is not None:
+                wnt.links.new(snap["bg_sky"][0].outputs["Background"], snap["mix_node"].inputs[2])
+            fac_in = snap["mix_node"].inputs["Fac"]
+            if snap.get("mix_fac_link") is not None and not fac_in.is_linked:
+                fn, fs = snap["mix_fac_link"]
+                wnt.links.new(fn.outputs[fs], fac_in)
+        if "bg" in snap:
+            snap["bg"][0].inputs["Strength"].default_value = 0.72
+        if snap.get("bg_sky") is not None:
+            snap["bg_sky"][0].inputs["Strength"].default_value = 1.55
+        if snap.get("sky_hsv") is not None:
+            hsv_nd = snap["sky_hsv"][0]
+            hsv_nd.inputs["Saturation"].default_value = 1.04
+            hsv_nd.inputs["Value"].default_value = 0.96
+        if snap.get("mapping") is not None:
+            rx, ry, _ = snap["mapping"][1]
+            snap["mapping"][0].inputs["Rotation"].default_value = (rx, ry, math.radians(rot_z_deg))
+        if snap.get("sun") is not None:
+            sun = snap["sun"][0]
+            sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
+            sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
+            sun.data.energy = 5.8
+            sun.data.color = (1.0, 0.74, 0.45)
+            sun.data.angle = math.radians(0.55)
+        print(f"[video_render] GOLDEN_HDRI={resolved_hdri.name} rot_z={rot_z_deg:.1f}deg")
+    elif active and wnt is not None:
+        sky = wnt.nodes.new("ShaderNodeTexSky")
+        sky.name = "IUAC_VID_GoldSky_Nishita"
+        sky.sky_type = "NISHITA"
+        sky.sun_disc = True
+        sky.sun_elevation = math.radians(11.5)
+        sky.sun_rotation = math.radians(rot_z_deg)
+        sky.air_density = 1.1
+        sky.dust_density = 1.0
+        sky.ozone_density = 1.8
+        bg_n = wnt.nodes.new("ShaderNodeBackground")
+        bg_n.name = "IUAC_VID_GoldSky_BG"
+        bg_n.inputs["Strength"].default_value = 0.85
+        wnt.links.new(sky.outputs["Color"], bg_n.inputs["Color"])
+        if "bg" in snap:
+            wnt.links.new(sky.outputs["Color"], snap["bg"][0].inputs["Color"])
+            snap["bg"][0].inputs["Strength"].default_value = 0.75
+        if snap.get("mix_node") is not None:
+            wnt.links.new(bg_n.outputs["Background"], snap["mix_node"].inputs[2])
+        if snap.get("sun") is not None:
+            sun = snap["sun"][0]
+            sun_dir_to_sky = Vector((-0.94, -0.14, 0.215)).normalized()
+            sun.rotation_euler = (-sun_dir_to_sky).to_track_quat("-Z", "Y").to_euler()
+            sun.data.energy = 6.2
+            sun.data.color = (1.0, 0.78, 0.52)
+            sun.data.angle = math.radians(0.60)
+        print("[video_render] GOLDEN_FALLBACK=NISHITA")
+
+
+def apply_10zone_vl(scene: bpy.types.Scene, zone: str, protected: set[str], orig_exclude: dict[str, bool], orig_hide: dict[str, bool]) -> int:
+    vl_name = VL_MAP_10[zone]
+    target_vl = scene.view_layers.get(vl_name) or scene.view_layers[0]
+    for vl in scene.view_layers:
+        vl.use = (vl.name == target_vl.name)
+    try:
+        bpy.context.window.view_layer = target_vl
+    except Exception:
+        pass
+    sectores_mod = _load_sectores_module()
+    changed = 0
+    if sectores_mod is not None and any(vl.name.startswith("VL_") for vl in scene.view_layers):
+        try:
+            res = sectores_mod.aplicar_perfil_sector(
+                scene,
+                target_vl.name,
+                view_layer=target_vl,
+                sync_compositor=True,
+            )
+            changed = int(res.get("colecciones_modificadas", 0))
+        except Exception as exc:
+            print(f"[video_render] WARN aplicar_perfil_sector ({exc}); fallback legacy")
+            changed = _apply_layer_excludes(target_vl.layer_collection, classify_zone(1, ""), protected, orig_exclude, orig_hide)
+    else:
+        changed = _apply_layer_excludes(target_vl.layer_collection, classify_zone(1, ""), protected, orig_exclude, orig_hide)
+
+    root_lc = target_vl.layer_collection
+    if zone in ("exterior_day", "exterior_golden"):
+        for nm in ("SEC_02D_Piso3_Torre_TWR", "M2_TWR_Interior_Realista", "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL"):
+            _unexclude_branch(root_lc, nm)
+    elif zone == "staircase_fpv":
+        for nm in (
+            "SEC_01_Edificio_IUAC_Fachada_y_Estructura", "03_Ext_Cuerpo_Central_BAER",
+            "SEC_02E_Recorrido_Comun", "07b_Int_Recorrido_Aeropuerto",
+            "SEC_03_Vialidad_Estacionamiento_y_Accesos", "Realismo_Palmas_Bismarckia",
+            "Realismo_Estacionamiento_Satelital",
+        ):
+            _unexclude_branch(root_lc, nm)
+    elif zone == "planta_alta":
+        for nm in ("SEC_02E_Recorrido_Comun", "07b_Int_Recorrido_Aeropuerto"):
+            _unexclude_branch(root_lc, nm)
+    elif zone == "pb_02b":
+        for nm in ("Realismo_Palmas_Bismarckia", "Realismo_Estacionamiento_Satelital"):
+            _unexclude_branch(root_lc, nm)
+    elif zone == "pb_02b_extview":
+        for nm in (
+            "01_Terreno_Satelital_SVBC", "M4_SVBC_Terreno_AltaRes",
+            "SEC_03_Vialidad_Estacionamiento_y_Accesos", "06_Ext_Vialidad_y_Entorno",
+            "B1_Vialidad_Reconstruida_WGS84", "Realismo_Vialidad_Acceso_Terminal",
+            "Realismo_Estacionamiento_Satelital", "Realismo_Palmas_Bismarckia",
+            "Realismo_Grama_3D_PolyHaven", "03_Ext_Cuerpo_Central_BAER",
+            "05_Ext_Fachada_Airside", "04_Hangares_y_Base_Aerea",
+            "Realismo_Horizonte_SVBC", "Realismo_Vehiculos_SVBC",
+        ):
+            _unexclude_branch(root_lc, nm)
+    elif zone == "app_m5":
+        for nm in ("SEC_02E_Recorrido_Comun", "07b_Int_Recorrido_Aeropuerto"):
+            _unexclude_branch(root_lc, nm)
+    elif zone in ("twr_transition", "twr_sim", "twr_real_golden"):
+        for nm in (
+            "SEC_01_Edificio_IUAC_Fachada_y_Estructura", "02_Ext_Torre_Vidrio_y_TWR",
+            "SEC_02D_Piso3_Torre_TWR", "M2_TWR_Interior_Realista",
+            "M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL", "M2_Sim_Estado_SIMULADOR",
+        ):
+            _unexclude_branch(root_lc, nm)
+        # NO sobrescribir hide_render de objetos animados (persianas/proyectores/estado REAL/SIM)!
+        for cname in ("M2_Sim_Hardware_Fijo", "M2_Sim_Estado_REAL", "M2_Sim_Estado_SIMULADOR"):
+            col = bpy.data.collections.get(cname)
+            if col is not None:
+                col.hide_viewport = False
+                col.hide_render = False
+        def _ex_twr_vol(lc):
+            if lc.collection.name == "Realismo_Volumetria_Hero":
+                lc.exclude = True
+                lc.collection.hide_render = True
+                return
+            for ch in lc.children:
+                _ex_twr_vol(ch)
+        _ex_twr_vol(root_lc)
+        for vo in bpy.data.objects:
+            if "iuac_ld2_vol_" in vo.name.lower() or vo.name == "IUAC_LD2_CloudGobo":
+                vo.hide_render = True
+
+    def _ex_tpl(lc):
+        if lc.collection.name == "SEC_09_Plantillas_Tecnicas_Ocultas":
+            lc.exclude = True
+            lc.collection.hide_render = True
+            return
+        for ch in lc.children:
+            _ex_tpl(ch)
+    _ex_tpl(root_lc)
+    target_vl.update()
+    return changed
+
+
+def classify_zone(
+    frame: int,
+    cam_name: str = "",
+    *,
+    zone_override: str = "",
+    meta_ranges: list[tuple[int, int, str]] | None = None,
+) -> str:
+    zo = str(zone_override or "").strip().lower()
+    if zo in VL_MAP_10:
+        return zo
+    if meta_ranges:
+        for lo, hi, z in meta_ranges:
+            if lo <= frame <= hi:
+                return z
     cn = (cam_name or "").upper()
     if "V1_S03" in cn or "V2_C1_" in cn or (337 <= frame <= 528) or (2001 <= frame <= 2840):
         return "INTERIOR_PB"
@@ -689,7 +1048,7 @@ def prune_unused_collections_in_memory(preset: str, protected: set[str]) -> int:
 
 def clean_zero_byte_pngs(output_dir: Path) -> int:
     removed = 0
-    for p in output_dir.glob("*.png"):
+    for p in output_dir.rglob("*.png"):
         try:
             if p.is_file() and p.stat().st_size == 0:
                 p.unlink()
@@ -751,7 +1110,7 @@ def apply_zone_cycles_profile(
     is_rife: bool,
     tile_override: int | None = None,
 ) -> None:
-    is_ext = (zone == "EXTERIOR_SVBC_M3")
+    is_ext = (zone in ("EXTERIOR_SVBC_M3", "exterior_day", "exterior_golden"))
     eff_tile = int(tile_override) if tile_override and tile_override > 0 else (512 if scene.render.resolution_x >= 3200 else 1024)
     eff_tex = "OFF" if str(base_tex_limit).upper() in ("", "NONE", "OFF", "0") else str(base_tex_limit).upper()
     if is_ext:
@@ -775,7 +1134,7 @@ def apply_zone_cycles_profile(
         if hasattr(scene.cycles, "volume_bounces"):
             scene.cycles.volume_bounces = 0
         if hasattr(scene.cycles, "use_light_tree"):
-            scene.cycles.use_light_tree = (zone not in ("INTERIOR_PB",))
+            scene.cycles.use_light_tree = (zone not in ("INTERIOR_PB", "pb_02b", "pb_02b_extview"))
         scene.cycles.tile_size = eff_tile
         scene.cycles.texture_limit_render = eff_tex
 
@@ -808,6 +1167,8 @@ def configure_render(
     tile_size: int = 0,
     shutter: float = 0.5,
     no_placeholder: bool = False,
+    fps: int = 0,
+    adaptive_min_samples: int = 0,
 ) -> tuple[str, str]:
     if engine == "CYCLES" and tuple(bpy.app.version) < (4, 5, 0):
         raise RuntimeError(
@@ -819,8 +1180,9 @@ def configure_render(
     scene.render.resolution_x = int(res_x)
     scene.render.resolution_y = int(res_y)
     scene.render.resolution_percentage = 100
-    scene.render.fps = 24
-    scene.render.fps_base = 1.0
+    if int(fps) > 0:
+        scene.render.fps = int(fps)
+        scene.render.fps_base = 1.0
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = view_transform
@@ -857,7 +1219,10 @@ def configure_render(
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = max(0.001, noise_threshold)
     if hasattr(scene.cycles, "adaptive_min_samples"):
-        scene.cycles.adaptive_min_samples = min(24, max(1, samples))
+        if int(adaptive_min_samples) > 0:
+            scene.cycles.adaptive_min_samples = min(max(1, samples), int(adaptive_min_samples))
+        else:
+            scene.cycles.adaptive_min_samples = min(24, max(1, samples))
     scene.cycles.use_animated_seed = True
     if hasattr(scene.cycles, "pixel_filter_type"):
         scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
@@ -942,6 +1307,11 @@ def main() -> int:
     output_dir = Path(args.output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     existing_dir = Path(args.existing_dir).resolve() if str(args.existing_dir).strip() else None
+    sync_drive_dir = Path(args.sync_drive_dir).resolve() if str(args.sync_drive_dir).strip() else None
+    shard_size = max(0, int(args.shard_size))
+    sync_every = max(1, int(args.sync_every))
+    meta_ranges = _load_meta_zone_lookup(str(args.meta_json or ""))
+    zone_override = str(args.zone_override or "").strip().lower()
     progress_path = (
         Path(args.progress_json).resolve()
         if args.progress_json.strip()
@@ -950,7 +1320,7 @@ def main() -> int:
     handoff_path = (
         Path(args.handoff_path).resolve()
         if str(args.handoff_path).strip()
-        else output_dir.parent / "T4_HANDOFF_NEEDED.json"
+        else (sync_drive_dir.parent if sync_drive_dir else output_dir.parent) / "T4_HANDOFF_NEEDED.json"
     )
 
     rp_mod = _load_iuac_module("iuac_core_rp_video", "scripts/iuac_core/render_profile.py")
@@ -963,6 +1333,7 @@ def main() -> int:
         print(f"[video_render] Limpiados {removed_empty} placeholders PNG de 0 bytes.")
 
     scene = bpy.context.scene
+    world_snap = _snapshot_world_env(scene)
     protected_cols = set(PROTECTED_COLS) | _sun_protected_cols()
     orig_exclude, orig_hide = _snapshot_collection_visibility(bpy.context.view_layer.layer_collection)
     samples = args.samples if args.samples > 0 else int(cfg["samples"])
@@ -980,6 +1351,8 @@ def main() -> int:
         args.view_transform, args.look, (not args.no_motion_blur),
         args.res_x, args.res_y, args.filter_width, int(args.tile_size), eff_shutter,
         no_placeholder=bool(args.no_placeholder),
+        fps=int(args.fps),
+        adaptive_min_samples=int(args.adaptive_min_samples),
     )
 
     if args.start == 0 and args.end == 0:
@@ -990,13 +1363,40 @@ def main() -> int:
     completed = 0
     skipped = 0
     completed_frames: list[str] = []
-    brightness_verified = False
+    unsynced_pairs: list[tuple[Path, Path]] = []
     t0 = time.time()
     render_times: list[float] = []
     current_zone: str | None = None
 
+    def _sync_pending_to_drive(force: bool = False) -> None:
+        if sync_drive_dir is None or not unsynced_pairs:
+            return
+        if not force and len(unsynced_pairs) < sync_every:
+            return
+        for src_p, dst_p in unsynced_pairs:
+            if src_p.is_file() and src_p.stat().st_size > 10_000:
+                _copy_atomic_retry(src_p, dst_p, retries=3, base_delay=1.0)
+        print(f"[video_render] SYNC_DRIVE: {len(unsynced_pairs)} frames -> {sync_drive_dir}")
+        unsynced_pairs.clear()
+
+    def _frame_exists_valid(frame_num: int) -> bool:
+        rel_p = frame_rel_path(frame_num, shard_size)
+        bases = [output_dir]
+        if existing_dir is not None and existing_dir not in bases:
+            bases.append(existing_dir)
+        if sync_drive_dir is not None and sync_drive_dir not in bases:
+            bases.append(sync_drive_dir)
+        for base in bases:
+            cand = base / rel_p
+            if cand.is_file() and cand.stat().st_size > 10_000:
+                return True
+        return False
+
     # Analizar zonas del chunk para poda/frustum culling/persistent_data seguro
-    frame_zones = [classify_zone(f, _find_marker_cam_name(scene, f)) for f in frames]
+    frame_zones = [
+        classify_zone(f, _find_marker_cam_name(scene, f), zone_override=zone_override, meta_ranges=meta_ranges)
+        for f in frames
+    ]
     unique_zones = sorted(set(frame_zones))
     is_single_zone = len(unique_zones) == 1
     want_prune = bool(args.prune_excluded or args.prune_single_zone)
@@ -1004,16 +1404,23 @@ def main() -> int:
 
     if is_single_zone and want_prune:
         only_zone = unique_zones[0]
-        changed = _apply_layer_excludes(
-            bpy.context.view_layer.layer_collection, only_zone, protected_cols, orig_exclude, orig_hide
-        )
+        if only_zone in VL_MAP_10:
+            changed = apply_10zone_vl(scene, only_zone, protected_cols, orig_exclude, orig_hide)
+            if only_zone in ("twr_real_golden", "exterior_golden"):
+                _apply_golden_world(scene, world_snap, True, str(args.golden_hdri or ""))
+        else:
+            changed = _apply_layer_excludes(
+                bpy.context.view_layer.layer_collection, only_zone, protected_cols, orig_exclude, orig_hide
+            )
         if args.engine == "CYCLES":
             apply_zone_cycles_profile(scene, only_zone, eff_tex_limit, args.grain_mode, is_rife_clean, tile_override=tile_override)
         current_zone = only_zone
         _prune_excluded_in_memory_for_vl(bpy.context.view_layer.layer_collection, protected_cols)
         print(f"[video_render] Chunk mono-zona '{only_zone}' podado (cols_mod={changed}).")
 
-        if args.frustum_cull and fc_mod is not None:
+        # Evitar frustum culling en twr_transition/twr_sim (animaciones dinamicas de persianas/proyectores)
+        allow_fc = bool(args.frustum_cull and fc_mod is not None and only_zone not in ("twr_transition", "twr_sim"))
+        if allow_fc:
             sample_idxs = sorted(set(list(range(0, len(frames), 10)) + [len(frames) - 1]))
             sample_frames = [frames[i] for i in sample_idxs]
             cams_used: list[Any] = []
@@ -1061,15 +1468,24 @@ def main() -> int:
         scene.render.use_persistent_data = False
         print(f"[video_render] Chunk multi-zona ({unique_zones}): use_persistent_data=False para evitar pico +3.65 GB.")
 
-    def _frame_exists_valid(frame_num: int) -> bool:
-        for base in ([output_dir] + ([existing_dir] if existing_dir else [])):
-            cand = base / f"frame_{frame_num:04d}.png"
-            if cand.is_file() and cand.stat().st_size > 10_000:
-                return True
-        return False
+    def _validate_rendered_png(png_p: Path) -> tuple[bool, str]:
+        if not png_p.is_file() or png_p.stat().st_size <= 10_000:
+            return False, "TOO_SMALL_OR_MISSING"
+        if rp_mod is not None and hasattr(rp_mod, "verify_rendered_png"):
+            try:
+                vr = rp_mod.verify_rendered_png(png_p)
+                if not bool(vr.get("ok", True)):
+                    return False, str(vr.get("status") or vr.get("issues") or "QA_FAIL")
+                return True, f"OK(luma={vr.get('mean_luma', -1)},mag={vr.get('magenta_pct', -1)})"
+            except Exception as exc:
+                print(f"[video_render] WARN verify_rendered_png fallback ({exc})")
+        mean_v, max_v = _check_png_brightness(png_p)
+        if max_v < 0.02:
+            return False, f"BLACK_FRAME(mean={mean_v:.4f},max={max_v:.4f})"
+        return True, f"OK(mean={mean_v:.4f},max={max_v:.4f})"
 
     def _emit_video_handoff(frame_num: int, exc_text: str, exhausted: bool) -> None:
-        pending = [f"frame_{f:04d}.png" for f in frames if not _frame_exists_valid(f)]
+        pending = [frame_rel_path(f, shard_size).as_posix() for f in frames if not _frame_exists_valid(f)]
         if rp_mod is not None:
             cls = rp_mod.classify_t4_failure(
                 return_code=-9 if "oom" in exc_text.lower() or "memory" in exc_text.lower() else 1,
@@ -1108,17 +1524,23 @@ def main() -> int:
             "backend": backend,
             "denoiser": denoiser,
             "view_transform": scene.view_settings.view_transform,
+            "fps": scene.render.fps,
+            "samples": samples,
             "tex_limit": eff_tex_limit,
             "single_zone": is_single_zone,
+            "zone": unique_zones[0] if is_single_zone else "multi",
+            "shard_size": shard_size,
             "output_dir": str(output_dir),
         },
     )
 
     for idx, frame in enumerate(frames, start=1):
-        out_file = output_dir / f"frame_{frame:04d}.png"
+        rel_p = frame_rel_path(frame, shard_size)
+        out_file = output_dir / rel_p
+        out_file.parent.mkdir(parents=True, exist_ok=True)
         if (not args.overwrite) and _frame_exists_valid(frame):
             skipped += 1
-            completed_frames.append(out_file.name)
+            completed_frames.append(rel_p.as_posix())
             if idx % 10 == 0 or idx == total:
                 elapsed = time.time() - t0
                 avg = (sum(render_times) / len(render_times)) if render_times else 0.0
@@ -1146,11 +1568,16 @@ def main() -> int:
 
         scene.frame_set(frame)
         cam_name = sync_marker_camera(scene, frame)
-        zone = classify_zone(frame, cam_name)
+        zone = classify_zone(frame, cam_name, zone_override=zone_override, meta_ranges=meta_ranges)
         if zone != current_zone:
-            changed = _apply_layer_excludes(
-                bpy.context.view_layer.layer_collection, zone, protected_cols, orig_exclude, orig_hide
-            )
+            if zone in VL_MAP_10:
+                changed = apply_10zone_vl(scene, zone, protected_cols, orig_exclude, orig_hide)
+                if zone in ("twr_real_golden", "exterior_golden"):
+                    _apply_golden_world(scene, world_snap, True, str(args.golden_hdri or ""))
+            else:
+                changed = _apply_layer_excludes(
+                    bpy.context.view_layer.layer_collection, zone, protected_cols, orig_exclude, orig_hide
+                )
             if args.engine == "CYCLES":
                 apply_zone_cycles_profile(scene, zone, eff_tex_limit, args.grain_mode, is_rife_clean, tile_override=tile_override)
             current_zone = zone
@@ -1186,6 +1613,7 @@ def main() -> int:
                     except Exception as exc2:
                         exc = exc2
             if not recovered:
+                _sync_pending_to_drive(force=True)
                 _emit_video_handoff(frame, f"{type(exc).__name__}: {exc}", exhausted=True)
                 write_progress(
                     progress_path,
@@ -1208,32 +1636,31 @@ def main() -> int:
                 raise
 
         dt = time.time() - tf
-        if not brightness_verified and out_file.is_file() and out_file.stat().st_size > 0:
-            mean_v, max_v = _check_png_brightness(out_file)
-            print(f"[video_render] Brillo F{frame:04d}: mean={mean_v:.4f} max={max_v:.4f} ({backend}/{denoiser})")
-            if max_v < 0.02 and args.engine == "CYCLES" and backend == "OPTIX":
-                print("[video_render][AVISO] Frame negro en OPTIX; cambiando automáticamente a CUDA + OPENIMAGEDENOISE...")
-                out_file.unlink(missing_ok=True)
-                backend, _ = configure_cycles_gpu(scene, preferred_backend="CUDA")
-                scene.cycles.denoiser = "OPENIMAGEDENOISE"
-                denoiser = "OPENIMAGEDENOISE"
-                scene.render.use_persistent_data = False
-                tf_retry = time.time()
-                bpy.ops.render.render(write_still=True)
-                dt = time.time() - tf_retry
-                mean_v, max_v = _check_png_brightness(out_file)
-                print(f"[video_render] Brillo F{frame:04d} (reintento {backend}/{denoiser}): mean={mean_v:.4f} max={max_v:.4f}")
-                scene.render.use_persistent_data = bool(is_single_zone)
-            if max_v < 0.02:
-                raise RuntimeError(
-                    f"Frame {frame} salió negro (mean={mean_v:.4f}, max={max_v:.4f}) incluso en {backend}/{denoiser}. "
-                    "Abortando para no desperdiciar GPU."
-                )
-            brightness_verified = True
+        ok_png, msg_png = _validate_rendered_png(out_file)
+        if not ok_png and args.engine == "CYCLES" and backend == "OPTIX":
+            print(f"[video_render][AVISO] QA fallo en F{frame:05d} ({msg_png}) en OPTIX; reintentando en CUDA + OIDN...")
+            out_file.unlink(missing_ok=True)
+            backend, _ = configure_cycles_gpu(scene, preferred_backend="CUDA")
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            denoiser = "OPENIMAGEDENOISE"
+            scene.render.use_persistent_data = False
+            tf_retry = time.time()
+            bpy.ops.render.render(write_still=True)
+            dt = time.time() - tf_retry
+            scene.render.use_persistent_data = bool(is_single_zone)
+            ok_png, msg_png = _validate_rendered_png(out_file)
+        if not ok_png:
+            _sync_pending_to_drive(force=True)
+            raise RuntimeError(
+                f"Frame {frame} fallo QA post-render ({msg_png}) incluso en {backend}/{denoiser}. Abortando sin degradar calidad."
+            )
 
         render_times.append(dt)
         completed += 1
-        completed_frames.append(out_file.name)
+        completed_frames.append(rel_p.as_posix())
+        if sync_drive_dir is not None and sync_drive_dir != output_dir:
+            unsynced_pairs.append((out_file, sync_drive_dir / rel_p))
+            _sync_pending_to_drive(force=False)
         if completed == 1 or idx % 10 == 0 or idx == total:
             elapsed = time.time() - t0
             avg = sum(render_times) / len(render_times)
@@ -1243,7 +1670,7 @@ def main() -> int:
             print(
                 f"[video_render] {args.preset} frame {frame} ({cam_name}) "
                 f"| {completed+skipped}/{total} ({100.0*(completed+skipped)/total:.1f}%) "
-                f"| {dt:.2f}s/f (avg {avg:.2f}s) | ETA {eta_min:.1f} min | RAM RSS={rss} MB | Peak={peak} MB"
+                f"| {dt:.2f}s/f (avg {avg:.2f}s) | {msg_png} | ETA {eta_min:.1f} min | RAM RSS={rss} MB | Peak={peak} MB"
             )
             write_progress(
                 progress_path,
@@ -1265,6 +1692,7 @@ def main() -> int:
                 },
             )
 
+    _sync_pending_to_drive(force=True)
     elapsed = time.time() - t0
     avg = (sum(render_times) / len(render_times)) if render_times else 0.0
     write_progress(

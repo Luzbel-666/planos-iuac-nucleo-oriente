@@ -294,6 +294,7 @@ def _run_export_worker(
     release_id: str = "",
     shared_tex_dir: Path | None = None,
     legacy_layout: bool = False,
+    current_pointer: str = "CURRENT.json",
 ) -> int:
     import bpy  # type: ignore
 
@@ -522,10 +523,12 @@ def _run_export_worker(
             "shared_tex_dir_rel": shared_rel,
             "updated_at_utc": _utc_now_iso(),
         }
-        _atomic_write_json(out_dir / "releases" / "CURRENT.json", current_payload)
-        _atomic_write_json(out_dir / "manifest_render_pkg.json", manifest)
+        eff_pointer = Path(str(current_pointer or "CURRENT.json").strip() or "CURRENT.json").name
+        _atomic_write_json(out_dir / "releases" / eff_pointer, current_payload)
+        if eff_pointer == "CURRENT.json":
+            _atomic_write_json(out_dir / "manifest_render_pkg.json", manifest)
         print(
-            f"[EXPORT_PKG_V2] OK {saved.name} ({blend_mb} MB) | reused={reused_textures_count} "
+            f"[EXPORT_PKG_V2] OK {saved.name} ({blend_mb} MB) | pointer={eff_pointer} | reused={reused_textures_count} "
             f"new={new_textures_added} ({manifest['new_textures_mb']} MB) unique_pool={len(idx_entries)} "
             f"| elapsed={manifest['elapsed_s']}s",
             flush=True,
@@ -567,6 +570,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--out-dir", default="")
     ap.add_argument("--shared-tex-dir", default="")
     ap.add_argument("--release-id", default="")
+    ap.add_argument("--current-pointer", default="CURRENT.json")
     ap.add_argument("--legacy-layout", action="store_true")
     ap.add_argument("--gc-unused", action="store_true")
     ap.add_argument("--apply", action="store_true")
@@ -586,6 +590,7 @@ def main() -> int:
             release_id=str(args.release_id or ""),
             shared_tex_dir=st_dir,
             legacy_layout=bool(args.legacy_layout),
+            current_pointer=str(args.current_pointer or "CURRENT.json"),
         )
     if args.verify_worker:
         return _run_verify_worker(Path(args.input).resolve())
@@ -620,6 +625,8 @@ def main() -> int:
     ]
     if args.release_id:
         worker_cmd.extend(["--release-id", str(args.release_id)])
+    if args.current_pointer:
+        worker_cmd.extend(["--current-pointer", str(args.current_pointer)])
     if args.shared_tex_dir:
         worker_cmd.extend(["--shared-tex-dir", str(args.shared_tex_dir)])
     if args.legacy_layout:

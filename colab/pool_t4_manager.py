@@ -181,7 +181,15 @@ def _is_unpacked_l8_blend(blend_rel: str) -> bool:
 
 def _resolve_blend_rel(project_root: Path, blend_rel: str) -> str:
     raw = str(blend_rel or "").strip()
-    if raw.lower() != "auto":
+    low = raw.lower()
+    if low == "auto_video":
+        cur_p = project_root / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "VIDEO_CONTINUO_30FPS_CURRENT.json"
+        if cur_p.is_file():
+            data = read_json(cur_p) or {}
+            if data.get("blend_rel"):
+                return str(data["blend_rel"]).replace("\\", "/")
+        return "auto_video"
+    if low != "auto":
         return raw.replace("\\", "/")
     cur_p = project_root / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "CURRENT.json"
     if cur_p.is_file():
@@ -373,12 +381,115 @@ def cmd_enqueue_video(args: argparse.Namespace) -> int:
     target_dir = Path(args.stage_dir) if args.stage_dir else pool_dirs(proj_root)["pending"]
     target_dir.mkdir(parents=True, exist_ok=True)
     eff_blend_rel = _resolve_blend_rel(proj_root, args.blend_rel)
-    is_l8 = _is_unpacked_l8_blend(eff_blend_rel)
-    eff_tex = str(args.tex_limit) if args.tex_limit else ("OFF" if is_l8 else "1024")
-    if eff_tex.upper() == "NONE":
+    eff_tex = str(args.tex_limit) if args.tex_limit else ("OFF" if (_is_unpacked_l8_blend(eff_blend_rel) or eff_blend_rel == "auto_video") else "1024")
+    if eff_tex.upper() in ("", "NONE", "0"):
         eff_tex = "OFF"
-    eff_samples = int(args.samples) if args.samples > 0 else (128 if is_l8 else 48)
-    created: list[str] = []
+
+    if getattr(args, "clean_video_pending", False):
+        removed = 0
+        for old_p in list(target_dir.glob("vid30_*.json")) + list(target_dir.glob("vid_*.json")):
+            old_p.unlink(missing_ok=True)
+            removed += 1
+        if removed:
+            print(f"[MANAGER] Limpiados {removed} jobs de video previos en {target_dir}")
+
+    meta_arg = str(getattr(args, "meta_json", "") or "").strip()
+    if meta_arg:
+        meta_p = Path(meta_arg)
+        if not meta_p.is_file():
+            raise FileNotFoundError(f"No existe --meta-json: {meta_p}")
+        meta = read_json(meta_p) or {}
+        blocks = list(meta.get("blocks") or [])
+        if not blocks:
+            raise ValueError(f"--meta-json sin bloques validos: {meta_p}")
+        eff_meta_rel = str(getattr(args, "meta_json_rel", "") or "").replace("\\", "/") or "renders/trabajo/qa_video_30fps_local/video_continuo_30fps_meta.json"
+        eff_fps = int(getattr(args, "fps", 30) or meta.get("fps", 30))
+        eff_res_x = int(args.res_x) if int(args.res_x) > 0 else int(meta.get("res_x", 1280))
+        eff_res_y = int(args.res_y) if int(args.res_y) > 0 else int(meta.get("res_y", 720))
+        eff_shutter = float(getattr(args, "shutter", 0.35))
+        eff_shard = max(0, int(getattr(args, "shard_size", 1000)))
+        eff_sync_every = max(1, int(getattr(args, "sync_every", 4)))
+        eff_ttl = max(60, int(getattr(args, "ttl_s", 360)))
+        pilot_prio = int(getattr(args, "pilot_priority", 10))
+        normal_prio = int(args.priority)
+        ch_256 = max(1, int(getattr(args, "chunk_frames_256", 20)))
+        ch_512 = max(1, int(getattr(args, "chunk_frames_512", 10)))
+
+        seen_pilot_zones: set[str] = set()
+        created: list[str] = []
+        c_256 = 0
+        c_512 = 0
+        f_256 = 0
+        f_512 = 0
+        for b in blocks:
+            zone = str(b["zone"]).strip().lower()
+            is_dark = bool(b.get("dark_interior", False))
+            if is_dark:
+                spp, thr, min_spp, ch_sz = 512, 0.006, 64, ch_512
+            else:
+                spp, thr, min_spp, ch_sz = 256, 0.010, 48, ch_256
+            cur = int(b["start"])
+            end = int(b["end"])
+            while cur <= end:
+                f_hi = min(end, cur + ch_sz - 1)
+                n_f = f_hi - cur + 1
+                is_pilot = zone not in seen_pilot_zones
+                if is_pilot:
+                    seen_pilot_zones.add(zone)
+                jid = f"vid30_{zone}_{cur:05d}_{f_hi:05d}"
+                job = {
+                    "job_id": jid,
+                    "kind": "video_chunk",
+                    "priority": pilot_prio if is_pilot else normal_prio,
+                    "is_pilot": is_pilot,
+                    "preset": str(args.preset or "VIDEO_CONTINUO_AUTO_QUEUE"),
+                    "block": str(b.get("name", "")),
+                    "zone": zone,
+                    "dark_interior": is_dark,
+                    "frame_start": cur,
+                    "frame_end": f_hi,
+                    "frame_step": 1,
+                    "fps": eff_fps,
+                    "res_x": eff_res_x,
+                    "res_y": eff_res_y,
+                    "samples": spp,
+                    "adaptive_threshold": thr,
+                    "adaptive_min_samples": min_spp,
+                    "shutter": eff_shutter,
+                    "tex_limit": eff_tex,
+                    "shard_size": eff_shard,
+                    "sync_every": eff_sync_every,
+                    "meta_json_rel": eff_meta_rel,
+                    "blend_rel": eff_blend_rel,
+                    "out_rel_dir": str(args.out_rel_dir).replace("\\", "/"),
+                    "max_retries": int(args.max_retries),
+                    "retries": 0,
+                    "ttl_s": eff_ttl,
+                    "created_at_utc": utc_now_iso(),
+                }
+                write_json(target_dir / f"{jid}.json", job)
+                created.append(jid)
+                if is_dark:
+                    c_512 += 1
+                    f_512 += n_f
+                else:
+                    c_256 += 1
+                    f_256 += n_f
+                cur = f_hi + 1
+
+        print(
+            f"[MANAGER] Encolados {len(created)} chunks auto-queue en {target_dir} "
+            f"(256spp/{ch_256}f={c_256} [{f_256}f] + 512spp/{ch_512}f={c_512} [{f_512}f], "
+            f"pilotos_p{pilot_prio}={len(seen_pilot_zones)}, ttl_s={eff_ttl}, shard={eff_shard}, "
+            f"{eff_res_x}x{eff_res_y}@{eff_fps}fps, blend={eff_blend_rel})"
+        )
+        return 0
+
+    # Modo legacy por rango fijo
+    if int(args.frame_start) <= 0 or int(args.frame_end) < int(args.frame_start):
+        raise ValueError("Usa --meta-json o especifica --frame-start y --frame-end validos.")
+    eff_samples = int(args.samples) if args.samples > 0 else (128 if _is_unpacked_l8_blend(eff_blend_rel) else 48)
+    created_legacy: list[str] = []
     chunk = max(1, int(args.chunk_frames))
     cur = int(args.frame_start)
     end = int(args.frame_end)
@@ -402,15 +513,15 @@ def cmd_enqueue_video(args: argparse.Namespace) -> int:
             "out_rel_dir": str(args.out_rel_dir).replace("\\", "/"),
             "max_retries": int(args.max_retries),
             "retries": 0,
-            "ttl_s": 1200,
+            "ttl_s": int(getattr(args, "ttl_s", 1200)),
             "created_at_utc": utc_now_iso(),
         }
         out_p = target_dir / f"{jid}.json"
         write_json(out_p, job)
-        created.append(out_p.name)
+        created_legacy.append(out_p.name)
         cur = f_hi + 1
         idx += 1
-    print(f"[MANAGER] Encolados {len(created)} bloques video_chunk en {target_dir} (samples={eff_samples}, tex={eff_tex}, blend={eff_blend_rel})")
+    print(f"[MANAGER] Encolados {len(created_legacy)} bloques video_chunk en {target_dir} (samples={eff_samples}, tex={eff_tex}, blend={eff_blend_rel})")
     return 0
 
 
@@ -441,11 +552,13 @@ def cmd_status(args: argparse.Namespace) -> int:
     if not dirs["root"].is_dir():
         print(f"[MANAGER] Cola no existe aún: {dirs['root']}")
         return 0
-    pend = sorted(p.name for p in dirs["pending"].glob("*.json")) if dirs["pending"].is_dir() else []
-    clmd = sorted(p.name for p in dirs["claimed"].glob("*.lock")) if dirs["claimed"].is_dir() else []
-    done = sorted(p.name for p in dirs["done"].glob("*.json")) if dirs["done"].is_dir() else []
-    fail = sorted(p.name for p in dirs["failed"].glob("*.json")) if dirs["failed"].is_dir() else []
-    print(f"=== POOL T4 GRATIS: {dirs['root']} ===")
+    pend_files = sorted(dirs["pending"].glob("*.json")) if dirs["pending"].is_dir() else []
+    clmd_files = sorted(dirs["claimed"].glob("*.lock")) if dirs["claimed"].is_dir() else []
+    done_files = sorted(dirs["done"].glob("*.json")) if dirs["done"].is_dir() else []
+    fail_files = sorted(dirs["failed"].glob("*.json")) if dirs["failed"].is_dir() else []
+    verbose = bool(getattr(args, "verbose", False))
+
+    print(f"=== POOL T4 AUTO-QUEUE: {dirs['root']} ===")
     print(f"STOP_POOL.flag : {'ACTIVO' if dirs['stop_flag'].is_file() else 'inactivo'}")
     hf_p = dirs["root"] / "T4_HANDOFF_NEEDED.json"
     if hf_p.is_file():
@@ -453,22 +566,81 @@ def cmd_status(args: argparse.Namespace) -> int:
         act = hd.get("action", "UNKNOWN")
         tag = "[ALERTA_ESCALAR_RAM]" if act == "ESCALATE_HIGHER_RAM_GPU" else "[ALERTA_T4_RELEVO]"
         print(f"{tag} T4_HANDOFF_NEEDED.json: action={act} reason={hd.get('reason')} pending={len(hd.get('pending_items', []))}")
-    print(f"pending        : {len(pend)} {pend}")
-    print(f"claimed        : {len(clmd)} {clmd}")
-    print(f"done           : {len(done)} {done}")
-    print(f"failed         : {len(fail)} {fail}")
+
+    # Desglose de video chunks (256 vs 512 spp), frames/min y ETA dinamico
+    vid_pend_256 = vid_pend_512 = vid_f_pend = 0
+    for pf in pend_files:
+        if pf.name.startswith(("vid30_", "vid_")):
+            d = read_json(pf) or {}
+            if int(d.get("samples", 256)) >= 512 or d.get("dark_interior"):
+                vid_pend_512 += 1
+            else:
+                vid_pend_256 += 1
+            vid_f_pend += max(0, int(d.get("frame_end", 0)) - int(d.get("frame_start", 1)) + 1)
+
+    vid_done_256 = vid_done_512 = vid_f_done = 0
+    vid_elapsed_sum = 0.0
+    vid_done_timed_f = 0
+    for df in done_files:
+        if df.name.startswith(("vid30_", "vid_")):
+            d = read_json(df) or {}
+            res = d.get("result") or {}
+            nf = int(res.get("frames_expected") or 0)
+            if int(res.get("samples", 256)) >= 512 or res.get("dark_interior"):
+                vid_done_512 += 1
+            else:
+                vid_done_256 += 1
+            vid_f_done += nf
+            if float(res.get("elapsed_s", 0.0) or 0.0) > 0 and nf > 0 and not res.get("skipped_existing"):
+                vid_elapsed_sum += float(res["elapsed_s"])
+                vid_done_timed_f += nf
+
+    vid_clmd = sum(1 for p in clmd_files if p.name.startswith(("vid30_", "vid_")))
+    vid_fail = sum(1 for p in fail_files if p.name.startswith(("vid30_", "vid_")))
+
+    online_workers: list[tuple[dict[str, Any], int]] = []
+    stopped_cnt = 0
+    stale_cnt = 0
     if dirs["workers"].is_dir():
-        print("workers:")
         for wf in sorted(dirs["workers"].glob("*.json")):
             d = read_json(wf) or {}
             hb = parse_iso_utc(str(d.get("updated_at_utc", "")))
             age_s = int((now_dt - hb).total_seconds()) if hb else -1
             st = str(d.get("state", "?"))
-            health = "STOPPED" if st == "stopped" else ("ONLINE" if 0 <= age_s <= args.stale_seconds else "STALE")
+            if st == "stopped":
+                stopped_cnt += 1
+            elif 0 <= age_s <= args.stale_seconds:
+                online_workers.append((d, age_s))
+            else:
+                stale_cnt += 1
+
+    print(f"T4 activas     : {len(online_workers)} ONLINE | {stale_cnt} STALE | {stopped_cnt} STOPPED (historicas)")
+    print(f"pending        : {len(pend_files)} (vid30/vid: 256spp={vid_pend_256}, 512spp={vid_pend_512})")
+    print(f"claimed        : {len(clmd_files)} (vid: {vid_clmd})")
+    print(f"done           : {len(done_files)} (vid: 256spp={vid_done_256}, 512spp={vid_done_512})")
+    print(f"failed         : {len(fail_files)} (vid: {vid_fail})")
+    vid_f_tot = vid_f_done + vid_f_pend
+    if vid_f_tot > 0:
+        pct = 100.0 * vid_f_done / max(1, vid_f_tot)
+        print(f"video frames   : {vid_f_done}/{vid_f_tot} ({pct:.1f}%) | pendientes={vid_f_pend}")
+        if vid_done_timed_f > 0 and vid_elapsed_sum > 0:
+            n_eff = max(1, len(online_workers))
+            fpm_per_t4 = (vid_done_timed_f / vid_elapsed_sum) * 60.0
+            agg_fpm = fpm_per_t4 * n_eff
+            eta_h = (vid_f_pend / max(agg_fpm, 1e-4)) / 60.0
+            print(f"throughput est : {fpm_per_t4:.2f} f/min/T4 | {agg_fpm:.1f} f/min agregados ({n_eff} T4) | ETA ~{eta_h:.2f} h")
+
+    if online_workers:
+        print("workers ONLINE:")
+        for d, age_s in online_workers:
             print(
-                f"  - {d.get('worker_id', wf.stem):26s} [{health:7s}] state={st:8s} "
+                f"  - {d.get('worker_id', '?'):26s} [ONLINE ] state={str(d.get('state', '?')):8s} "
                 f"job={d.get('current_job')} done={d.get('jobs_done', 0)} fail={d.get('jobs_failed', 0)} age={age_s}s"
             )
+    if verbose:
+        print("pending list   :", [p.name for p in pend_files[:50]], ("..." if len(pend_files) > 50 else ""))
+        print("claimed list   :", [p.name for p in clmd_files[:50]])
+        print("failed list    :", [p.name for p in fail_files[:50]])
     return 0
 
 
@@ -563,25 +735,37 @@ def build_parser() -> argparse.ArgumentParser:
     esb.add_argument("--stage-dir", default="")
     esb.set_defaults(func=cmd_enqueue_storyboard)
 
-    ev = sub.add_parser("enqueue-video", help="Encola bloques de frames para video")
-    ev.add_argument("--preset", default="VIDEO1_INSTITUCIONAL")
-    ev.add_argument("--frame-start", type=int, required=True)
-    ev.add_argument("--frame-end", type=int, required=True)
+    ev = sub.add_parser("enqueue-video", help="Encola bloques de frames para video (auto-queue 256/512 spp o legacy)")
+    ev.add_argument("--preset", default="VIDEO_CONTINUO_AUTO_QUEUE")
+    ev.add_argument("--meta-json", default="", help="Ruta a video_continuo_30fps_meta.json para encolado mixto mono-zona.")
+    ev.add_argument("--meta-json-rel", default="renders/trabajo/qa_video_30fps_local/video_continuo_30fps_meta.json")
+    ev.add_argument("--frame-start", type=int, default=0)
+    ev.add_argument("--frame-end", type=int, default=0)
     ev.add_argument("--chunk-frames", type=int, default=120)
-    ev.add_argument("--frame-step", type=int, default=2)
-    ev.add_argument("--samples", type=int, default=0, help="0=auto (128 en L8/render_pkg_t4, 48 en L4).")
-    ev.add_argument("--res-x", type=int, default=1920)
-    ev.add_argument("--res-y", type=int, default=1080)
-    ev.add_argument("--tex-limit", default="", help="Vacio=auto (OFF en L8/render_pkg_t4, 1024 en L4).")
-    ev.add_argument("--blend-rel", default="auto", help="'auto' resuelve releases/CURRENT.json.")
+    ev.add_argument("--chunk-frames-256", type=int, default=20)
+    ev.add_argument("--chunk-frames-512", type=int, default=10)
+    ev.add_argument("--frame-step", type=int, default=1)
+    ev.add_argument("--fps", type=int, default=30)
+    ev.add_argument("--shutter", type=float, default=0.35)
+    ev.add_argument("--samples", type=int, default=0, help="0=auto (256/512 con --meta-json).")
+    ev.add_argument("--res-x", type=int, default=1280)
+    ev.add_argument("--res-y", type=int, default=720)
+    ev.add_argument("--tex-limit", default="", help="Vacio=auto (OFF en unpacked/auto_video).")
+    ev.add_argument("--shard-size", type=int, default=1000)
+    ev.add_argument("--sync-every", type=int, default=4)
+    ev.add_argument("--ttl-s", type=int, default=360)
+    ev.add_argument("--blend-rel", default="auto_video", help="'auto_video' resuelve VIDEO_CONTINUO_30FPS_CURRENT.json.")
     ev.add_argument("--out-rel-dir", required=True)
-    ev.add_argument("--priority", type=int, default=50)
+    ev.add_argument("--priority", type=int, default=20)
+    ev.add_argument("--pilot-priority", type=int, default=10)
     ev.add_argument("--max-retries", type=int, default=2)
+    ev.add_argument("--clean-video-pending", action="store_true")
     ev.add_argument("--stage-dir", default="")
     ev.set_defaults(func=cmd_enqueue_video)
 
     st = sub.add_parser("status", help="Estado en vivo de cola y workers")
     st.add_argument("--stale-seconds", type=int, default=180)
+    st.add_argument("--verbose", action="store_true")
     st.set_defaults(func=cmd_status)
 
     ch = sub.add_parser("check-handoff", help="Verifica T4_HANDOFF_NEEDED.json (SWAP_NEW_T4 vs ESCALATE_HIGHER_RAM_GPU)")

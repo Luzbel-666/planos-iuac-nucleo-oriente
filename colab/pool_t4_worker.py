@@ -75,9 +75,31 @@ LOSSLESS_RETRY_LADDER: tuple[tuple[str, int | None, bool], ...] = (
     ("CUDA", 256, True),
 )
 
-DEFAULT_LOCK_TTL_S = 600
-HEARTBEAT_INTERVAL_S = 25
+DEFAULT_LOCK_TTL_S = 360
+HEARTBEAT_INTERVAL_S = 20
 _SYNCED_TEX4K_ROOTS: set[str] = set()
+
+
+def _fuse_retry(fn, retries: int = 3, base_delay: float = 0.8):
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            return fn()
+        except OSError as exc:
+            last_exc = exc
+            if attempt + 1 < retries:
+                time.sleep(base_delay * (2 ** attempt))
+    if last_exc is not None:
+        raise last_exc
+    return None
+
+
+def _frame_rel_path(frame_num: int, shard_size: int = 0) -> Path:
+    f = int(frame_num)
+    ss = int(shard_size or 0)
+    if ss > 0:
+        return Path(f"part_{max(0, (f - 1) // ss):02d}") / f"frame_{f:05d}.png"
+    return Path(f"frame_{f:04d}.png")
 _SYNCED_SHARED_FULL_ROOTS: set[str] = set()
 _ACTIVE_REPO_DIR: Path = REPO_STAGE_DIR
 
@@ -207,18 +229,24 @@ def parse_iso_utc(raw: str) -> datetime | None:
 
 
 def safe_write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    def _do() -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+
+    _fuse_retry(_do, retries=3, base_delay=0.6)
 
 
 def safe_read_json(path: Path) -> dict[str, Any] | None:
     try:
-        if not path.is_file():
-            return None
-        obj = json.loads(path.read_text(encoding="utf-8"))
-        return obj if isinstance(obj, dict) else None
+        def _do() -> dict[str, Any] | None:
+            if not path.is_file():
+                return None
+            obj = json.loads(path.read_text(encoding="utf-8"))
+            return obj if isinstance(obj, dict) else None
+
+        return _fuse_retry(_do, retries=3, base_delay=0.4)
     except Exception:
         return None
 
@@ -423,6 +451,12 @@ def ensure_local_blend(
         if not cur_data.get("blend_rel"):
             raise FileNotFoundError(f"No se pudo resolver CURRENT.json en {cur_p}")
         eff_rel = str(cur_data["blend_rel"]).replace("\\", "/")
+    elif eff_rel.lower() == "auto_video":
+        cur_p = project_root / "escenas" / "trabajo" / "00_realismo" / "render_pkg_t4" / "releases" / "VIDEO_CONTINUO_30FPS_CURRENT.json"
+        cur_data = safe_read_json(cur_p) or {}
+        if not cur_data.get("blend_rel"):
+            raise FileNotFoundError(f"No se pudo resolver VIDEO_CONTINUO_30FPS_CURRENT.json en {cur_p}")
+        eff_rel = str(cur_data["blend_rel"]).replace("\\", "/")
     src = project_root / Path(eff_rel)
     if not src.is_file():
         raise FileNotFoundError(f"No existe el blend en Drive: {src}")
@@ -567,7 +601,11 @@ class HeartbeatLoop:
 
 def cleanup_stale_locks(claimed_dir: Path, now_dt: datetime) -> int:
     removed = 0
-    for lf in sorted(claimed_dir.glob("*.lock")):
+    try:
+        locks = _fuse_retry(lambda: sorted(claimed_dir.glob("*.lock")), retries=3, base_delay=0.5) or []
+    except OSError:
+        return 0
+    for lf in locks:
         data = safe_read_json(lf)
         if data is None:
             continue
@@ -575,7 +613,7 @@ def cleanup_stale_locks(claimed_dir: Path, now_dt: datetime) -> int:
         ttl = int(data.get("ttl_s", DEFAULT_LOCK_TTL_S))
         if hb is not None and (now_dt - hb).total_seconds() > ttl:
             try:
-                lf.unlink(missing_ok=True)
+                _fuse_retry(lambda p=lf: p.unlink(missing_ok=True), retries=3, base_delay=0.4)
                 removed += 1
                 print(f"[POOL] Lock vencido liberado: {lf.name}", flush=True)
             except Exception:
@@ -583,9 +621,17 @@ def cleanup_stale_locks(claimed_dir: Path, now_dt: datetime) -> int:
     return removed
 
 
-def list_pending_jobs(pending_dir: Path) -> list[tuple[tuple[int, str], Path, dict[str, Any]]]:
-    items: list[tuple[tuple[int, str], Path, dict[str, Any]]] = []
-    for jf in sorted(pending_dir.glob("*.json")):
+def list_pending_jobs(
+    pending_dir: Path,
+    *,
+    shuffle_within_priority: bool = True,
+) -> list[tuple[tuple[int, str], Path, dict[str, Any]]]:
+    groups: dict[int, list[tuple[tuple[int, str], Path, dict[str, Any]]]] = {}
+    try:
+        jfiles = _fuse_retry(lambda: sorted(pending_dir.glob("*.json")), retries=3, base_delay=0.5) or []
+    except OSError:
+        return []
+    for jf in jfiles:
         if jf.name.endswith(".tmp"):
             continue
         data = safe_read_json(jf)
@@ -593,9 +639,31 @@ def list_pending_jobs(pending_dir: Path) -> list[tuple[tuple[int, str], Path, di
             continue
         prio = int(data.get("priority", 50))
         jid = str(data.get("job_id") or jf.stem)
-        items.append(((prio, jid), jf, data))
-    items.sort(key=lambda x: x[0])
-    return items
+        groups.setdefault(prio, []).append(((prio, jid), jf, data))
+    out: list[tuple[tuple[int, str], Path, dict[str, Any]]] = []
+    for prio in sorted(groups.keys()):
+        bucket = groups[prio]
+        if shuffle_within_priority and len(bucket) > 1:
+            random.shuffle(bucket)
+        else:
+            bucket.sort(key=lambda x: x[0])
+        out.extend(bucket)
+    return out
+
+
+def video_chunk_all_frames_exist(project_root: Path, job: dict[str, Any]) -> tuple[bool, int]:
+    out_dir = project_root / Path(job["out_rel_dir"])
+    f_start = int(job["frame_start"])
+    f_end = int(job["frame_end"])
+    f_step = max(1, int(job.get("frame_step", 1)))
+    shard_size = max(0, int(job.get("shard_size", 0)))
+    frames = list(range(f_start, f_end + 1, f_step))
+    ok_cnt = 0
+    for f in frames:
+        p = out_dir / _frame_rel_path(f, shard_size)
+        if p.is_file() and p.stat().st_size > 10_000:
+            ok_cnt += 1
+    return (len(frames) > 0 and ok_cnt == len(frames)), ok_cnt
 
 
 def pilot_output_exists(project_root: Path, job: dict[str, Any]) -> tuple[bool, Path]:
@@ -617,14 +685,26 @@ def storyboard_output_exists(project_root: Path, job: dict[str, Any]) -> tuple[b
 
 
 def _copy_atomic(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_suffix(dst.suffix + ".part")
-    shutil.copy2(src, tmp)
-    os.replace(tmp, dst)
+    def _do() -> None:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dst.with_suffix(dst.suffix + f".{os.getpid()}.part")
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+
+    _fuse_retry(_do, retries=3, base_delay=0.8)
 
 
-def try_claim_job(claimed_dir: Path, job_id: str, worker_id: str, ttl_s: int) -> tuple[Path | None, dict[str, Any] | None]:
-    existing = list(claimed_dir.glob(f"{job_id}.*.lock"))
+def try_claim_job(
+    claimed_dir: Path,
+    job_id: str,
+    worker_id: str,
+    ttl_s: int,
+    confirm_sleep_range: tuple[float, float] = (2.5, 5.0),
+) -> tuple[Path | None, dict[str, Any] | None]:
+    try:
+        existing = _fuse_retry(lambda: list(claimed_dir.glob(f"{job_id}.*.lock")), retries=3, base_delay=0.5) or []
+    except OSError:
+        return None, None
     now_dt = utc_now()
     for lf in existing:
         ld = safe_read_json(lf)
@@ -644,11 +724,23 @@ def try_claim_job(claimed_dir: Path, job_id: str, worker_id: str, ttl_s: int) ->
         "heartbeat_utc": now_iso,
         "ttl_s": ttl_s,
     }
-    safe_write_json(lock_path, lock_data)
-    # Pausa aleatoria para evitar colisiones simultáneas en Google Drive FUSE
-    time.sleep(random.uniform(1.5, 3.0))
+    try:
+        safe_write_json(lock_path, lock_data)
+    except OSError:
+        return None, None
+    # Pausa aleatoria ampliada para evitar estampidas en 29+ montajes Google Drive FUSE
+    lo_s, hi_s = confirm_sleep_range
+    if hi_s > 0:
+        time.sleep(random.uniform(lo_s, hi_s))
 
-    contenders = sorted(p.name for p in claimed_dir.glob(f"{job_id}.*.lock"))
+    try:
+        contenders = sorted(p.name for p in (_fuse_retry(lambda: list(claimed_dir.glob(f"{job_id}.*.lock")), retries=3, base_delay=0.5) or []))
+    except OSError:
+        try:
+            lock_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return None, None
     if not contenders or contenders[0] != lock_path.name:
         try:
             lock_path.unlink(missing_ok=True)
@@ -982,7 +1074,14 @@ def run_storyboard_shot(
     }
 
 
-def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
+def run_video_chunk(
+    project_root: Path,
+    job: dict[str, Any],
+    golden_hdri: Path | None = None,
+    *,
+    repo_dir: Path | None = None,
+    worker_id: str = "t4_worker",
+) -> dict[str, Any]:
     blend_rel = str(job["blend_rel"])
     out_drive = project_root / Path(job["out_rel_dir"])
     out_drive.mkdir(parents=True, exist_ok=True)
@@ -999,25 +1098,50 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
         selective_vl_sync=bool(job.get("selective_vl_sync", False)),
     )
     tex4k_dir = ensure_local_tex4k(project_root)
-    video_script = _ACTIVE_REPO_DIR / "colab" / "colab_video_render.py"
+    eff_golden = golden_hdri if (golden_hdri is not None and golden_hdri.is_file()) else ensure_golden_hdri(tex4k_dir)
+    eff_repo = Path(repo_dir) if repo_dir is not None else _ACTIVE_REPO_DIR
+    video_script = eff_repo / "colab" / "colab_video_render.py"
     if not video_script.is_file():
         raise FileNotFoundError(f"Falta colab_video_render.py en {video_script}")
 
-    preset = str(job.get("preset", "VIDEO1_INSTITUCIONAL"))
+    preset = str(job.get("preset", "VIDEO_CONTINUO_AUTO_QUEUE"))
     f_start = int(job["frame_start"])
     f_end = int(job["frame_end"])
-    f_step = int(job.get("frame_step", 2))
-    samples = int(job.get("samples", 128))
+    f_step = max(1, int(job.get("frame_step", 1)))
+    fps = int(job.get("fps", 30))
+    samples = int(job.get("samples", 256))
+    noise_thr = float(job.get("adaptive_threshold", 0.010))
+    min_spp = int(job.get("adaptive_min_samples", 48))
+    shutter = float(job.get("shutter", 0.35))
+    zone = str(job.get("zone") or "").strip().lower()
+    meta_rel = str(job.get("meta_json_rel") or "").strip()
+    shard_size = max(0, int(job.get("shard_size", 0)))
+    sync_every = max(1, int(job.get("sync_every", 4)))
     tex_limit = str(job.get("tex_limit", "OFF")).upper()
-    if tex_limit in ("", "NONE"):
+    if tex_limit in ("", "NONE", "0"):
         tex_limit = "OFF"
-    res_x = int(job.get("res_x", 1920))
-    res_y = int(job.get("res_y", 1080))
+    res_x = int(job.get("res_x", 1280))
+    res_y = int(job.get("res_y", 720))
+
+    out_local = POOL_WORK_DIR / str(job["job_id"])
+    shutil.rmtree(out_local, ignore_errors=True)
+    out_local.mkdir(parents=True, exist_ok=True)
+
+    meta_path = (project_root / Path(meta_rel)) if meta_rel else None
+    if meta_path is not None and not meta_path.is_file():
+        alt_meta = eff_repo / Path(meta_rel)
+        meta_path = alt_meta if alt_meta.is_file() else None
 
     last_rc = -1
     t0 = time.time()
     used_backend = "OPTIX"
     for att_idx, (backend, tile_ov, use_fc) in enumerate(LOSSLESS_RETRY_LADDER):
+        if not _is_gpu_healthy():
+            raise T4HandoffError(
+                f"GPU perdida en intento {att_idx + 1} de video_chunk {job['job_id']}",
+                action="SWAP_NEW_T4",
+                reason="GPU_LOST",
+            )
         used_backend = backend
         cmd = [
             str(B45_BIN), "-b", "--factory-startup",
@@ -1026,12 +1150,19 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
             "--python", str(video_script),
             "--",
             "--preset", preset,
-            "--output-dir", str(out_drive),
+            "--output-dir", str(out_local),
             "--existing-dir", str(out_drive),
+            "--sync-drive-dir", str(out_drive),
+            "--sync-every", str(sync_every),
+            "--shard-size", str(shard_size),
             "--start", str(f_start),
             "--end", str(f_end),
             "--step", str(f_step),
+            "--fps", str(fps),
             "--samples", str(samples),
+            "--noise-threshold", str(noise_thr),
+            "--adaptive-min-samples", str(min_spp),
+            "--shutter", str(shutter),
             "--res-x", str(res_x),
             "--res-y", str(res_y),
             "--texture-limit", tex_limit,
@@ -1039,7 +1170,14 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
             "--prune-excluded",
             "--no-placeholder",
             "--enable-b45-lookdev",
+            "--worker-id", worker_id,
         ]
+        if zone:
+            cmd.extend(["--zone-override", zone])
+        if meta_path is not None:
+            cmd.extend(["--meta-json", str(meta_path)])
+        if eff_golden is not None and eff_golden.is_file():
+            cmd.extend(["--golden-hdri", str(eff_golden)])
         if use_fc:
             cmd.append("--frustum-cull")
         if tile_ov is not None:
@@ -1047,8 +1185,9 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
         if tex4k_dir is not None and tex4k_dir.is_dir():
             cmd.extend(["--tex4k-dir", str(tex4k_dir)])
         print(
-            f"[POOL] Render video_chunk {preset} [{f_start}..{f_end} step {f_step}] "
-            f"(backend={backend}, tile={tile_ov or 'auto'}, tex={tex_limit}, spp={samples})",
+            f"[POOL] Render video_chunk {job['job_id']} [{f_start}..{f_end} step {f_step}] "
+            f"(zone={zone or 'auto'}, bk={backend}, tile={tile_ov or 'auto'}, tex={tex_limit}, "
+            f"spp={samples}, thr={noise_thr}, {res_x}x{res_y}@{fps}fps, shard={shard_size})",
             flush=True,
         )
         last_rc = subprocess.call(cmd)
@@ -1068,16 +1207,42 @@ def run_video_chunk(project_root: Path, job: dict[str, Any]) -> dict[str, Any]:
                 reason="HARDWARE_RAM_EXCEEDED",
             )
         raise RuntimeError(f"video_chunk {job['job_id']} falló con rc={last_rc} (backend={used_backend})")
+
+    expected_frames = list(range(f_start, f_end + 1, f_step))
+    missing_after: list[int] = []
+    for f in expected_frames:
+        rel_p = _frame_rel_path(f, shard_size)
+        dst_p = out_drive / rel_p
+        if not (dst_p.is_file() and dst_p.stat().st_size > 10_000):
+            src_p = out_local / rel_p
+            if src_p.is_file() and src_p.stat().st_size > 10_000:
+                _copy_atomic(src_p, dst_p)
+            else:
+                missing_after.append(f)
+    if missing_after:
+        raise RuntimeError(f"video_chunk {job['job_id']} incompleto tras sync: faltan {len(missing_after)} frames ({missing_after[:8]})")
+
+    shutil.rmtree(out_local, ignore_errors=True)
+    elapsed_s = round(time.time() - t0, 2)
     return {
         "kind": "video_chunk",
         "preset": preset,
+        "zone": zone,
+        "dark_interior": bool(job.get("dark_interior", False)),
         "frame_start": f_start,
         "frame_end": f_end,
         "frame_step": f_step,
+        "frames_expected": len(expected_frames),
+        "fps": fps,
+        "res_x": res_x,
+        "res_y": res_y,
+        "samples": samples,
+        "shard_size": shard_size,
         "backend_used": used_backend,
         "tex_limit_used": tex_limit,
-        "samples": samples,
-        "elapsed_s": round(time.time() - t0, 2),
+        "worker_id": worker_id,
+        "elapsed_s": elapsed_s,
+        "sec_per_frame": round(elapsed_s / max(1, len(expected_frames)), 2),
     }
 
 
@@ -1089,6 +1254,7 @@ def main() -> int:
     ap.add_argument("--worker-id", default="auto")
     ap.add_argument("--poll-seconds", type=int, default=10)
     ap.add_argument("--max-idle-minutes", type=float, default=8.0)
+    ap.add_argument("--stagger-max-s", type=float, default=4.0)
     ap.add_argument("--drain-and-exit", action="store_true")
     ap.add_argument("--require-gpu", action="store_true")
     ap.add_argument("--once", action="store_true")
@@ -1107,6 +1273,10 @@ def main() -> int:
         d.mkdir(parents=True, exist_ok=True)
 
     worker_id = make_default_worker_id() if str(args.worker_id).lower() in ("", "auto") else str(args.worker_id).strip()
+    if not args.once and float(args.stagger_max_s) > 0:
+        delay = random.uniform(0.0, float(args.stagger_max_s))
+        print(f"[POOL] Arranque escalonado ({delay:.2f}s) para reducir contencion FUSE...", flush=True)
+        time.sleep(delay)
     gpu_info = check_gpu(require_gpu=bool(args.require_gpu))
     host_ram_gb = _host_ram_gb()
     clear_handoff_if_satisfied(pool_root, host_ram_gb)
@@ -1217,7 +1387,24 @@ def main() -> int:
                                 worker_id=worker_id,
                             )
                     elif kind == "video_chunk":
-                        result = run_video_chunk(project_root, job)
+                        all_ok, ok_cnt = video_chunk_all_frames_exist(project_root, job)
+                        if all_ok:
+                            print(f"[POOL] Omitido {job_id} ({ok_cnt} frames ya validos en Drive)", flush=True)
+                            result = {
+                                "skipped_existing": True,
+                                "frames_expected": ok_cnt,
+                                "samples": int(job.get("samples", 0)),
+                                "dark_interior": bool(job.get("dark_interior", False)),
+                                "zone": str(job.get("zone") or ""),
+                            }
+                        else:
+                            result = run_video_chunk(
+                                project_root,
+                                job,
+                                golden_hdri,
+                                repo_dir=_ACTIVE_REPO_DIR,
+                                worker_id=worker_id,
+                            )
                     else:
                         raise ValueError(f"Tipo de trabajo desconocido: {kind}")
 
