@@ -29,8 +29,47 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RENDERS_ROOT = PROJECT_ROOT / "renders" / "video_produccion"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "01_Entregables y Finales" / "Videos_Finales"
 FRAME_RE = re.compile(r"^(.*?)(\d+)\.png$", re.IGNORECASE)
+CONFLICT_COPY_RE = re.compile(r"\s*\(\d+\)\.png$", re.IGNORECASE)
 
 VIDEO_SPECS: dict[str, dict[str, Any]] = {
+    "recorrido_30fps": {
+        "subdir": "recorrido_continuo_720p_256_512spp_30fps",
+        "output_name": "IUAC_SVBC_Recorrido_Continuo_720p_256_512spp_30fps.mp4",
+        "expected_range": (1, 9772),
+        "title": "INAC | IUAC — Núcleo Oriente (SVBC)",
+        "subtitle": "Recorrido Continuo 30 FPS · Edificio IUAC, Simuladores APP/TWR y Plataforma SVBC",
+        "outro_subtitle": "Barcelona, Edo. Anzoátegui · Maqueta Digital 3D Integrada",
+        "labels": [
+            (1, 182, "Aeropuerto SVBC · Vista Aérea General"),
+            (183, 364, "Fachada Principal · Terminal IUAC / BAER"),
+            (365, 513, "Fachada Este y Cobertizo Sureste"),
+            (514, 648, "Pórtico Principal · Acceso IUAC"),
+            (649, 1185, "Ascenso · Escalera Curva Principal"),
+            (1186, 1625, "Planta Alta · Aula Bravo"),
+            (1626, 2104, "Planta Alta · Aula Alfa"),
+            (2105, 2500, "Planta Alta · Coordinación Académica"),
+            (2501, 2824, "Planta Alta · Dirección / Jefatura Académica"),
+            (2825, 3079, "Planta Alta · Aula Charlie"),
+            (3080, 3450, "Planta Alta · Aula Delta"),
+            (3451, 3935, "Planta Alta · Aula Eco"),
+            (3936, 4160, "Planta Baja · Recepción Principal"),
+            (4161, 4445, "Planta Baja · Pasillo Central"),
+            (4446, 5009, "Planta Baja · Coordinación Académica"),
+            (5010, 5350, "Planta Baja · Dirección Académica (Secretaría)"),
+            (5351, 5702, "Planta Baja · Dirección Académica (Despacho)"),
+            (5703, 5980, "Planta Baja · Aula India (IT2)"),
+            (5981, 6213, "Planta Baja · Aula Mike (IT1)"),
+            (6214, 6514, "Planta Baja · Taller Técnico Kilo"),
+            (6515, 7166, "Recorrido Dron · Planta Baja y Pórtico"),
+            (7167, 7654, "Recorrido Dron · Escalera Curva y Ojo de Buey"),
+            (7655, 8269, "Piso 2 · Simulador de Aproximación APP"),
+            (8270, 8465, "Piso 3 · Torre de Control TWR — Modo Real"),
+            (8466, 8629, "Piso 3 · Torre TWR — Activación Simulador 360°"),
+            (8630, 8964, "Piso 3 · Torre TWR — Simulador 360° y Evaluadores"),
+            (8965, 9348, "Piso 3 · Balconcillo TWR — Atardecer Dorado"),
+            (9349, 9772, "Cierre Aéreo Dorado · Complejo SVBC / IUAC"),
+        ],
+    },
     "1": {
         "subdir": "video1_institucional",
         "output_name": "01_IUAC_SVBC_Institucional_720p.mp4",
@@ -158,9 +197,11 @@ def render_label_overlay_png(path: Path, width: int, height: int, text: str) -> 
 
 
 def collect_frames(input_dir: Path) -> list[tuple[int, Path]]:
-    frames: list[tuple[int, Path]] = []
-    for p in input_dir.iterdir():
-        if not p.is_file() or p.suffix.lower() != ".png":
+    by_num: dict[int, Path] = {}
+    for p in sorted(input_dir.rglob("*.png")):
+        if not p.is_file():
+            continue
+        if CONFLICT_COPY_RE.search(p.name):
             continue
         if p.stat().st_size == 0:
             print(f"[AVISO] Ignorando PNG de 0 bytes: {p.name}", file=sys.stderr)
@@ -168,9 +209,16 @@ def collect_frames(input_dir: Path) -> list[tuple[int, Path]]:
         m = FRAME_RE.match(p.name)
         if not m:
             continue
-        frames.append((int(m.group(2)), p))
-    frames.sort(key=lambda item: item[0])
-    return frames
+        fnum = int(m.group(2))
+        prev = by_num.get(fnum)
+        if prev is None:
+            by_num[fnum] = p
+        else:
+            canon_prev = bool(re.match(r"^frame_\d{5}\.png$", prev.name, re.IGNORECASE))
+            canon_cur = bool(re.match(r"^frame_\d{5}\.png$", p.name, re.IGNORECASE))
+            if canon_cur and not canon_prev:
+                by_num[fnum] = p
+    return sorted(by_num.items(), key=lambda item: item[0])
 
 
 def probe_image_size(path: Path) -> tuple[int, int]:
@@ -195,6 +243,7 @@ def encode_card_segment(
     duration_s: float,
     fps: int,
     crf: int,
+    preset: str = "fast",
 ) -> None:
     fade_d = min(0.6, duration_s * 0.25)
     fade_out_start = max(0.0, duration_s - fade_d)
@@ -214,10 +263,16 @@ def encode_card_segment(
         vf,
         "-c:v",
         "libx264",
+        "-profile:v",
+        "high",
+        "-level",
+        "4.1",
         "-crf",
         str(crf),
         "-preset",
-        "fast",
+        str(preset),
+        "-video_track_timescale",
+        str(int(fps) * 1000),
         "-pix_fmt",
         "yuv420p",
         "-movflags",
@@ -336,10 +391,16 @@ def compile_single_video(
                 *filter_args,
                 "-c:v",
                 "libx264",
+                "-profile:v",
+                "high",
+                "-level",
+                "4.1",
                 "-crf",
                 str(args.crf),
                 "-preset",
-                "fast",
+                str(args.preset),
+                "-video_track_timescale",
+                str(int(args.fps) * 1000),
                 "-pix_fmt",
                 "yuv420p",
                 "-movflags",
@@ -371,8 +432,8 @@ def compile_single_video(
             )
             intro_mp4 = tmp / "intro.mp4"
             outro_mp4 = tmp / "outro.mp4"
-            encode_card_segment(ffmpeg_bin, intro_png, intro_mp4, 3.0, args.fps, args.crf)
-            encode_card_segment(ffmpeg_bin, outro_png, outro_mp4, 3.5, args.fps, args.crf)
+            encode_card_segment(ffmpeg_bin, intro_png, intro_mp4, 3.0, args.fps, args.crf, preset=args.preset)
+            encode_card_segment(ffmpeg_bin, outro_png, outro_mp4, 3.5, args.fps, args.crf, preset=args.preset)
             segments = [intro_mp4, body_mp4, outro_mp4]
         else:
             segments = [body_mp4]
@@ -463,12 +524,18 @@ def compile_single_video(
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Compila videos finales IUAC/SVBC con FFmpeg.")
-    p.add_argument("--video", choices=["1", "2", "all"], default="all")
+    p.add_argument("--video", choices=["1", "2", "recorrido_30fps", "all"], default="all")
     p.add_argument("--renders-root", default=str(DEFAULT_RENDERS_ROOT))
-    p.add_argument("--input-dir", default="", help="Override carpeta PNG (solo cuando --video es 1 o 2).")
+    p.add_argument("--input-dir", default="", help="Override carpeta PNG (solo cuando --video es 1, 2 o recorrido_30fps).")
     p.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--crf", type=int, default=17)
+    p.add_argument(
+        "--preset",
+        choices=["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"],
+        default="fast",
+        help="Preset de compresión x264 (default: fast; usar slow en entrega final).",
+    )
     p.add_argument("--grain-strength", type=int, default=3, help="Grano cinematográfico animado post-RIFE (0..12, default: 3).")
     p.add_argument("--no-grain", action="store_true", help="Desactivar grano animado FFmpeg.")
     p.add_argument("--no-labels", action="store_true", help="Omitir rótulos discretos por zona.")

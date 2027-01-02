@@ -2032,5 +2032,58 @@ def test_twr_blind_pivot_repair_idempotent() -> None:
         assert [v.co for v in objs[nm].data.vertices] == snap[nm]
 
 
+def test_compilar_videos_recorrido_30fps_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    vid_dir = REPO_ROOT / "scripts" / "video"
+    if str(vid_dir) not in sys.path:
+        sys.path.insert(0, str(vid_dir))
+    import compilar_videos_finales as cvf  # noqa: E402
+
+    # 1. collect_frames recursivo sobre part_00/ y part_01/, ignorando 0 B y copias de conflicto
+    p0 = tmp_path / "part_00"
+    p1 = tmp_path / "part_01"
+    p0.mkdir()
+    p1.mkdir()
+    (p0 / "frame_00001.png").write_bytes(b"PNGDATA")
+    (p0 / "frame_00001 (1).png").write_bytes(b"DUPDATA")
+    (p0 / "frame_00002.png").write_bytes(b"")  # 0 B -> ignorado
+    (p0 / "frame_00003.png").write_bytes(b"PNGDATA")
+    (p1 / "frame_01001.png").write_bytes(b"PNGDATA")
+    (p1 / "frame_01002 (2).png").write_bytes(b"DUPDATA")
+    got = cvf.collect_frames(tmp_path)
+    assert [n for n, _ in got] == [1, 3, 1001]
+    assert [p.name for _, p in got] == ["frame_00001.png", "frame_00003.png", "frame_01001.png"]
+
+    # 2. VIDEO_SPECS['recorrido_30fps']: cobertura exacta 1..9772 sin huecos ni solapes + 4 recintos nuevos
+    spec = cvf.VIDEO_SPECS["recorrido_30fps"]
+    assert spec["expected_range"] == (1, 9772)
+    labels = spec["labels"]
+    assert labels[0][0] == 1 and labels[-1][1] == 9772
+    prev_end = 0
+    for lo, hi, txt in labels:
+        assert lo == prev_end + 1, f"Hueco/solape en label {txt}: {lo} vs {prev_end}"
+        assert hi >= lo and txt.strip()
+        prev_end = hi
+    all_txt = " | ".join(t for _, _, t in labels)
+    for req in (
+        "Planta Alta · Coordinación Académica",
+        "Planta Alta · Dirección / Jefatura Académica",
+        "Planta Baja · Coordinación Académica",
+        "Planta Baja · Dirección Académica",
+    ):
+        assert req in all_txt, f"Falta rótulo requerido: {req}"
+
+    # 3. parse_args soporta --video recorrido_30fps --preset slow --crf 15 --fps 30
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["compilar_videos_finales.py", "--video", "recorrido_30fps", "--preset", "slow", "--crf", "15", "--fps", "30"],
+    )
+    args = cvf.parse_args()
+    assert args.video == "recorrido_30fps"
+    assert args.preset == "slow"
+    assert args.crf == 15
+    assert args.fps == 30
+
+
 
 
