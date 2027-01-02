@@ -744,6 +744,124 @@ def _snapshot_world_env(scene: bpy.types.Scene) -> dict[str, Any]:
     return snap
 
 
+TWR_BLIND_PIVOT_SPECS: tuple[tuple[str, str, float], ...] = (
+    ("M2_Sim_Pantalla_Oeste", "SB_TWR_BlindPivot_Top", 15.812),
+    ("M2_Sim_Pantalla_Norte", "SB_TWR_BlindPivot_Top", 15.812),
+    ("M2_Sim_Pantalla_Este", "SB_TWR_BlindPivot_Top", 15.812),
+    ("M2_Sim_Blackout_Sur", "SB_TWR_BlindPivot_Top", 15.812),
+    ("M2_Sim_Blackout_Sobrepuerta", "SB_TWR_BlindPivot_Top", 15.812),
+    ("M2_Sim_Estor_Puerta_Oeste", "SB_TWR_DoorBlindPivot", 14.945),
+)
+
+
+def _mat4_apply(mat4: Any, pt: tuple[float, float, float]) -> tuple[float, float, float]:
+    x, y, z = float(pt[0]), float(pt[1]), float(pt[2])
+    return (
+        float(mat4[0][0]) * x + float(mat4[0][1]) * y + float(mat4[0][2]) * z + float(mat4[0][3]),
+        float(mat4[1][0]) * x + float(mat4[1][1]) * y + float(mat4[1][2]) * z + float(mat4[1][3]),
+        float(mat4[2][0]) * x + float(mat4[2][1]) * y + float(mat4[2][2]) * z + float(mat4[2][3]),
+    )
+
+
+def _dist3(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
+
+
+def _avg_mesh_co(ob: Any) -> tuple[float, float, float]:
+    verts = ob.data.vertices
+    n = len(verts)
+    sx = sy = sz = 0.0
+    for v in verts:
+        sx += float(v.co[0])
+        sy += float(v.co[1])
+        sz += float(v.co[2])
+    inv = 1.0 / float(n)
+    return (sx * inv, sy * inv, sz * inv)
+
+
+def repair_twr_blind_pivots_if_misplaced(scene: Any, bpy_mod: Any = None) -> dict[str, Any]:
+    """
+    Repara en memoria e idempotentemente las 6 persianas/pantallas TWR si quedaron
+    doblemente invertidas por `_rebase_blind_to_pivot` sobre colecciones excluidas.
+    No modifica el `.blend` en disco ni altera otros objetos.
+    """
+    bmod = bpy_mod if bpy_mod is not None else bpy
+    report: dict[str, Any] = {"repaired": [], "already_ok": [], "skipped": []}
+    if bmod is None:
+        return report
+
+    root = bmod.data.objects.get("INT_FINAL_Edificio_IUAC_Root")
+    ref = bmod.data.objects.get("TWR_Cristales_Inclinados_360")
+    if root is None or ref is None or getattr(ref, "type", None) != "MESH" or len(ref.data.vertices) == 0:
+        report["skipped"].append("missing_root_or_ref")
+        return report
+
+    R = root.matrix_world.copy() if hasattr(root.matrix_world, "copy") else root.matrix_world
+    ref_local = _avg_mesh_co(ref)
+    ref_w = _mat4_apply(R, ref_local)
+
+    for name, piv_name, z_piv_default in TWR_BLIND_PIVOT_SPECS:
+        ob = bmod.data.objects.get(name)
+        piv = bmod.data.objects.get(piv_name)
+        if (
+            ob is None
+            or piv is None
+            or getattr(ob, "type", None) != "MESH"
+            or getattr(ob, "data", None) is None
+            or len(ob.data.vertices) == 0
+            or getattr(ob, "parent", None) is not piv
+        ):
+            report["skipped"].append(name)
+            continue
+
+        plz = float(piv.location[2])
+        z_piv = plz if abs(plz) > 1.0 else float(z_piv_default)
+        v_avg = _avg_mesh_co(ob)
+        cur_w = _mat4_apply(R, (v_avg[0], v_avg[1], v_avg[2] + z_piv))
+        d_before = _dist3(cur_w, ref_w)
+        if d_before <= 10.0:
+            report["already_ok"].append(name)
+            continue
+
+        v_orig_avg = _mat4_apply(R, (v_avg[0], v_avg[1], v_avg[2] + z_piv))
+        fixed_w = _mat4_apply(R, v_orig_avg)
+        d_after = _dist3(fixed_w, ref_w)
+        if d_after >= 10.0:
+            report["skipped"].append(f"{name}:candidate_dist={d_after:.2f}m")
+            continue
+
+        if int(getattr(ob.data, "users", 1) or 1) > 1:
+            ob.data = ob.data.copy()
+
+        zmin = 1e9
+        zmax = -1e9
+        for v in ob.data.vertices:
+            vx, vy, vz = float(v.co[0]), float(v.co[1]), float(v.co[2])
+            p_lb = (vx, vy, vz + z_piv)
+            v_orig = _mat4_apply(R, p_lb)
+            fz = v_orig[2] - z_piv
+            v.co = (v_orig[0], v_orig[1], fz)
+            if fz < zmin:
+                zmin = fz
+            if fz > zmax:
+                zmax = fz
+        ob.data.update()
+        msg = {
+            "name": name,
+            "pivot": piv_name,
+            "z_piv": round(z_piv, 3),
+            "dist_before_m": round(d_before, 3),
+            "dist_after_m": round(d_after, 3),
+            "z_piv_local": [round(zmin, 3), round(zmax, 3)],
+        }
+        report["repaired"].append(msg)
+        print(
+            f"[video_render] REPAIR_TWR_BLIND: {name} dist={d_before:.2f}m->{d_after:.2f}m "
+            f"z_piv_local=[{zmin:.3f},{zmax:.3f}]"
+        )
+    return report
+
+
 def _apply_golden_world(scene: bpy.types.Scene, snap: dict[str, Any], active: bool, golden_hdri_arg: str, rot_z_deg: float = 120.0) -> None:
     import math
     from mathutils import Vector
@@ -1388,6 +1506,9 @@ def main() -> int:
         print(f"[video_render] Limpiados {removed_empty} placeholders PNG de 0 bytes.")
 
     scene = bpy.context.scene
+    twr_rep = repair_twr_blind_pivots_if_misplaced(scene)
+    if twr_rep["repaired"]:
+        print(f"[video_render] TWR_BLINDS_REPAIRED={len(twr_rep['repaired'])}")
     world_snap = _snapshot_world_env(scene)
     protected_cols = set(PROTECTED_COLS) | _sun_protected_cols()
     orig_exclude, orig_hide = _snapshot_collection_visibility(bpy.context.view_layer.layer_collection)

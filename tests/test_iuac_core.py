@@ -1939,5 +1939,98 @@ def test_video_continuo_auto_queue_contracts(tmp_path: Path, monkeypatch: pytest
     assert 'only_zone not in ("twr_transition", "twr_sim")' not in cvr_src
 
 
+def test_twr_blind_pivot_repair_idempotent() -> None:
+    import math as _m
+
+    colab_dir = REPO_ROOT / "colab"
+    if str(colab_dir) not in sys.path:
+        sys.path.insert(0, str(colab_dir))
+    import colab_video_render  # noqa: E402
+
+    # Matriz 4x4 equivalente a INT_FINAL_Edificio_IUAC_Root (t=(-47.14, 16.39, 0.105), rot_z=1.7491)
+    rz = 1.7491
+    c, s = _m.cos(rz), _m.sin(rz)
+    tx, ty, tz = -47.14, 16.39, 0.105
+    R = [
+        [c, -s, 0.0, tx],
+        [s,  c, 0.0, ty],
+        [0.0, 0.0, 1.0, tz],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+    R_inv = [
+        [ c, s, 0.0, -(c * tx + s * ty)],
+        [-s, c, 0.0, -(-s * tx + c * ty)],
+        [0.0, 0.0, 1.0, -tz],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+    class _V:
+        def __init__(self, co: tuple[float, float, float]) -> None:
+            self.co = co
+
+    class _Mesh:
+        def __init__(self, coords: list[tuple[float, float, float]]) -> None:
+            self.vertices = [_V(p) for p in coords]
+            self.users = 1
+            self.updated = False
+
+        def update(self) -> None:
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name: str, ob_type: str, data: Any = None, parent: Any = None, loc: tuple[float, float, float] = (0.0, 0.0, 0.0), mw: Any = None) -> None:
+            self.name = name
+            self.type = ob_type
+            self.data = data
+            self.parent = parent
+            self.location = loc
+            self.matrix_world = mw
+
+    def _corrupt(orig_pts: list[tuple[float, float, float]], z_piv: float) -> list[tuple[float, float, float]]:
+        out = []
+        for p in orig_pts:
+            p_lb = colab_video_render._mat4_apply(R_inv, p)
+            out.append((p_lb[0], p_lb[1], p_lb[2] - z_piv))
+        return out
+
+    root = _Obj("INT_FINAL_Edificio_IUAC_Root", "EMPTY", mw=R)
+    ref = _Obj("TWR_Cristales_Inclinados_360", "MESH", data=_Mesh([(-4.303, 29.495, 15.003)]))
+    piv_top = _Obj("SB_TWR_BlindPivot_Top", "EMPTY", parent=root, loc=(0.0, 0.0, 15.812))
+    piv_door = _Obj("SB_TWR_DoorBlindPivot", "EMPTY", parent=root, loc=(0.0, 0.0, 14.945))
+
+    orig_centers = {
+        "M2_Sim_Pantalla_Oeste":  ([(-4.984, 30.723, 15.812), (-4.984, 30.723, 14.203)], piv_top, 15.812),
+        "M2_Sim_Pantalla_Norte":  ([(-3.050, 32.234, 15.812), (-3.050, 32.234, 14.203)], piv_top, 15.812),
+        "M2_Sim_Pantalla_Este":   ([(-1.116, 30.320, 15.812), (-1.116, 30.320, 14.203)], piv_top, 15.812),
+        "M2_Sim_Blackout_Sur":    ([(-3.050, 28.406, 15.812), (-3.050, 28.406, 14.203)], piv_top, 15.812),
+        "M2_Sim_Blackout_Sobrepuerta": ([(-5.038, 28.815, 15.812), (-5.038, 28.815, 14.203)], piv_top, 15.812),
+        "M2_Sim_Estor_Puerta_Oeste":   ([(-5.112, 28.790, 14.945), (-5.112, 28.790, 14.190)], piv_door, 14.945),
+    }
+    objs = {
+        root.name: root,
+        ref.name: ref,
+        piv_top.name: piv_top,
+        piv_door.name: piv_door,
+    }
+    for nm, (pts, piv, zp) in orig_centers.items():
+        objs[nm] = _Obj(nm, "MESH", data=_Mesh(_corrupt(pts, zp)), parent=piv)
+
+    fake_bpy = SimpleNamespace(data=SimpleNamespace(objects=objs))
+    rep1 = colab_video_render.repair_twr_blind_pivots_if_misplaced(None, bpy_mod=fake_bpy)
+    assert len(rep1["repaired"]) == 6
+    assert rep1["already_ok"] == []
+    assert rep1["skipped"] == []
+    for item in rep1["repaired"]:
+        assert item["dist_after_m"] < 4.0
+        assert item["z_piv_local"][1] == pytest.approx(0.0, abs=1e-4)
+
+    snap = {nm: [v.co for v in objs[nm].data.vertices] for nm in orig_centers}
+    rep2 = colab_video_render.repair_twr_blind_pivots_if_misplaced(None, bpy_mod=fake_bpy)
+    assert rep2["repaired"] == []
+    assert len(rep2["already_ok"]) == 6
+    for nm in orig_centers:
+        assert [v.co for v in objs[nm].data.vertices] == snap[nm]
+
+
 
 

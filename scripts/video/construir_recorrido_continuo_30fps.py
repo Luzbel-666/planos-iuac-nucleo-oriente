@@ -369,7 +369,7 @@ def _build_beam_pyramid(bpy, col, root, name: str, apex_local, corners_local, ma
     return ob
 
 
-def _rebase_blind_to_pivot(bpy, ob, root_inv, pivot_obj, z_piv_local: float) -> bool:
+def _rebase_blind_to_pivot(bpy, ob, root_inv, pivot_obj, z_piv_local: float, root=None) -> bool:
     from mathutils import Matrix, Vector
 
     if ob is None or ob.type != "MESH" or ob.data is None:
@@ -381,16 +381,40 @@ def _rebase_blind_to_pivot(bpy, ob, root_inv, pivot_obj, z_piv_local: float) -> 
         return True
     if ob.data.users > 1:
         ob.data = ob.data.copy()
-    mw = ob.matrix_world.copy()
+    use_parent_local = (root is not None and ob.parent == root)
+    mpi = ob.matrix_parent_inverse.copy() if use_parent_local else None
+    mb = ob.matrix_basis.copy() if use_parent_local else None
+    mw = None if use_parent_local else ob.matrix_world.copy()
     for v in ob.data.vertices:
-        p_lb = root_inv @ (mw @ v.co)
+        p_lb = (mpi @ (mb @ v.co)) if use_parent_local else (root_inv @ (mw @ v.co))
         v.co = Vector((p_lb.x, p_lb.y, p_lb.z - z_piv_local))
     ob.data.update()
     ob.parent = pivot_obj
     ob.matrix_parent_inverse = Matrix.Identity(4)
     ob.matrix_basis = Matrix.Identity(4)
     ob["sb_blind_rebased"] = True
+    if root is not None and len(ob.data.vertices) > 0:
+        ref = bpy.data.objects.get("TWR_Cristales_Inclinados_360")
+        if ref is not None and ref.type == "MESH" and len(ref.data.vertices) > 0:
+            avg_v = sum((v.co.copy() for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
+            cur_w = root.matrix_world @ Vector((avg_v.x, avg_v.y, avg_v.z + z_piv_local))
+            ref_avg = sum((v.co.copy() for v in ref.data.vertices), Vector()) / len(ref.data.vertices)
+            ref_w = root.matrix_world @ ref_avg
+            dist = (cur_w - ref_w).length
+            assert dist < 8.0, f"Blind {ob.name} mal posicionado tras rebase: dist={dist:.2f}m"
     return True
+
+
+def _unexclude_collection_branch(layer_col, target_name: str) -> bool:
+    hit = (layer_col.collection.name == target_name)
+    for ch in layer_col.children:
+        if _unexclude_collection_branch(ch, target_name):
+            hit = True
+    if hit:
+        layer_col.exclude = False
+        layer_col.collection.hide_viewport = False
+        layer_col.collection.hide_render = False
+    return hit
 
 
 def _setup_twr_blackout_and_projectors(
@@ -417,6 +441,8 @@ def _setup_twr_blackout_and_projectors(
         if c is not None:
             c.hide_viewport = False
             c.hide_render = False
+    _unexclude_collection_branch(bpy.context.view_layer.layer_collection, "M2_Sim_Estado_SIMULADOR")
+    bpy.context.view_layer.update()
 
     def _make_pivot(name: str, z_local: float):
         pv = bpy.data.objects.get(name)
@@ -446,12 +472,12 @@ def _setup_twr_blackout_and_projectors(
     rebased = []
     for nm in curtain_names:
         ob = bpy.data.objects.get(nm)
-        if ob is not None and _rebase_blind_to_pivot(bpy, ob, root_inv, piv_top, 15.812):
+        if ob is not None and _rebase_blind_to_pivot(bpy, ob, root_inv, piv_top, 15.812, root=root):
             rebased.append(nm)
             _key_visibility(ob, [(1, True), (f_blinds_s, False), (f_restore, True)])
 
     door_blind = bpy.data.objects.get("M2_Sim_Estor_Puerta_Oeste")
-    if door_blind is not None and _rebase_blind_to_pivot(bpy, door_blind, root_inv, piv_door, 14.945):
+    if door_blind is not None and _rebase_blind_to_pivot(bpy, door_blind, root_inv, piv_door, 14.945, root=root):
         rebased.append(door_blind.name)
         _key_visibility(door_blind, [(1, True), (f_blinds_s, False), (f_restore, True)])
 

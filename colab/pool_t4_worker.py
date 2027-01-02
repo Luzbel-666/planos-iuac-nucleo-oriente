@@ -94,6 +94,41 @@ def _fuse_retry(fn, retries: int = 3, base_delay: float = 0.8):
     return None
 
 
+def _repo_git_rev(repo_dir: Path) -> str:
+    if not (repo_dir / ".git").exists():
+        return "unknown"
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(repo_dir), "rev-parse", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+        return out.decode("utf-8", errors="ignore").strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _try_git_pull_ff(repo_dir: Path) -> str | None:
+    if not (repo_dir / ".git").exists():
+        return None
+    before = _repo_git_rev(repo_dir)
+    try:
+        subprocess.run(
+            ["git", "-C", str(repo_dir), "pull", "--ff-only", "origin", "main"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+            check=False,
+        )
+    except Exception:
+        return None
+    after = _repo_git_rev(repo_dir)
+    if after != "unknown" and after != before:
+        print(f"[POOL] Auto-pull repo actualizado: {before} -> {after}", flush=True)
+        return after
+    return None
+
+
 def _frame_rel_path(frame_num: int, shard_size: int = 0) -> Path:
     f = int(frame_num)
     ss = int(shard_size or 0)
@@ -1081,6 +1116,7 @@ def run_video_chunk(
     *,
     repo_dir: Path | None = None,
     worker_id: str = "t4_worker",
+    hb: HeartbeatLoop | None = None,
 ) -> dict[str, Any]:
     blend_rel = str(job["blend_rel"])
     out_drive = project_root / Path(job["out_rel_dir"])
@@ -1091,6 +1127,10 @@ def run_video_chunk(
             action="SWAP_NEW_T4",
             reason="GPU_LOST",
         )
+    eff_repo = Path(repo_dir) if repo_dir is not None else _ACTIVE_REPO_DIR
+    new_rev = _try_git_pull_ff(eff_repo)
+    if new_rev is not None and hb is not None:
+        hb.update_state(git_rev=new_rev)
     local_blend = ensure_local_blend(
         project_root,
         blend_rel,
@@ -1099,7 +1139,6 @@ def run_video_chunk(
     )
     tex4k_dir = ensure_local_tex4k(project_root)
     eff_golden = golden_hdri if (golden_hdri is not None and golden_hdri.is_file()) else ensure_golden_hdri(tex4k_dir)
-    eff_repo = Path(repo_dir) if repo_dir is not None else _ACTIVE_REPO_DIR
     video_script = eff_repo / "colab" / "colab_video_render.py"
     if not video_script.is_file():
         raise FileNotFoundError(f"Falta colab_video_render.py en {video_script}")
@@ -1292,6 +1331,7 @@ def main() -> int:
     worker_file = workers_dir / f"{worker_id}.json"
     w_state: dict[str, Any] = {
         "worker_id": worker_id,
+        "git_rev": _repo_git_rev(_ACTIVE_REPO_DIR),
         "gpu": gpu_info,
         "state": "starting",
         "current_job": None,
@@ -1404,6 +1444,7 @@ def main() -> int:
                                 golden_hdri,
                                 repo_dir=_ACTIVE_REPO_DIR,
                                 worker_id=worker_id,
+                                hb=hb,
                             )
                     else:
                         raise ValueError(f"Tipo de trabajo desconocido: {kind}")
