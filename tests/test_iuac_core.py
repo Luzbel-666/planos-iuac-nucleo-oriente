@@ -1930,6 +1930,14 @@ def test_video_continuo_auto_queue_contracts(tmp_path: Path, monkeypatch: pytest
     assert "--current-pointer" in exp_src
     assert 'if eff_pointer == "CURRENT.json":' in exp_src
 
+    # 8. Proteccion TWR en frustum_culling + poda exterior blackout en twr_sim/twr_transition
+    for tok in ("sb_twr_", "m2_sim_", "m2_eb810e_", "m2_silla_evaluador_"):
+        assert tok in frustum_culling.STRUCTURAL_NAME_TOKENS, f"Falta {tok} en STRUCTURAL_NAME_TOKENS"
+    cvr_src = (REPO_ROOT / "colab" / "colab_video_render.py").read_text(encoding="utf-8")
+    assert "_TWR_BLACKOUT_EXT_EXCLUDES" in cvr_src
+    assert "all_blinds_closed" in cvr_src
+    assert 'only_zone not in ("twr_transition", "twr_sim")' not in cvr_src
+
 
 
 

@@ -65,6 +65,8 @@ STRUCTURAL_NAME_TOKENS: tuple[str, ...] = (
     "teclado", "pizarra", "cartel_iuac", "arbol", "palma", "led", "lamp", "split",
     # Pivotes, hojas, manillas, tiradores, herrajes y rejas de puertas riggeadas
     "hinge_", "hoja_", "tirador", "manilla", "herraje", "reja_",
+    # Transicion TWR, proyectores, haces volumetricos y sillas evaluadores
+    "sb_twr_", "m2_sim_", "m2_eb810e_", "m2_silla_evaluador_",
 )
 
 

@@ -628,6 +628,45 @@ def _load_meta_zone_lookup(meta_json_path: str) -> list[tuple[int, int, str]]:
         return []
 
 
+def _load_twr_blinds_closed_frame(meta_json_path: str) -> int | None:
+    if not meta_json_path:
+        return None
+    mp = Path(meta_json_path)
+    if not mp.is_file():
+        return None
+    try:
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        val = (data.get("twr_transition") or {}).get("frames", {}).get("blinds_closed")
+        return int(val) if val is not None else None
+    except Exception:
+        return None
+
+
+def _exclude_collection_names(root_lc: bpy.types.LayerCollection, names: set[str]) -> None:
+    def _walk(lc):
+        if lc.collection.name in names:
+            lc.exclude = True
+            lc.collection.hide_render = True
+            return
+        for ch in lc.children:
+            _walk(ch)
+
+    _walk(root_lc)
+
+
+_TWR_BLACKOUT_EXT_EXCLUDES: set[str] = {
+    "SEC_03_Vialidad_Estacionamiento_y_Accesos",
+    "SEC_04_Macro_Zona_Deportiva_y_Comedor",
+    "SEC_05_Aeropuerto_SVBC_Airside_y_Aeronaves",
+    "SEC_06_Vegetacion_y_Suelos_Cercanos",
+    "SEC_07_Entorno_50km_y_Horizonte",
+    "01_Ext_Ala_Derecha_IUAC",
+    "03_Ext_Cuerpo_Central_BAER",
+    "04_Ext_Ala_Izquierda_Guardia",
+    "05_Ext_Fachada_Airside",
+}
+
+
 def _unexclude_branch(target_vl: bpy.types.LayerCollection, col_name: str) -> None:
     c = bpy.data.collections.get(col_name)
     if c is not None:
@@ -791,7 +830,15 @@ def _apply_golden_world(scene: bpy.types.Scene, snap: dict[str, Any], active: bo
         print("[video_render] GOLDEN_FALLBACK=NISHITA")
 
 
-def apply_10zone_vl(scene: bpy.types.Scene, zone: str, protected: set[str], orig_exclude: dict[str, bool], orig_hide: dict[str, bool]) -> int:
+def apply_10zone_vl(
+    scene: bpy.types.Scene,
+    zone: str,
+    protected: set[str],
+    orig_exclude: dict[str, bool],
+    orig_hide: dict[str, bool],
+    *,
+    all_blinds_closed: bool = False,
+) -> int:
     vl_name = VL_MAP_10[zone]
     target_vl = scene.view_layers.get(vl_name) or scene.view_layers[0]
     for vl in scene.view_layers:
@@ -873,6 +920,13 @@ def apply_10zone_vl(scene: bpy.types.Scene, zone: str, protected: set[str], orig
         for vo in bpy.data.objects:
             if "iuac_ld2_vol_" in vo.name.lower() or vo.name == "IUAC_LD2_CloudGobo":
                 vo.hide_render = True
+        if zone == "twr_sim" or (zone == "twr_transition" and all_blinds_closed):
+            # Persianas blackout y puerta TWR 100% cerradas: podar exteriores totalmente ocluidos (~2.5 GB RAM)
+            _exclude_collection_names(root_lc, _TWR_BLACKOUT_EXT_EXCLUDES)
+            print(f"[video_render] TWR blackout cerrado ({zone}): sectores exteriores excluidos sin perdida.")
+        elif zone == "twr_transition":
+            # Durante bajada de persianas (mirando Norte), excluir solo el sector Sur detras de camara
+            _exclude_collection_names(root_lc, {"SEC_04_Macro_Zona_Deportiva_y_Comedor"})
 
     def _ex_tpl(lc):
         if lc.collection.name == "SEC_09_Plantillas_Tecnicas_Ocultas":
@@ -1311,6 +1365,7 @@ def main() -> int:
     shard_size = max(0, int(args.shard_size))
     sync_every = max(1, int(args.sync_every))
     meta_ranges = _load_meta_zone_lookup(str(args.meta_json or ""))
+    twr_blinds_closed = _load_twr_blinds_closed_frame(str(args.meta_json or ""))
     zone_override = str(args.zone_override or "").strip().lower()
     progress_path = (
         Path(args.progress_json).resolve()
@@ -1402,10 +1457,12 @@ def main() -> int:
     want_prune = bool(args.prune_excluded or args.prune_single_zone)
     in_frustum_imgs: set[str] | None = None
 
+    all_blinds_closed = (twr_blinds_closed is not None and bool(frames) and min(frames) >= int(twr_blinds_closed))
+
     if is_single_zone and want_prune:
         only_zone = unique_zones[0]
         if only_zone in VL_MAP_10:
-            changed = apply_10zone_vl(scene, only_zone, protected_cols, orig_exclude, orig_hide)
+            changed = apply_10zone_vl(scene, only_zone, protected_cols, orig_exclude, orig_hide, all_blinds_closed=all_blinds_closed)
             if only_zone in ("twr_real_golden", "exterior_golden"):
                 _apply_golden_world(scene, world_snap, True, str(args.golden_hdri or ""))
         else:
@@ -1418,8 +1475,8 @@ def main() -> int:
         _prune_excluded_in_memory_for_vl(bpy.context.view_layer.layer_collection, protected_cols)
         print(f"[video_render] Chunk mono-zona '{only_zone}' podado (cols_mod={changed}).")
 
-        # Evitar frustum culling en twr_transition/twr_sim (animaciones dinamicas de persianas/proyectores)
-        allow_fc = bool(args.frustum_cull and fc_mod is not None and only_zone not in ("twr_transition", "twr_sim"))
+        # SB_TWR_*, M2_Sim_*, M2_EB810E_*, M2_Silla_Evaluador_* estan protegidos en STRUCTURAL_NAME_TOKENS
+        allow_fc = bool(args.frustum_cull and fc_mod is not None)
         if allow_fc:
             sample_idxs = sorted(set(list(range(0, len(frames), 10)) + [len(frames) - 1]))
             sample_frames = [frames[i] for i in sample_idxs]
